@@ -147,13 +147,13 @@ internal sealed class CdMmcCommands(IMmcCommandTransport transport, Action<TimeS
     /// <summary>Track number that addresses the invisible (next, not yet written) track.</summary>
     internal const int InvisibleTrack = 0xff;
 
-    internal CdTrackInformation ReadTrackInformation(int trackNumber)
+    internal CdTrackInformation ReadTrackInformation(int trackNumber, bool waitForReady = true)
     {
         if (trackNumber is <= 0 or > ushort.MaxValue) throw new ArgumentOutOfRangeException(nameof(trackNumber));
         byte[] cdb = CreateReadCdb(0x52, 48);
         cdb[1] = 1; // Address/number type 01b: logical track number.
         BinaryPrimitives.WriteUInt32BigEndian(cdb.AsSpan(2, 4), (uint)trackNumber);
-        byte[] track = ExecuteWhenReady(cdb, 48, 30).Data;
+        byte[] track = (waitForReady ? ExecuteWhenReady(cdb, 48, 30) : Execute(cdb, 48, 30)).Data;
         RequireResponseLength(track, 36, 48, "READ TRACK INFORMATION");
         int returned = track[2] | track[32] << 8;
         // The invisible track answers with its real number.
@@ -167,6 +167,29 @@ internal sealed class CdMmcCommands(IMmcCommandTransport transport, Action<TimeS
             BinaryPrimitives.ReadInt32BigEndian(track.AsSpan(12, 4)),
             BinaryPrimitives.ReadUInt32BigEndian(track.AsSpan(16, 4)),
             BinaryPrimitives.ReadUInt32BigEndian(track.AsSpan(24, 4)));
+    }
+
+    // During an ambiguous WRITE the open track may already contain a prefix of the
+    // transfer. Re-read only that prefix and compare its actual bytes before advancing.
+    internal int CheckPictureWrite(CdTrackInformation initial, long lba, ReadOnlyMemory<byte> expected)
+    {
+        CdTrackInformation current = ReadTrackInformation(initial.TrackNumber, waitForReady: false);
+        int blocks = expected.Length / CdTaoWriter.DataBlockBytes;
+        if (current.SessionNumber != initial.SessionNumber || current.TrackStartAddress != initial.TrackStartAddress
+            || !current.NextWritableAddressValid || current.NextWritableAddress < lba || current.NextWritableAddress > lba + blocks)
+            throw new IOException($"无法确认同一条图案轨的续写位置（请求 LBA {lba}，光驱报告 {current.NextWritableAddress}）。");
+
+        int recorded = (int)(current.NextWritableAddress - lba);
+        if (recorded == 0) return 0;
+        int bytes = recorded * CdTaoWriter.DataBlockBytes;
+        byte[] read = new byte[10];
+        read[0] = 0x28; // READ(10), same logical Mode 1 user sectors as the source image.
+        BinaryPrimitives.WriteUInt32BigEndian(read.AsSpan(2), (uint)lba);
+        BinaryPrimitives.WriteUInt16BigEndian(read.AsSpan(7), (ushort)recorded);
+        byte[] actual = Execute(read, bytes, 30).Data;
+        if (!actual.AsSpan().SequenceEqual(expected.Span[..bytes]))
+            throw new IOException($"LBA {lba} 起 {recorded} 个扇区的读回数据与图案不符。");
+        return recorded;
     }
 
     /// <summary>The next, not yet written track of the open session: READ DISC

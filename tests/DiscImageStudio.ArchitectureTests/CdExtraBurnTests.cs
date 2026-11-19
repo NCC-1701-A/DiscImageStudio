@@ -23,6 +23,7 @@ internal static class CdExtraBurnTests
         TestProgress();
         TestOrchestration();
         TestRecorderSequence();
+        TestPictureRecovery();
         string directory = Path.Combine(Path.GetTempPath(), "cd-extra-burn-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try { TestBurnRequest(directory); }
@@ -366,7 +367,7 @@ internal static class CdExtraBurnTests
         CdExtraPlan plan = CdExtraPlanner.Plan(parameters, [first, second], null, "CD_EXTRA", false);
         CdExtraLayout layout = plan.Layout!;
         Require(plan.IsValid && layout.Session2StartLba == 300 + 152 + 400 + 2 + 11_400, "plan from WAV files");
-        CdExtraBurnRequest request = BurnViewModel.CreateCdExtraBurnRequest(image, parameters, plan, null, "CD_EXTRA",
+        CdExtraBurnRequest request = CdExtraPlanner.CreateBurnRequest(image, parameters, plan, null, "CD_EXTRA",
             false, ToneProfile.Photo, "memory-device", new OpticalWriteSpeed(1200, false));
         request.Validate();
         Require(request.AudioTracks.Select(track => track.Sectors).SequenceEqual(new long[] { 300, 400 })
@@ -415,7 +416,7 @@ internal static class CdExtraBurnTests
         CdExtraPlan broken = CdExtraPlanner.Plan(parameters, [first, Path.Combine(directory, "missing.wav")], null, "CD_EXTRA", false);
         Require(broken.Problem == CdExtraPlanProblem.UnreadableMusic && broken.Tracks[1].Error is { Length: > 0 },
             "unreadable music is reported per track");
-        Throws<ArgumentException>(() => BurnViewModel.CreateCdExtraBurnRequest(image, parameters, broken, null, "CD_EXTRA",
+        Throws<ArgumentException>(() => CdExtraPlanner.CreateBurnRequest(image, parameters, broken, null, "CD_EXTRA",
             false, ToneProfile.Photo, "memory-device", null), "no burn request for unreadable music");
     }
 
@@ -530,6 +531,34 @@ internal static class CdExtraBurnTests
                 && !simulated.Log.Any(entry => entry.StartsWith("close", StringComparison.Ordinal))
                 && simulated.Log.Where(entry => entry.StartsWith("select", StringComparison.Ordinal)).All(entry => entry.EndsWith(":tw1", StringComparison.Ordinal)),
             "a test write sets Test Write on every page and records nothing");
+    }
+
+    private static void TestPictureRecovery()
+    {
+        foreach (int writtenBeforeTimeout in new[] { 0, 7, 32 })
+        {
+            FakeTaoRecorder drive = new() { DataTimeoutAfterBlocks = writtenBeforeTimeout };
+            using var session = Session(drive, null);
+            WindowsImapiBurner.BurnCdExtra(session, Request(_ => DataContent(1000)),
+                new CdExtraProgressTracker(null, 1, 1), CancellationToken.None);
+            Require(drive.DiscStatus == 2 && drive.TrackData[2].SequenceEqual(DataBytes(1000))
+                    && drive.PictureReadbacks == (writtenBeforeTimeout == 0 ? 0 : 1),
+                $"a lost acknowledgement after {writtenBeforeTimeout} blocks writes the exact picture once");
+        }
+        foreach (FakeTaoRecorder drive in new[]
+        {
+            new FakeTaoRecorder { DataTimeoutAfterBlocks = 5, CorruptReadback = true },
+            new FakeTaoRecorder { DataTimeoutAfterBlocks = 0, RepeatedTimeout = true },
+            new FakeTaoRecorder { DataTimeoutAfterBlocks = 3, InvalidRecoveryNwa = true },
+        })
+        {
+            using var session = Session(drive, null);
+            Throws<InvalidOperationException>(() => WindowsImapiBurner.BurnCdExtra(session, Request(_ => DataContent(1000)),
+                new CdExtraProgressTracker(null, 1, 1), CancellationToken.None), "an unconfirmed picture stops");
+            Require(!drive.Log.Contains("close:ms0") && drive.InjectedTimeouts is >= 1 and <= 3,
+                "bounded retries and no finalization of incomplete data");
+        }
+        Console.WriteLine("cd-extra-picture-recovery: zero, partial and full acknowledgement loss; bad readback, invalid NWA and retry exhaustion passed");
     }
 
     private static DynamicCdExtraSession Session(FakeTaoRecorder recorder, CdExtraProgressTracker? tracker)
@@ -725,6 +754,12 @@ internal static class CdExtraBurnTests
         internal long? Session2FreeBlocks { get; init; }
         internal long? Session2FreeBlocksOnSecondRead { get; init; }
         internal bool ShiftNwaAfterFirstSession2Read { get; init; }
+        internal int? DataTimeoutAfterBlocks { get; init; }
+        internal bool RepeatedTimeout { get; init; }
+        internal bool CorruptReadback { get; init; }
+        internal bool InvalidRecoveryNwa { get; init; }
+        internal int InjectedTimeouts { get; private set; }
+        internal int PictureReadbacks { get; private set; }
         internal int BusyAfterFlush { get; init; }
         internal int DiscStatus { get; private set; }
         internal List<(long Start, long Length, int Session)> Tracks { get; } = [];
@@ -771,6 +806,12 @@ internal static class CdExtraBurnTests
                     data[6] = (byte)(Tracks.Count + (DiscStatus == 2 ? 0 : 1));
                     return new(0, new byte[18], data);
                 }
+                case 0x28:
+                    PictureReadbacks++;
+                    int readOffset = checked((int)(Lba(cdb) - _openStart!.Value) * 2048);
+                    byte[] stored = _openData.SelectMany(chunk => chunk).Skip(readOffset).Take(allocationLength).ToArray();
+                    if (CorruptReadback) stored[0] ^= 1;
+                    return new(0, [], stored);
                 case 0x52:
                     return new(0, new byte[18], TrackInformation(BinaryPrimitives.ReadInt32BigEndian(cdb.AsSpan(2))));
                 case 0x43:
@@ -821,11 +862,19 @@ internal static class CdExtraBurnTests
                 return Sense(5, 0x24, 0);
             if (lba != (_openStart is null ? _nwa : _writePointer))
                 return Sense(5, 0x21, 2); // invalid address for write
+            bool inject = BlockBytes == 2048 && DataTimeoutAfterBlocks.HasValue && (InjectedTimeouts == 0 || RepeatedTimeout);
+            if (inject)
+            {
+                InjectedTimeouts++;
+                blocks = DataTimeoutAfterBlocks!.Value;
+                if (blocks == 0) return new(unchecked((int)0xc0aa020d), [], []);
+                data = data[..(blocks * BlockBytes)];
+            }
             _openStart ??= lba;
             _writePointer = lba + blocks;
             _openData.Add(data);
             Writes.Add((lba, blocks, BlockBytes));
-            return Good();
+            return inject ? new(unchecked((int)0xc0aa020d), [], []) : Good();
         }
 
         private MmcCommandResult? Busy(byte opcode)
@@ -855,10 +904,10 @@ internal static class CdExtraBurnTests
                     : _session == 2 && Session2FreeBlocks is { } limit ? limit
                     : LeadoutStart - 2 - _nwa;
                 data[3] = (byte)_session;
-                data[6] = 0x40; // blank
-                data[7] = 1;    // NWA_V
+                data[6] = _openStart.HasValue ? (byte)1 : (byte)0x40;
+                data[7] = InvalidRecoveryNwa && InjectedTimeouts > 0 ? (byte)0 : (byte)1;
                 BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(8), (uint)_nwa);
-                BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(12), (uint)_nwa);
+                BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(12), (uint)(_openStart.HasValue ? _writePointer : _nwa));
                 BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(16), (uint)free);
             }
             else

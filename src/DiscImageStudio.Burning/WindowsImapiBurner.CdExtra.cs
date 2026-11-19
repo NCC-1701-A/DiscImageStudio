@@ -117,7 +117,7 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
             ReportDevice(() => "请求写入速度：" + BurnDeviceDiagnostics.DescribeSpeed(request.WriteSpeed) + "。");
 
             using DynamicCdExtraSession session = new((object)recorder, (object)format, tracker.ReportAccepted,
-                cleanupWarnings.Add);
+                cleanupWarnings.Add, message => tracker.Stage("diagnostic", message));
             result = BurnCdExtra(session, request, tracker, cancellationToken);
         }
         catch (COMException exception)
@@ -290,7 +290,7 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
         {
             failure = exception;
             string state = session1Closed
-                ? "第 1 区段（音乐）已经关闭，这张盘仍可在 CD 机上播放音乐，但图片区段没有完成。"
+                ? "第 1 区段（音乐）已经关闭，音乐会话已写入，图片区段的完成状态未能确认。"
                 : writeStarted && !request.TestWrite
                     ? "第 1 区段没有关闭，这张盘可能无法在 CD 机上播放。"
                     : "尚未向盘片写入数据。";

@@ -46,6 +46,7 @@ internal sealed class DynamicCdExtraSession : ICdExtraSession
     private readonly BluRaySessionCleanup _cleanup;
     private readonly Action<long>? _reportAcceptedBytes;
     private readonly Action<TimeSpan>? _sleep;
+    private readonly Action<string>? _reportDiagnostic;
     private CdExtraMediaInfo? _media;
     private byte[]? _writeParametersPage;
     private int _cancelRequested;
@@ -53,11 +54,11 @@ internal sealed class DynamicCdExtraSession : ICdExtraSession
     private bool _disposed;
 
     internal DynamicCdExtraSession(object recorder, object speedFormat, Action<long>? reportAcceptedBytes = null,
-        Action<string>? reportCleanupWarning = null)
+        Action<string>? reportCleanupWarning = null, Action<string>? reportDiagnostic = null)
         : this(new ImapiMmcCommandTransport(recorder ?? throw new ArgumentNullException(nameof(recorder))),
             CreateSpeedConfiguration(speedFormat ?? throw new ArgumentNullException(nameof(speedFormat))),
             commands => CreateRecorderCleanup(recorder, commands, reportCleanupWarning),
-            reportAcceptedBytes)
+            reportAcceptedBytes, reportDiagnostic: reportDiagnostic)
     {
     }
 
@@ -67,7 +68,7 @@ internal sealed class DynamicCdExtraSession : ICdExtraSession
         Func<OpticalWriteSpeed?, OpticalWriteSpeed> configureSpeed,
         Func<CdMmcCommands, BluRaySessionCleanup> createCleanup,
         Action<long>? reportAcceptedBytes = null,
-        Action<TimeSpan>? sleep = null)
+        Action<TimeSpan>? sleep = null, Action<string>? reportDiagnostic = null)
     {
         ArgumentNullException.ThrowIfNull(transport);
         ArgumentNullException.ThrowIfNull(configureSpeed);
@@ -76,6 +77,7 @@ internal sealed class DynamicCdExtraSession : ICdExtraSession
         _configureSpeed = configureSpeed;
         _reportAcceptedBytes = reportAcceptedBytes;
         _sleep = sleep;
+        _reportDiagnostic = reportDiagnostic;
         _commands = new CdMmcCommands(transport, sleep);
         _cleanup = createCleanup(_commands);
     }
@@ -180,8 +182,11 @@ internal sealed class DynamicCdExtraSession : ICdExtraSession
         if (track.FreeBlocks < sectors)
             throw new IOException($"图片数据轨需要 {sectors:N0} 扇区，光驱报告可写 {track.FreeBlocks:N0} 扇区。");
         CdTaoWriter.Write(_transport, data, track.NextWritableAddress, sectors, CdTaoWriter.DataBlockBytes,
-            _reportAcceptedBytes, () => Volatile.Read(ref _cancelRequested) != 0, _sleep);
+            _reportAcceptedBytes, () => Volatile.Read(ref _cancelRequested) != 0, _sleep,
+            testWrite ? null : (lba, bytes) => _commands.CheckPictureWrite(track, lba, bytes), _reportDiagnostic);
+        _reportDiagnostic?.Invoke($"图案轨最后一批已被光驱接收（末扇区 LBA {track.NextWritableAddress + sectors - 1}），正在刷写光驱缓存。");
         _commands.SynchronizeCache();
+        _reportDiagnostic?.Invoke("图案轨缓存已刷写完成。");
         return track.NextWritableAddress;
     }
 
