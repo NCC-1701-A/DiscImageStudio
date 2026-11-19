@@ -2,6 +2,8 @@ using System.Buffers.Binary;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Windows.Controls;
+using DiscImageStudio;
 using DiscImageStudio.Burning;
 using DiscImageStudio.Cd;
 using DiscImageStudio.Core;
@@ -21,6 +23,17 @@ internal static class CdExtraPackageTests
     private static void CheckPackage(string root)
     {
         var geometry = new CdDiscParameters(24.5, 27.5, 15_000, UsableSectors: 14_998);
+        WpfTestHost.Run(() =>
+        {
+            var window = new CdExtraWindow(null, geometry, ToneProfile.Photo) { ShowActivated = false };
+            try
+            {
+                window.Show();
+                if (!window.IsVisible || window.Icon is null || window.FindName("OpenPackageButton") is not Button { IsEnabled: true })
+                    throw new InvalidOperationException("The legacy package tool must open with an accessible import action.");
+            }
+            finally { window.Close(); }
+        });
         string artwork = Path.Combine(root, "artwork.png");
         string wave = Path.Combine(root, "track-01.wav");
         CdExtraLayoutTests.WriteImage(artwork);
