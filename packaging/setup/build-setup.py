@@ -72,7 +72,7 @@ def main():
     log = (stage / "build.log").open("w")
 
     def run(command, cwd=None, binary=False):
-        result = subprocess.run([str(part) for part in command], cwd=cwd, env=env,
+        result = subprocess.run([str(part) for part in command], cwd=cwd or stage, env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
         log.write("$ " + repr([str(part) for part in command]) + "\n")
         log.write(result.stderr.decode(errors="replace"))
