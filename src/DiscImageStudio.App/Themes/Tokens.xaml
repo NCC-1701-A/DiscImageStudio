@@ -180,11 +180,11 @@
          with the bundled font available as an additional fallback. -->
     <FontFamily x:Key="AppFontFamily">
         Segoe UI, Microsoft YaHei UI, Yu Gothic UI,
-        pack://application:,,,/Assets/Fonts/HarmonyOS_Sans_SC_Regular.ttf#HarmonyOS Sans SC
+        /DiscImageStudio;component/Assets/Fonts/#HarmonyOS Sans SC
     </FontFamily>
     <FontFamily x:Key="MonoFontFamily">
         Cascadia Mono, Consolas,
-        pack://application:,,,/Assets/Fonts/HarmonyOS_Sans_SC_Regular.ttf#HarmonyOS Sans SC,
+        /DiscImageStudio;component/Assets/Fonts/#HarmonyOS Sans SC,
         Microsoft YaHei UI
     </FontFamily>
 
