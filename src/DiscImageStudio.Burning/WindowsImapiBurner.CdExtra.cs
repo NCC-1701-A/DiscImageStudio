@@ -338,11 +338,13 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
                     + $"CancellationRequested={cancellationToken.IsCancellationRequested}。";
             }
             catch { }
+            var uncertain = picture is null ? null : CdExtraWriteWindow.FromCommand(exception, picture);
+            if (uncertain is not null) picture = picture!.WithUncertainCommand(checkpoint!, uncertain);
             if (exception is OperationCanceledException || cancellationToken.IsCancellationRequested)
                 throw new OperationCanceledException($"CD-Extra 刻录已取消（{operation}）。{state}", exception,
                     cancellationToken);
             string message = $"CD-Extra 刻录在“{operation}”时失败：{exception.Message}{state}";
-            if (picture is not null && CdExtraReconnect.IsTransportFailure(exception))
+            if (picture is not null && (uncertain is not null || CdExtraReconnect.IsTransportFailure(exception)))
                 throw new CdExtraPictureInterrupted(message, exception, picture, checkpoint!, speed!);
             throw new InvalidOperationException(message, exception);
         }

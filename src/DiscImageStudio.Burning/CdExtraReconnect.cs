@@ -28,7 +28,9 @@ internal static class CdExtraReconnect
         catch (Exception original) when (!token.IsCancellationRequested && FindInterruption(original) is { } interrupted)
         {
             var job = interrupted.Job;
-            tracker.Stage("reconnect", $"图案刻录连接中断，保留当前任务并自动重连原光驱。图案断点：{interrupted.Path}");
+            tracker.Stage("reconnect", job.UncertainCommand is { } command
+                ? $"图案命令 0x{command.Opcode:X2} 返回 0xC0AA0301，正在重连原光驱并核对已写扇区。图案断点：{interrupted.Path}"
+                : $"图案刻录连接中断，保留当前任务并自动重连原光驱。图案断点：{interrupted.Path}");
             tracker.Stage("diagnostic", original.Message);
             var resumed = Resume(job, interrupted.Path, request.DeviceId, tracker, token, reopen,
                 interrupted.Speed, interrupted.InnerException, wait);
@@ -47,6 +49,8 @@ internal static class CdExtraReconnect
         tracker.Stage("media", "正在核对断点源镜像的 SHA-256…");
         int unavailable = 0, attempts = 0, attemptsAtPosition = 0;
         long lastPosition = -1;
+        (byte Opcode, long Lba)? lastUnchangedRetry = null;
+        bool lastWasSealed = false;
         wait ??= static (delay, cancel) => cancel.WaitHandle.WaitOne(delay);
         try
         {
@@ -66,6 +70,12 @@ internal static class CdExtraReconnect
                     open(session => speed = session.ResumePicture(job, image, tracker, token, speed, ConfirmPosition));
                     break;
                 }
+                catch (Exception e) when (CdExtraWriteWindow.FromCommand(e, job) is { } uncertain)
+                {
+                    job = job.WithUncertainCommand(path, uncertain);
+                    interruption = e;
+                    tracker.Stage("diagnostic", $"图案命令 0x{uncertain.Opcode:X2} 返回 0xC0AA0301，重连后将核对 LBA {uncertain.FirstLba}–{uncertain.LimitLba}。");
+                }
                 catch (Exception e) when (!token.IsCancellationRequested && (IsTransportFailure(e) || (uint)e.GetBaseException().HResult == 0x80070005))
                 {
                     interruption = e;
@@ -83,14 +93,30 @@ internal static class CdExtraReconnect
         tracker.Stage("complete", $"盘片已封盘，图案轨全部 {job.Sectors:N0} 个扇区读回校验通过。");
         return (job.Sectors, speed);
 
-        void ConfirmPosition(long prefix)
+        void ConfirmPosition(long prefix, bool sealedDisc)
         {
             // A sustained outage is bounded independently of the duration of a healthy burn.
             unavailable = 0;
             if (prefix < lastPosition) throw new IOException("光驱报告的可写地址退回到此前已确认的位置之前。");
-            if (prefix != lastPosition) { lastPosition = prefix; attemptsAtPosition = 0; }
+            if (prefix != lastPosition || sealedDisc != lastWasSealed)
+            {
+                lastPosition = prefix;
+                lastWasSealed = sealedDisc;
+                attemptsAtPosition = 0;
+            }
             if (++attemptsAtPosition > MaxAttemptsAtSamePosition)
                 throw new IOException($"光驱连续 {MaxAttemptsAtSamePosition} 次在同一位置未能完成操作（LBA {job.StartLba + prefix}）。");
+            if (sealedDisc || job.UncertainCommand is not { } uncertain) return;
+            if (job.StartLba + prefix == uncertain.FirstLba)
+            {
+                var retry = (uncertain.Opcode, uncertain.FirstLba);
+                if (lastUnchangedRetry == retry)
+                    throw new IOException($"光驱重试命令 0x{uncertain.Opcode:X2} 后仍返回 0xC0AA0301，位置仍为 LBA {uncertain.FirstLba}。已保留断点。");
+                lastUnchangedRetry = retry;
+            }
+            // The old interval was checked against the disc twice. A new write may now
+            // advance beyond it; a further ambiguous response records its own command.
+            job = job.WithUncertainCommand(path, null);
         }
     }
 
@@ -107,6 +133,7 @@ internal static class CdExtraReconnect
         // The last hardware response is authoritative. A mismatched readback following a
         // timed-out WRITE is an integrity failure, even though the preceding WRITE timed out.
         error = error.GetBaseException();
+        if (error.HResult == CdExtraWriteWindow.UnexpectedResponse) return false;
         if (error is MmcCommandException { HasValidSense: true } sense)
             return !sense.IsDeferredSense && (sense.IsOperationInProgress || sense.IsMediumNotPresent ||
                 sense is { SenseKey: 6, AdditionalSenseCode: 0x29 } || sense.SenseKey == 0x0b);

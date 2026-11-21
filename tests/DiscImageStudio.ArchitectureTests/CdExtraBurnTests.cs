@@ -32,6 +32,8 @@ internal static class CdExtraBurnTests
             TestBurnRequest(Scratch);
             TestPersistentPicture(Path.Combine(Scratch, "durable"));
             TestAutomaticReconnect();
+            TestUnexpectedWriteResponse();
+            TestUnexpectedFinalizationResponse();
         }
         finally { Directory.Delete(Scratch, recursive: true); }
         Console.WriteLine("cd-extra-burn: passed (TAO writes, two sessions, picture recovery and readback on a command-level CD-R model; no hardware)");
@@ -769,6 +771,182 @@ internal static class CdExtraBurnTests
             "partial writes +71/+142, complete readback; sealed read-only, cancel, unavailable, unchanged NWA, wrong disc, corrupt prefix and fatal error passed");
     }
 
+    private static void TestUnexpectedWriteResponse()
+    {
+        const long start = 12_254;
+        const int hr = CdExtraWriteWindow.UnexpectedResponse;
+        var request = Request(_ => DataContent(1000));
+        var tracker = new CdExtraProgressTracker(_ => { }, request.AudioBytes, 1000 * 2048);
+        var checkpoint = new CdExtraCheckpoint(1, "fake", 9, 40_000, [0], 1, null, start, 1000, new string('a', 64));
+        CdExtraWriteWindow? Classify(Exception cause, int blockBytes = 2048)
+            => CdExtraWriteWindow.FromCommand(new CdTaoWriteException(start, 32, blockBytes, cause), checkpoint);
+        var raw = new System.Runtime.InteropServices.COMException("write response", hr);
+        Require(Classify(raw) == new CdExtraWriteWindow(0x2a, start, start + 32) && Classify(raw, 2352) is null,
+            "direct COM write error belongs only to a picture command");
+        foreach (int key in new[] { 3, 4, 5, 7, 0x0d })
+            Require(Classify(new MmcCommandException(0x2a, Sense(key, 0x0c, 0) with { HResult = hr })) is null,
+                "definitive SCSI sense " + key);
+        var deferred = Sense(0x0b, 0, 0) with { HResult = hr };
+        deferred.Sense[0] = 0x71;
+        var failedRead = new MmcCommandException(0x28, new(hr, [], []));
+        Require(Classify(new MmcCommandException(0x2a, deferred)) is null && Classify(failedRead) is null &&
+            Classify(new IOException("timeout reconciliation failed", failedRead)) is null, "deferred sense and read probes excluded");
+        foreach (string mode in new[] { "zero", "partial", "whole", "final", "again", "stalled", "outside-high",
+            "outside-low", "missing-nwa", "damaged", "mismatch", "swapped", "read-error", "cancel" })
+        {
+            int offset = mode switch { "zero" => 0, "final" => 992, _ => 64 };
+            int accepted = mode switch { "zero" or "stalled" => 0, "whole" => 32, "final" => 8, _ => 7 };
+            int opens = 0, firstWrites = 0;
+            var disc = new FakeTaoRecorder { DataTimeoutAfterBlocks = accepted, TimeoutOffset = offset,
+                InjectedWriteHResult = hr, RepeatedTimeout = mode is "stalled" or "again",
+                InvalidRecoveryNwa = mode == "missing-nwa", CorruptReadback = mode == "mismatch" };
+            using var cancel = new CancellationTokenSource();
+            var job = request with { RecoveryRoot = Path.Combine(Scratch, "unexpected-" + mode) };
+            CdExtraBurnResult? result = null;
+            Exception? stopped = null;
+            string Record() => Directory.GetFiles(job.RecoveryRoot!, CdExtraCheckpoint.FileName, SearchOption.AllDirectories).Single();
+            try
+            {
+                result = CdExtraReconnect.Burn(job, tracker, cancel.Token, () =>
+                {
+                    try { using var session = Session(disc, tracker); return WindowsImapiBurner.BurnCdExtra(session, job, tracker, cancel.Token); }
+                    finally { firstWrites = disc.Writes.Count; }
+                }, use =>
+                {
+                    opens++;
+                    long expectedStart = start + (mode == "again" && opens > 1 ? 103 : offset);
+                    var saved = CdExtraCheckpoint.Load(Record()).UncertainCommand;
+                    Require(saved == new CdExtraWriteWindow(0x2a, expectedStart,
+                        expectedStart + Math.Min(32, (int)(start + 1000 - expectedStart))), "exact failed WRITE persisted: " + mode);
+                    if (mode == "partial" && opens == 1) throw new IOException("missing drive", unchecked((int)0x8007048f));
+                    if (mode == "again") disc.TimeoutOffset = opens == 1 ? 103 : 2000;
+                    if (mode == "swapped") disc.DiscId = 5;
+                    using var session = Session(new CommandView(disc, (cdb, execute) =>
+                    {
+                        if (mode == "read-error" && cdb[0] == 0x28) return new(hr, [], []);
+                        var value = execute();
+                        if (cdb[0] == 0x52 && value.Data[3] == 2)
+                        {
+                            if (mode is "outside-high" or "outside-low")
+                                BinaryPrimitives.WriteUInt32BigEndian(value.Data.AsSpan(12), (uint)(expectedStart + (mode == "outside-high" ? 33 : -1)));
+                            if (mode == "damaged") value.Data[5] |= 0x20;
+                        }
+                        return value;
+                    }), tracker);
+                    int before = disc.Writes.Count;
+                    try { use(session); }
+                    finally
+                    {
+                        if (disc.Writes.Count > before)
+                            Require(disc.Writes[before].Lba == expectedStart + accepted, "first fresh WRITE at verified NWA: " + mode);
+                    }
+                }, (_, _) => { if (mode == "cancel") cancel.Cancel(); });
+            }
+            catch (Exception e) { stopped = e; }
+            if (mode is "zero" or "partial" or "whole" or "final" or "again")
+            {
+                Require(stopped is null && result?.VerifiedPictureSectors == 1000 && disc.DiscStatus == 2 &&
+                    opens == (mode is "partial" or "again" ? 2 : 1) && disc.TrackData[2].SequenceEqual(DataBytes(1000)),
+                    mode + " complete: " + stopped);
+                Require(mode != "final" || disc.Writes.Count == firstWrites, "last WRITE already accepted");
+                Require(CdExtraCheckpoint.Load(Record()).UncertainCommand is null, "verified writable position consumed");
+                continue;
+            }
+            string reason = mode switch { "stalled" => "重试", "outside-high" or "outside-low" => "允许的范围",
+                "missing-nwa" => "可续写地址", "damaged" => "损坏", "swapped" => "标识", "mismatch" => "LBA",
+                "read-error" => "0x28", _ => "取消" };
+            Require(stopped?.Message.Contains(reason) == true && disc.DiscStatus == 1 && disc.Writes.Count == firstWrites
+                && !disc.Log.Contains("close:ms0") && disc.InjectedTimeouts == (mode == "stalled" ? 2 : 1)
+                && opens == (mode == "stalled" ? 2 : mode == "cancel" ? 0 : 1)
+                && CdExtraCheckpoint.Load(Record()).UncertainCommand?.FirstLba == start + offset,
+                mode + " must stop and retain bounded checkpoint: " + stopped);
+            if (mode == "outside-low")
+            {
+                using var manual = Session(new CommandView(disc, (cdb, execute) =>
+                {
+                    var value = execute();
+                    if (cdb[0] == 0x52 && value.Data[3] == 2)
+                        BinaryPrimitives.WriteUInt32BigEndian(value.Data.AsSpan(12), (uint)(start + offset - 1));
+                    return value;
+                }), tracker);
+                Throws<IOException>(() => manual.ResumePicture("fake", Record(), tracker, default), "reloaded interval still enforced");
+                Require(disc.Writes.Count == firstWrites, "rejected manual retry sends no WRITE");
+            }
+        }
+        Console.WriteLine("cd-extra-unexpected-write: 0xC0AA0301, zero/partial/full/final WRITE, repeated errors, missing drive, " +
+            "bounds after restart, stalled, damaged, wrong disc, invalid NWA, mismatch, read error and cancellation passed");
+    }
+
+    private static void TestUnexpectedFinalizationResponse()
+    {
+        const int hr = CdExtraWriteWindow.UnexpectedResponse;
+        const long end = 12_254 + 1000;
+        var request = Request(_ => DataContent(1000));
+        var tracker = new CdExtraProgressTracker(_ => { }, request.AudioBytes, 1000 * 2048);
+        foreach (string mode in new[] { "flush", "flush-short", "close", "sealed", "sealed-bad", "read" })
+        {
+            var job = request with { RecoveryRoot = Path.Combine(Scratch, "control-" + mode) };
+            var disc = new FakeTaoRecorder();
+            int opens = 0, writes = 0, closes = 0;
+            var first = new CommandView(disc, (cdb, execute) =>
+            {
+                if (disc.Writes.Any(w => w.BlockBytes == 2048))
+                {
+                    if (cdb[0] == 0x35 && mode.StartsWith("flush")) return new(hr, [], []);
+                    if (cdb[0] == 0x5b && mode is "close" or "sealed" or "sealed-bad")
+                    {
+                        if (mode != "close") execute();
+                        return new(hr, [], []);
+                    }
+                    if (cdb[0] == 0x28 && mode == "read") return new(hr, [], []);
+                }
+                return execute();
+            });
+            Exception? stopped = null;
+            CdExtraBurnResult? result = null;
+            try
+            {
+                result = CdExtraReconnect.Burn(job, tracker, default, () =>
+                {
+                    try { using var session = Session(first, tracker); return WindowsImapiBurner.BurnCdExtra(session, job, tracker, default); }
+                    finally { writes = disc.Writes.Count; closes = disc.Log.Count(s => s == "close:ms0"); }
+                }, use =>
+                {
+                    opens++;
+                    var saved = CdExtraCheckpoint.Load(Directory.GetFiles(job.RecoveryRoot!, CdExtraCheckpoint.FileName, SearchOption.AllDirectories).Single());
+                    Require(saved.UncertainCommand == new CdExtraWriteWindow(mode.StartsWith("flush") ? (byte)0x35 : (byte)0x5b, end, end),
+                        "exact end required for finalization");
+                    if (mode == "sealed-bad") disc.CorruptFinalLba = end - 1;
+                    using var session = Session(new CommandView(disc, (cdb, execute) =>
+                    {
+                        var value = execute();
+                        if (mode == "flush-short" && cdb[0] == 0x52 && value.Data[3] == 2)
+                            BinaryPrimitives.WriteUInt32BigEndian(value.Data.AsSpan(12), (uint)(end - 1));
+                        return value;
+                    }), tracker);
+                    use(session);
+                }, (_, _) => {});
+            }
+            catch (Exception e) { stopped = e; }
+            Require(opens == (mode == "read" ? 0 : 1) && disc.Writes.Count == writes, "no picture rewrite: " + mode);
+            if (mode is "read" or "sealed-bad" or "flush-short")
+                Require(stopped is not null && result is null && disc.Log.Count(s => s == "close:ms0") == closes,
+                    "failed verification or short flush never retries finalization: " + mode);
+            else Require(stopped is null && result?.VerifiedPictureSectors == 1000 && disc.Log.Count(s => s == "close:ms0") == 1,
+                "final state verified: " + mode + " " + stopped);
+        }
+        Console.WriteLine("cd-extra-unexpected-finalization: flush/close, short track, sealed read-only success/failure, unrelated READ(10) passed");
+    }
+
+    private sealed class CommandView(FakeTaoRecorder disc, Func<byte[], Func<MmcCommandResult>, MmcCommandResult> executeCommand)
+        : IMmcCommandTransport
+    {
+        public MmcWriteTransferLimits GetWriteTransferLimits() => disc.GetWriteTransferLimits();
+        public MmcCommandResult Execute(byte[] cdb, int size, uint timeout)
+            => executeCommand(cdb, () => disc.Execute(cdb, size, timeout));
+        public MmcCommandResult SendData(byte[] cdb, IntPtr buffer, int size, uint timeout) => disc.SendData(cdb, buffer, size, timeout);
+    }
+
     // A stale handle never recovers. New handles can still reach the same virtual medium.
     private sealed class RecorderLink(FakeTaoRecorder disc, bool dropOnTimeout = false, bool dropOnSealedRead = false,
         bool fatalWrite = false) : IMmcCommandTransport
@@ -786,7 +964,8 @@ internal static class CdExtraBurnTests
         public MmcCommandResult SendData(byte[] cdb, IntPtr buffer, int bufferLength, uint timeoutSeconds)
         {
             if (_offline) return new(unchecked((int)0x8007048f), [], []);
-            if (fatalWrite && cdb[0] == 0x2a && Lba(cdb) >= 12_254) return new(unchecked((int)0xc0aa0301), [], []);
+            if (fatalWrite && cdb[0] == 0x2a && Lba(cdb) >= 12_254)
+                return Sense(3, 0x0c, 0) with { HResult = CdExtraWriteWindow.UnexpectedResponse };
             var response = disc.SendData(cdb, buffer, bufferLength, timeoutSeconds);
             if (dropOnTimeout && (uint)response.HResult == 0xc0aa020d) _offline = true;
             return response;
@@ -992,6 +1171,7 @@ internal static class CdExtraBurnTests
         internal long? Session2FreeBlocksOnSecondRead { get; init; }
         internal bool ShiftNwaAfterFirstSession2Read { get; init; }
         internal int? DataTimeoutAfterBlocks { get; set; }
+        internal int InjectedWriteHResult { get; init; } = unchecked((int)0xc0aa020d);
         internal int TimeoutOffset { get; set; }
         internal uint? DiscId { get; set; } = 0x11223344;
         internal long? CorruptFinalLba { get; set; }
@@ -1133,15 +1313,15 @@ internal static class CdExtraBurnTests
             if (inject)
             {
                 InjectedTimeouts++;
-                blocks = DataTimeoutAfterBlocks!.Value;
-                if (blocks == 0) return new(unchecked((int)0xc0aa020d), [], []);
+                blocks = Math.Min(blocks, DataTimeoutAfterBlocks!.Value);
+                if (blocks == 0) return new(InjectedWriteHResult, [], []);
                 data = data[..(blocks * BlockBytes)];
             }
             _openStart ??= lba;
             _writePointer = lba + blocks;
             _openData.Add(data);
             Writes.Add((lba, blocks, BlockBytes));
-            return inject ? new(unchecked((int)0xc0aa020d), [], []) : Good();
+            return inject ? new(InjectedWriteHResult, [], []) : Good();
         }
 
         private MmcCommandResult? Busy(byte opcode)

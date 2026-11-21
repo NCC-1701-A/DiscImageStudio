@@ -13,11 +13,13 @@ internal sealed class CdTaoWriteException : IOException
     {
         Lba = lba;
         Blocks = blocks;
+        BlockBytes = blockBytes;
         HResult = inner.HResult;
     }
 
     public long Lba { get; }
     public int Blocks { get; }
+    internal int BlockBytes { get; }
 }
 
 /// <summary>
@@ -125,6 +127,9 @@ internal static class CdTaoWriter
                 failure = exception;
             }
 
+            // This response gives no reliable completion count. Leave the handle before any retry.
+            if (failure.HResult == CdExtraWriteWindow.UnexpectedResponse && checkPictureWrite is not null)
+                throw new CdTaoWriteException(lba, blocks, blockBytes, failure);
             if (failure is MmcCommandException { IsOperationInProgress: true, IsDeferredSense: false })
             {
                 busy ??= Stopwatch.StartNew();

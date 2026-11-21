@@ -64,7 +64,7 @@ public sealed partial class WindowsImapiBurner
 internal sealed partial class DynamicCdExtraSession
 {
     internal OpticalWriteSpeed? ResumePicture(CdExtraCheckpoint job, Stream image, CdExtraProgressTracker tracker,
-        CancellationToken token, OpticalWriteSpeed? speed, Action<long> confirmPosition)
+        CancellationToken token, OpticalWriteSpeed? speed, Action<long, bool> confirmPosition)
     {
         Acquire();
         bool verified = false;
@@ -86,11 +86,11 @@ internal sealed partial class DynamicCdExtraSession
                     track = ReadCurrentPictureTrack();
                 }
                 long prefix = RecordedPrefix(job, track);
+                job.UncertainCommand?.CheckPosition(job.StartLba + prefix);
                 tracker.Stage("verify", $"正在核对断点前已写入的 {prefix:N0} 个扇区…");
                 tracker.Verify(0, prefix);
                 VerifyPicture(image, job.StartLba, prefix, done => tracker.Verify(done, prefix), token);
                 token.ThrowIfCancellationRequested();
-                confirmPosition(prefix);
 
                 long remaining = job.Sectors - prefix;
                 if (remaining > 0 && speed is not null)
@@ -108,6 +108,7 @@ internal sealed partial class DynamicCdExtraSession
                 if (RecordedPrefix(job, track) != prefix)
                     throw new IOException("核对期间可写地址发生变化，已停止续写。");
                 token.ThrowIfCancellationRequested();
+                confirmPosition(prefix, false);
                 if (remaining > 0)
                 {
                     long lba = job.StartLba + prefix;
@@ -124,7 +125,7 @@ internal sealed partial class DynamicCdExtraSession
                         (address, bytes) => _commands.CheckPictureWrite(track, address, bytes), _reportDiagnostic);
                 }
                 token.ThrowIfCancellationRequested();
-                if (track.NextWritableAddressValid) _commands.SynchronizeCache();
+                if (track.NextWritableAddressValid) _commands.SynchronizeCache(picture: true);
                 token.ThrowIfCancellationRequested();
                 tracker.Stage("finalize", "图案轨完整，正在关闭第二会话并封盘…");
                 CloseSession(finalize: true);
@@ -137,7 +138,7 @@ internal sealed partial class DynamicCdExtraSession
                     return MatchTracks(job, live);
                 }
             }
-            else confirmPosition(job.Sectors);
+            else confirmPosition(job.Sectors, true);
             tracker.Stage("verify", "盘片已封盘，正在读回校验整条图案轨…");
             tracker.Verify(0, job.Sectors);
             try { VerifyPicture(image, job.StartLba, job.Sectors, done => tracker.Verify(done, job.Sectors), token); }

@@ -249,9 +249,9 @@ internal sealed partial class CdMmcCommands(IMmcCommandTransport transport, Acti
 
     /// <summary>Drains the recorder cache. In Track-at-Once mode this also completes the
     /// current track (run-out blocks); the drive reports a long write in progress meanwhile.</summary>
-    internal void SynchronizeCache()
+    internal void SynchronizeCache(bool picture = false)
     {
-        ExecuteWhenReady([0x35, 0x02, 0, 0, 0, 0, 0, 0, 0, 0], 0, 120);
+        ExecuteWhenReady([0x35, 0x02, 0, 0, 0, 0, 0, 0, 0, 0], 0, 120, reconnectOnUnexpected: picture);
         WaitUntilReady();
     }
 
@@ -262,9 +262,9 @@ internal sealed partial class CdMmcCommands(IMmcCommandTransport transport, Acti
     {
         try
         {
-            ExecuteWhenReady([0x5b, 0x01, 0x02, 0, 0, 0, 0, 0, 0, 0], 0, 120);
+            ExecuteWhenReady([0x5b, 0x01, 0x02, 0, 0, 0, 0, 0, 0, 0], 0, 120, reconnectOnUnexpected: expectFinalized);
         }
-        catch (MmcCommandException)
+        catch (MmcCommandException e) when (!expectFinalized || e.HResult != CdExtraWriteWindow.UnexpectedResponse)
         {
             // As for BD-R: a CLOSE that reports an error may still have closed the session
             // (or the drive closed it on its own). Accept only the exact expected state.
@@ -345,12 +345,13 @@ internal sealed partial class CdMmcCommands(IMmcCommandTransport transport, Acti
         }
     }
 
-    private MmcCommandResult ExecuteWhenReady(byte[] cdb, int allocationLength, uint timeoutSeconds, CancellationToken token = default)
-        => RetryWhileBusy(() => Execute(cdb, allocationLength, timeoutSeconds), token);
+    private MmcCommandResult ExecuteWhenReady(byte[] cdb, int allocationLength, uint timeoutSeconds,
+        CancellationToken token = default, bool reconnectOnUnexpected = false)
+        => RetryWhileBusy(() => Execute(cdb, allocationLength, timeoutSeconds, reconnectOnUnexpected), token, reconnectOnUnexpected);
 
     /// <summary>Repeats a command the drive did not execute because it was busy, after
     /// TEST UNIT READY reports GOOD again; one deadline for the whole wait.</summary>
-    private T RetryWhileBusy<T>(Func<T> command, CancellationToken token = default)
+    private T RetryWhileBusy<T>(Func<T> command, CancellationToken token = default, bool reconnectOnUnexpected = false)
     {
         Stopwatch elapsed = Stopwatch.StartNew();
         while (true)
@@ -360,7 +361,8 @@ internal sealed partial class CdMmcCommands(IMmcCommandTransport transport, Acti
             {
                 return command();
             }
-            catch (MmcCommandException exception) when (IsNotExecuted(exception))
+            catch (MmcCommandException exception) when (IsNotExecuted(exception)
+                && !(reconnectOnUnexpected && exception.HResult == CdExtraWriteWindow.UnexpectedResponse))
             {
                 TimeSpan remaining = CompletionTimeout - elapsed.Elapsed;
                 if (remaining <= TimeSpan.Zero)
@@ -377,9 +379,12 @@ internal sealed partial class CdMmcCommands(IMmcCommandTransport transport, Acti
         => exception.IsOperationInProgress
             || exception is { SenseKey: 6, AdditionalSenseCode: 0x28, AdditionalSenseQualifier: 0 };
 
-    private MmcCommandResult Execute(byte[] cdb, int allocationLength, uint timeoutSeconds)
+    private MmcCommandResult Execute(byte[] cdb, int allocationLength, uint timeoutSeconds, bool reconnectOnUnexpected = false)
     {
-        MmcCommandResult result = transport.Execute(cdb, allocationLength, timeoutSeconds);
+        MmcCommandResult result;
+        try { result = transport.Execute(cdb, allocationLength, timeoutSeconds); }
+        catch (COMException e) when (reconnectOnUnexpected && e.HResult == CdExtraWriteWindow.UnexpectedResponse)
+        { throw new MmcCommandException(cdb[0], new(e.HResult, [], [])); }
         ThrowIfFailed(cdb[0], result);
         return result;
     }

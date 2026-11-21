@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace DiscImageStudio.Burning;
 
@@ -10,6 +11,9 @@ public sealed record CdExtraCheckpoint(int Version, string DeviceId, int Profile
     internal const string ImageName = "artwork-data.iso";
     public static string DefaultRoot => Path.Combine(Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData), "DiscImageStudio", "CDExtra", "Recovery");
+
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal CdExtraWriteWindow? UncertainCommand { get; init; }
 
     internal int TrackNumber => AudioStarts.Length + 1;
 
@@ -26,6 +30,7 @@ public sealed record CdExtraCheckpoint(int Version, string DeviceId, int Profile
             || job.StartLba <= 0 || job.AtipLeadout is <= 0 or > int.MaxValue
             || job.Sectors < CdExtraAudioTrack.MinimumSectors || job.Sectors > int.MaxValue
             || job.StartLba > job.AtipLeadout - job.Sectors
+            || job.UncertainCommand is { } window && !window.Fits(job)
             || job.ImageSha256 is not { Length: 64 } || !job.ImageSha256.All(Uri.IsHexDigit)
             || job.AudioFingerprint is { } signature && (signature.Length != 64 || !signature.All(Uri.IsHexDigit)))
             throw new InvalidDataException("无效或不受支持的 CD Extra 图案断点。");
@@ -67,17 +72,7 @@ public sealed record CdExtraCheckpoint(int Version, string DeviceId, int Profile
                 var job = new CdExtraCheckpoint(1, request.DeviceId, media.Profile, media.AtipLeadoutStart,
                     start.AudioTrackStarts.ToArray(), identity.DiscId, identity.Audio, start.NextWritableAddress,
                     data.Sectors, Hash(input, token));
-                string temporary = record + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                try
-                {
-                    using (FileStream output = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                    {
-                        JsonSerializer.Serialize(output, job);
-                        output.Flush(true);
-                    }
-                    File.Move(temporary, record);
-                }
-                finally { File.Delete(temporary); }
+                job.Save(record, replace: false);
                 return (record, input, job);
             }
             catch { input.Dispose(); throw; }
@@ -87,6 +82,31 @@ public sealed record CdExtraCheckpoint(int Version, string DeviceId, int Profile
             if (createImage) RemoveScratch(record);
             throw;
         }
+    }
+
+    internal CdExtraCheckpoint WithUncertainCommand(string path, CdExtraWriteWindow? window)
+    {
+        if (window == UncertainCommand) return this;
+        if (window is not null && !window.Fits(this))
+            throw new InvalidDataException("出错命令超出图案轨范围，无法记录安全的续写位置。");
+        var updated = this with { UncertainCommand = window };
+        updated.Save(path, replace: true);
+        return updated;
+    }
+
+    private void Save(string path, bool replace)
+    {
+        string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (FileStream output = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(output, this);
+                output.Flush(true);
+            }
+            File.Move(temporary, path, replace);
+        }
+        finally { File.Delete(temporary); }
     }
 
     internal FileStream OpenReference(string path, CancellationToken token)

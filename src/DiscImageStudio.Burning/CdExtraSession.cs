@@ -187,7 +187,7 @@ internal sealed partial class DynamicCdExtraSession : ICdExtraSession
             _reportAcceptedBytes, () => Volatile.Read(ref _cancelRequested) != 0, _sleep,
             testWrite ? null : (lba, bytes) => _commands.CheckPictureWrite(track, lba, bytes), _reportDiagnostic);
         _reportDiagnostic?.Invoke($"图案轨最后一批已被光驱接收（末扇区 LBA {track.NextWritableAddress + sectors - 1}），正在刷写光驱缓存。");
-        _commands.SynchronizeCache();
+        _commands.SynchronizeCache(picture: !testWrite);
         _reportDiagnostic?.Invoke("图案轨缓存已刷写完成。");
         return track.NextWritableAddress;
     }
