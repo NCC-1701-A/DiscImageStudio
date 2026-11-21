@@ -82,6 +82,11 @@ internal sealed record CdWriteParameters(
         => new(TrackAtOnce, MultiSessionNone, DataTrackMode, Mode1Block, CdDaOrCdRomSession,
             bufferUnderrunFree, testWrite);
 
+    internal bool Matches(ReadOnlySpan<byte> page) => page.Length >= MinimumPageLength + 2
+        && (page[2] & 0x1f) == (WriteType | (TestWrite ? 0x10 : 0))
+        && (page[3] & 0xcf) == ((MultiSession << 6) | TrackMode)
+        && (page[4] & 0x0f) == DataBlockType && page[8] == SessionFormat;
+
     /// <summary>The MODE SELECT(10) parameter list: an 8-byte header with no block
     /// descriptors, followed by the drive's own page 05h with these fields applied. The
     /// drive's page length and vendor bytes are kept; MCN, ISRC and sub-header are cleared.</summary>
@@ -132,6 +137,8 @@ internal sealed partial class CdMmcCommands(IMmcCommandTransport transport, Acti
         int profile = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(6, 2));
         if (data.Length < 16 || BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(8, 2)) != 0x002d)
             return new CdTaoFeature(profile, false, false, false, 0);
+        if (data[11] < 4 || BinaryPrimitives.ReadUInt32BigEndian(data) < 8u + data[11])
+            throw new IOException("GET CONFIGURATION 的 TAO 功能描述长度无效。");
         return new CdTaoFeature(profile, (data[10] & 1) != 0, (data[12] & 0x40) != 0, (data[12] & 0x04) != 0,
             BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(14, 2)));
     }

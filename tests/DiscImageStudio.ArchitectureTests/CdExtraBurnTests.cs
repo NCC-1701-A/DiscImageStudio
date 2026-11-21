@@ -28,6 +28,7 @@ internal static class CdExtraBurnTests
             TestProgress();
             TestOrchestration();
             TestRecorderSequence();
+            TestUnreportedTaoFormats();
             TestPictureRecovery();
             TestBurnRequest(Scratch);
             TestPersistentPicture(Path.Combine(Scratch, "durable"));
@@ -544,6 +545,38 @@ internal static class CdExtraBurnTests
             "a test write sets Test Write on every page and records nothing");
     }
 
+    private static void TestUnreportedTaoFormats()
+    {
+        foreach (string mode in new[] { "accept", "test-write", "reject-data", "ignore-audio", "ignore-test-bit", "inactive", "short-descriptor" })
+        {
+            bool simulated = mode is "test-write" or "ignore-test-bit";
+            var disc = new FakeTaoRecorder { TaoDataTypes = 0, RejectMode1 = mode == "reject-data",
+                IgnoreAudioSelection = mode == "ignore-audio", IgnoreTestBit = mode == "ignore-test-bit" };
+            using var session = Session(new CommandView(disc, (cdb, execute) =>
+            {
+                var response = execute();
+                if (cdb[0] == 0x46)
+                {
+                    if (mode == "inactive") response.Data[10] &= 0xfe;
+                    if (mode == "short-descriptor") response.Data[11] = 0;
+                }
+                return response;
+            }), null);
+            var request = Request(_ => DataContent(1000), testWrite: simulated);
+            CdExtraBurnResult? result = null;
+            Exception? error = null;
+            try { result = WindowsImapiBurner.BurnCdExtra(session, request, new CdExtraProgressTracker(null, 1, 1), default); }
+            catch (InvalidOperationException failure) { error = failure; }
+            if (mode is "accept" or "test-write")
+                Require(error is null && result?.VerifiedPictureSectors == (simulated ? 0 : 1000) && disc.DiscStatus == (simulated ? 0 : 2),
+                    mode + " completes with an empty capability bitmap: " + error);
+            else
+                Require(error is not null && disc.Writes.Count == 0 && disc.Tracks.Count == 0 && disc.DiscStatus == 0
+                    && !disc.Log.Any(s => s.StartsWith("close:")), mode + " stops before recording");
+        }
+        Console.WriteLine("cd-extra-tao-preflight: zero bitmap, confirmed audio and Mode 1, test bit, rejected/ignored settings, inactive/truncated descriptor passed");
+    }
+
     private static void TestPictureRecovery()
     {
         foreach (int writtenBeforeTimeout in new[] { 0, 7, 32 })
@@ -679,7 +712,7 @@ internal static class CdExtraBurnTests
         var request = Request(_ => DataContent(1000));
         List<OpticalBurnProgress> events = [];
         var tracker = new CdExtraProgressTracker(events.Add, request.AudioBytes, 1000 * 2048);
-        var disc = new FakeTaoRecorder { DataTimeoutAfterBlocks = 7, TimeoutOffset = 64, RepeatedTimeout = true };
+        var disc = new FakeTaoRecorder { TaoDataTypes = 0, DataTimeoutAfterBlocks = 7, TimeoutOffset = 64, RepeatedTimeout = true };
         int opens = 0, starts = 0, waits = 0;
         bool disposed = false;
         var lost = new RecorderLink(disc, dropOnTimeout: true);
@@ -1162,6 +1195,10 @@ internal static class CdExtraBurnTests
             _page[2] = 0x02; // drive default: SAO
         }
 
+        internal ushort TaoDataTypes { get; init; } = 0x0101;
+        internal bool RejectMode1 { get; init; }
+        internal bool IgnoreAudioSelection { get; init; }
+        internal bool IgnoreTestBit { get; init; }
         internal long LeadoutStart { get; init; } = 40_000;
         internal long Session2Offset { get; init; }
         /// <summary>State of Last Session after a multi-session close: 0 (the tested BU20N)
@@ -1213,7 +1250,7 @@ internal static class CdExtraBurnTests
                     data[10] = 0x01; // current
                     data[11] = 4;
                     data[12] = 0x40 | 0x04; // BUF, Test Write
-                    BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(14), 0x0101); // raw audio, Mode 1
+                    BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(14), TaoDataTypes);
                     return new(0, new byte[18], data);
                 }
                 case 0x51:
@@ -1297,7 +1334,10 @@ internal static class CdExtraBurnTests
             {
                 if (data.AsSpan(0, 8).IndexOfAnyExcept((byte)0) >= 0 || data[8] != 0x05)
                     return Sense(5, 0x26, 0);
+                if (RejectMode1 && (data[12] & 15) == 8) return Sense(5, 0x26, 0);
+                if (IgnoreAudioSelection && (data[12] & 15) == 0) return Good();
                 data.AsSpan(8, _page.Length).CopyTo(_page);
+                if (IgnoreTestBit) _page[2] &= 0xef;
                 Log.Add("select:" + Page);
                 return Good();
             }
@@ -1426,6 +1466,7 @@ internal static class CdExtraBurnTests
         internal Action? AfterAudio { get; init; }
         public void Acquire() => Steps.Add("acquire");
         public CdExtraMediaInfo ReadMedia() { Steps.Add("media"); return Media; }
+        public void ConfirmTaoWriteFormats(bool testWrite) => Steps.Add("confirm-formats");
         public OpticalWriteSpeed ConfigureWrite(OpticalWriteSpeed? requested)
         {
             Steps.Add("speed");

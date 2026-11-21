@@ -346,7 +346,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
             if (medium.WritableSectors <= 0)
                 throw new IOException("当前盘片没有可用的空白 CD 容量。");
             Append($"设备报告可写 {medium.WritableSectors:N0} 扇区。");
-            Append("空白盘检查通过。");
+            Append("空白盘容量检查通过。开始刻录时将核对音频和图案的写入格式。");
         });
     }
 

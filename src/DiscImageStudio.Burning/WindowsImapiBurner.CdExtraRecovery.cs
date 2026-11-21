@@ -79,10 +79,10 @@ internal sealed partial class DynamicCdExtraSession
             {
                 MatchWritableDisc(job, disc);
                 // After a device reset some drives only report a usable NWA in the original TAO mode.
-                byte[] page = _writeParametersPage!;
-                if ((page[2] & 0x1f) != 1 || (page[3] & 0xcf) != 4 || (page[4] & 0x0f) != 8 || page[8] != 0)
+                var parameters = CdWriteParameters.FinalDataSession(_media!.TaoFeature.BufferUnderrunFree, false);
+                if (!parameters.Matches(_writeParametersPage))
                 {
-                    SelectWriteParameters(CdWriteParameters.FinalDataSession(_media!.TaoFeature.BufferUnderrunFree, false));
+                    SelectWriteParameters(parameters);
                     track = ReadCurrentPictureTrack();
                 }
                 long prefix = RecordedPrefix(job, track);
@@ -185,7 +185,7 @@ internal sealed partial class DynamicCdExtraSession
         CdExtraMediaInfo media = ReadMedia();
         if (media.DiscStatus != CdDiscInformation.Appendable || media.Profile != job.Profile
             || media.AtipLeadoutStart != job.AtipLeadout || !media.TaoFeature.Current
-            || !media.TaoFeature.SupportsDataBlockType(CdWriteParameters.Mode1Block))
+            || media.TaoFeature.DataTypes != 0 && !media.TaoFeature.SupportsDataBlockType(CdWriteParameters.Mode1Block))
             throw new IOException("当前介质或写入能力与断点不符。");
         if (job.DiscId is { } id)
         {

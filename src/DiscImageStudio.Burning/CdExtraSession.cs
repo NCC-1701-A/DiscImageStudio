@@ -15,6 +15,7 @@ internal interface ICdExtraSession : IDisposable
 {
     void Acquire();
     CdExtraMediaInfo ReadMedia();
+    void ConfirmTaoWriteFormats(bool testWrite);
     OpticalWriteSpeed ConfigureWrite(OpticalWriteSpeed? requested);
     /// <summary>Writes one audio track at the next writable address and completes it.
     /// Returns the track's start LBA.</summary>
@@ -137,6 +138,14 @@ internal sealed partial class DynamicCdExtraSession : ICdExtraSession
         return _media;
     }
 
+    public void ConfirmTaoWriteFormats(bool testWrite)
+    {
+        RequireMedia();
+        bool buffer = _media!.TaoFeature.BufferUnderrunFree;
+        SelectWriteParameters(CdWriteParameters.FinalDataSession(buffer, testWrite));
+        SelectWriteParameters(CdWriteParameters.AudioSession(buffer, testWrite));
+    }
+
     public OpticalWriteSpeed ConfigureWrite(OpticalWriteSpeed? requested)
     {
         RequireAcquired();
@@ -232,7 +241,28 @@ internal sealed partial class DynamicCdExtraSession : ICdExtraSession
     internal static bool IsRecordableCdProfile(int profile) => profile is CdRecordableProfile or CdRewritableProfile;
 
     private void SelectWriteParameters(CdWriteParameters parameters)
-        => _commands.ModeSelectWriteParameters(parameters.BuildModeSelectData(_writeParametersPage!));
+    {
+        byte[] selection = parameters.BuildModeSelectData(_writeParametersPage!);
+        if (_media!.TaoFeature.DataTypes != 0)
+        {
+            _commands.ModeSelectWriteParameters(selection);
+            return;
+        }
+
+        string format = parameters.DataBlockType == CdWriteParameters.Mode1Block ? "Mode 1 数据" : "CD-DA 音频";
+        try
+        {
+            _commands.ModeSelectWriteParameters(selection);
+            byte[] current = _commands.ModeSenseWriteParameters();
+            if (!parameters.Matches(current))
+                throw new IOException($"05h 模式页的读回值与请求不符（{Convert.ToHexString(current)}）。");
+            _writeParametersPage = current;
+        }
+        catch (Exception e) when (e is IOException or System.Runtime.InteropServices.COMException or TimeoutException)
+        {
+            throw new IOException($"光驱未能确认 {format} 写入参数：{e.Message}", e);
+        }
+    }
 
     private CdTrackInformation RequireWritableTrack()
     {

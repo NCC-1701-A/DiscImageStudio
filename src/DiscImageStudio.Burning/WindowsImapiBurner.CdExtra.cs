@@ -205,6 +205,13 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
                 + $"TestWrite={media.TaoFeature.TestWrite}；DataTypes=0x{media.TaoFeature.DataTypes:X4}；"
                 + $"Page05Length={media.WriteParametersPageLength}。");
             ValidateCdExtraMedia(request, media);
+            if (media.TaoFeature.DataTypes == 0)
+            {
+                Set("media", "TAO 格式位图为空，设置并读回 Mode 1 数据和 CD-DA 音频参数");
+                cancellationToken.ThrowIfCancellationRequested();
+                session.ConfirmTaoWriteFormats(request.TestWrite);
+                Diagnose("光驱已通过 05h 模式页确认 Mode 1 数据和 CD-DA 音频两种写入参数。");
+            }
 
             Set("speed", "设置写入速度");
             speed = session.ConfigureWrite(request.WriteSpeed);
@@ -392,8 +399,8 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
         if (media.DiscStatus != CdDiscInformation.Empty)
             throw new InvalidOperationException("CD-Extra 需要全新的空白 CD-R 或已擦除的 CD-RW，当前盘片已有数据，已取消刻录。");
         CdTaoFeature tao = media.TaoFeature;
-        if (!tao.Current || !tao.SupportsDataBlockType(CdWriteParameters.RawAudioBlock)
-            || !tao.SupportsDataBlockType(CdWriteParameters.Mode1Block))
+        if (!tao.Current || tao.DataTypes != 0 && (!tao.SupportsDataBlockType(CdWriteParameters.RawAudioBlock)
+            || !tao.SupportsDataBlockType(CdWriteParameters.Mode1Block)))
             throw new InvalidOperationException("所选光驱没有报告 CD 轨道一次写入（Track-at-Once）所需的音频与 Mode 1 数据块格式。");
         if (request.TestWrite && !tao.TestWrite)
             throw new InvalidOperationException("所选光驱不支持模拟写入（Test Write）。");
