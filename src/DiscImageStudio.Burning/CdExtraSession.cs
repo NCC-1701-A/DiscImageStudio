@@ -26,6 +26,8 @@ internal interface ICdExtraSession : IDisposable
     (long NextWritableAddress, long FreeBlocks) ReadNextSessionStart();
     /// <summary>Writes the Mode 1 data track and completes it. Returns its start LBA.</summary>
     long WriteDataTrack(IStream data, long sectors, long expectedStartLba, bool testWrite);
+    (uint? DiscId, string? Audio) ReadPictureIdentity(IReadOnlyList<long> audioStarts);
+    void VerifyPicture(Stream source, long start, long sectors, Action<long> progress, CancellationToken token);
     void Flush();
     void CancelWrite();
     void Release();
@@ -36,7 +38,7 @@ internal interface ICdExtraSession : IDisposable
 /// sessions (no media-change notification, removal prevented), Track-at-Once write
 /// parameters and WRITE(10) commands through IDiscRecorder2Ex.
 /// </summary>
-internal sealed class DynamicCdExtraSession : ICdExtraSession
+internal sealed partial class DynamicCdExtraSession : ICdExtraSession
 {
     private const int CdRecordableProfile = 0x0009;
     private const int CdRewritableProfile = 0x000a;
@@ -189,6 +191,21 @@ internal sealed class DynamicCdExtraSession : ICdExtraSession
         _reportDiagnostic?.Invoke("图案轨缓存已刷写完成。");
         return track.NextWritableAddress;
     }
+
+    public (uint? DiscId, string? Audio) ReadPictureIdentity(IReadOnlyList<long> audioStarts)
+    {
+        uint? id = _commands.ReadDiscInformation().DiscId;
+        if (id.HasValue) return (id, null);
+        try { return (null, _commands.AudioFingerprint(audioStarts)); }
+        catch (Exception e) when (e is IOException or System.Runtime.InteropServices.COMException or TimeoutException)
+        {
+            _reportDiagnostic?.Invoke($"光驱未提供盘片标识且无法读取音轨指纹，重新打开断点时仅支持已封盘校验：{e.Message}");
+            return (null, null);
+        }
+    }
+
+    public void VerifyPicture(Stream source, long start, long sectors, Action<long> progress, CancellationToken token)
+        => _commands.VerifyPicture(source, start, sectors, progress, token);
 
     public void Flush()
     {

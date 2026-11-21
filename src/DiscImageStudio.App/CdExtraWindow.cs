@@ -63,6 +63,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
         RefreshDevicesButton.Click += async (_, _) => await RefreshDevicesAsync();
         _devices.SelectionChanged += async (_, _) => await RefreshWriteSpeedsAsync();
         _speed.SelectionChanged += (_, _) => UpdateMediaActions();
+        ResumePictureButton.Click += async (_, _) => await ResumePictureAsync();
         CheckMediaButton.Click += async (_, _) => await CheckMediaAsync();
         _burn.Click += async (_, _) => await BurnAsync();
         _cancel.Click += (_, _) =>
@@ -235,6 +236,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
         bool speedSelected = _speed.SelectedItem is WriteSpeedChoice;
         bool idle = _operation is null && !_refreshingDevices;
         _speed.IsEnabled = idle && _speed.HasItems;
+        ResumePictureButton.IsEnabled = idle && _devices.SelectedItem is OpticalBurnDevice;
         CheckMediaButton.IsEnabled = idle && speedSelected;
         _burn.IsEnabled = idle && speedSelected && _package is not null;
     }
@@ -306,8 +308,29 @@ public sealed partial class CdExtraWindow : TransitionWindow
                 lastPhase = value.Stage;
                 status.Report(new(value.Message, value.TotalBytes > 0 ? value.Fraction : null));
             });
-            await new WindowsImapiBurner().BurnCdExtraAsync(request, deviceProgress, token);
-            Append("刻录接口已返回成功。请检查 CD 机仅显示上述音乐曲目，并实盘核对图案。");
+            var result = await new WindowsImapiBurner().BurnCdExtraAsync(request, deviceProgress, token);
+            Append($"已封盘，图案轨 {result.VerifiedPictureSectors:N0} 个扇区全部读回校验通过。");
+        });
+    }
+
+    private async Task ResumePictureAsync()
+    {
+        if (_operation is not null || _devices.SelectedItem is not OpticalBurnDevice device) return;
+        string? path = new FileDialogService(() => this).PickCdExtraCheckpoint(_directory);
+        if (path is null || MessageBox.Show(this, $"{device.DisplayName}\n{path}\n\n确认原盘与已写数据后续写缺失部分。已封盘时只读校验。",
+            "图案断点续写与校验", MessageBoxButton.OKCancel, MessageBoxImage.Information,
+            MessageBoxResult.Cancel) != MessageBoxResult.OK) return;
+        await RunAsync("图案断点续写与校验", async (token, status) =>
+        {
+            _refreshMediaAfterTask = true;
+            var progress = new Progress<OpticalBurnProgress>(p =>
+            {
+                if (_operation?.Token != token) return;
+                if (p.Stage is "diagnostic" or "finalize" or "complete") Append(p.Message);
+                status.Report(new(p.Message, p.TotalBytes > 0 ? p.Fraction : null));
+            });
+            long sectors = await new WindowsImapiBurner().ResumeCdExtraPictureAsync(device.Id, path, progress, token);
+            Append($"图案轨 {sectors:N0} 个扇区全部读回校验通过。");
         });
     }
 

@@ -141,7 +141,7 @@ internal sealed record CdExtraPackage(int Version, CdDiscParameters Geometry, To
                     cancellation.ThrowIfCancellationRequested();
                     output.Write(buffer, 0, read);
                 }
-            });
+            }) { SavedImagePath = iso };
         }
     }
 

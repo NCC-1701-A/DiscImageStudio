@@ -60,6 +60,11 @@ internal sealed class CdExtraProgressTracker
             _completed, _totalBytes, rate, _sectorBytes));
     }
 
+    internal void Verify(long sectors, long total)
+        => Publish(new("verify", $"正在读回校验图案：{sectors:N0} / {total:N0} 扇区",
+            sectors * CdExtraDataContent.SectorBytes, total * CdExtraDataContent.SectorBytes,
+            SectorBytes: CdExtraDataContent.SectorBytes));
+
     internal void Stage(string stage, string message) => Publish(new(stage, message, _completed, _totalBytes));
 
     private void Publish(OpticalBurnProgress progress)
@@ -154,14 +159,13 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
 
         tracker.Stage("complete", request.TestWrite
             ? "模拟写入完成：光驱接受了全部写入命令，盘片没有被改变。"
-            : "刻录完成：音乐区段与图片区段均已关闭，盘片已封盘。");
+            : $"盘片已封盘，图案轨全部 {result!.VerifiedPictureSectors:N0} 个扇区读回校验通过。");
         return result!;
     }
 
     /// <summary>
-    /// Records the two sessions. Failure policy, as for BD-R: never close a session after a
-    /// failure or cancellation; drain accepted blocks and release the recorder. If the first
-    /// session was already closed, its music stays playable on CD players.
+    /// Records both sessions and verifies the finalized picture against its saved image.
+    /// A failed picture write leaves the track open for recovery. Earlier failures drain accepted audio.
     /// </summary>
     internal static CdExtraBurnResult BurnCdExtra(ICdExtraSession session, CdExtraBurnRequest request,
         CdExtraProgressTracker tracker, CancellationToken cancellationToken, Action<string>? reportDiagnostic = null)
@@ -174,6 +178,9 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
         bool acquired = false;
         bool writeStarted = false;
         bool session1Closed = false;
+        bool finalized = false;
+        string? checkpoint = null;
+        FileStream? reference = null;
         List<long> trackStarts = [];
         long dataBytes = 0;
         Exception? failure = null;
@@ -262,10 +269,22 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
             dataBytes = data.ContentLength;
             tracker.SetDataBytes(dataBytes);
 
+            Action<Stream, CancellationToken> produce = data.Produce;
+            if (!request.TestWrite)
+            {
+                Set("media", "保存图案断点和源镜像");
+                var snapshot = CdExtraCheckpoint.Prepare(data, request, media, start,
+                    session.ReadPictureIdentity(trackStarts), cancellationToken);
+                checkpoint = snapshot.Path;
+                reference = snapshot.Image;
+                produce = (output, token) => CdExtraCheckpoint.CopyImage(snapshot.Image, output, token);
+                Diagnose($"图案断点：{checkpoint}");
+            }
+
             const string dataLabel = "第 2 区段：写入图片数据轨";
             Set("write", dataLabel);
             tracker.BeginPhase(dataLabel, audioBase, CdExtraDataContent.SectorBytes);
-            using (GeneratedContentComStream content = new(data.ContentLength, data.Produce, null,
+            using (GeneratedContentComStream content = new(data.ContentLength, produce, null,
                 cancellationToken, request.EffectiveBufferOptions))
             {
                 content.WaitUntilPrebuffered(cancellationToken);
@@ -280,20 +299,28 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
             {
                 Set("finalize", "关闭第 2 区段并封盘（请等待完成）");
                 session.CloseSession(finalize: true);
+                finalized = true;
+                Set("verify", "盘片已封盘，正在读回校验整条图案轨");
+                tracker.Verify(0, data.Sectors);
+                session.VerifyPicture(reference!, start.NextWritableAddress, data.Sectors,
+                    done => tracker.Verify(done, data.Sectors), cancellationToken);
+                Diagnose($"图案校验通过：LBA {start.NextWritableAddress} 起的 {data.Sectors} 个扇区与源镜像逐字节一致。");
             }
 
             Set("release", "释放刻录机");
             return new CdExtraBurnResult(request.DeviceId, trackStarts.AsReadOnly(), start.NextWritableAddress,
-                audioBase, dataBytes, timer.Elapsed, speed, request.TestWrite);
+                audioBase, dataBytes, timer.Elapsed, speed, request.TestWrite)
+            { VerifiedPictureSectors = finalized ? data.Sectors : 0 };
         }
         catch (Exception exception)
         {
             failure = exception;
-            string state = session1Closed
+            string state = finalized ? "盘片已封盘，图案读回校验未通过或未完成。" : session1Closed
                 ? "第 1 区段（音乐）已经关闭，音乐会话已写入，图片区段的完成状态未能确认。"
                 : writeStarted && !request.TestWrite
                     ? "第 1 区段没有关闭，这张盘可能无法在 CD 机上播放。"
                     : "尚未向盘片写入数据。";
+            if (checkpoint is not null) state += $" 图案断点：{checkpoint}";
             try
             {
                 exception.Data["Burn.Operation"] = operation;
@@ -310,9 +337,11 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
         }
         finally
         {
+            reference?.Dispose();
             if (acquired)
             {
-                if (failure is not null && writeStarted)
+                // A TAO SYNCHRONIZE CACHE can finish a partial track and destroy its writable address.
+                if (failure is not null && writeStarted && checkpoint is null)
                 {
                     // Drain accepted blocks, but never close a failed or cancelled session.
                     try { session.Flush(); }
@@ -327,6 +356,7 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
                     Diagnose($"CD-Extra 失败后清理：Release failed；HRESULT=0x{releaseFailure.HResult:X8}；{releaseFailure.Message}");
                 }
             }
+            if (failure is null && checkpoint is not null) CdExtraCheckpoint.RemoveScratch(checkpoint);
         }
 
         void Set(string stage, string value)

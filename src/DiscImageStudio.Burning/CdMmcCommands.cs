@@ -11,7 +11,7 @@ internal sealed record CdDiscInformation(
     int Sessions,
     int FirstTrackInLastSession,
     int LastTrackInLastSession,
-    int DiscType)
+    int DiscType, uint? DiscId = null)
 {
     internal const int Empty = 0;
     internal const int Appendable = 1;
@@ -118,7 +118,7 @@ internal sealed record CdWriteParameters(
 /// UNIT ATTENTION 06/28/00, which some drives raise once after a session is closed because
 /// the table of contents changed (libburn repeats the command in that case too).
 /// </summary>
-internal sealed class CdMmcCommands(IMmcCommandTransport transport, Action<TimeSpan>? sleep = null)
+internal sealed partial class CdMmcCommands(IMmcCommandTransport transport, Action<TimeSpan>? sleep = null)
 {
     private static readonly TimeSpan CompletionTimeout = TimeSpan.FromMinutes(15);
     private readonly Action<TimeSpan> _sleep = sleep ?? Thread.Sleep;
@@ -141,7 +141,8 @@ internal sealed class CdMmcCommands(IMmcCommandTransport transport, Action<TimeS
         byte[] disc = ExecuteWhenReady(CreateReadCdb(0x51, 64), 64, 30).Data;
         RequireResponseLength(disc, 12, 64, "READ DISC INFORMATION");
         return new CdDiscInformation(disc[2] & 3, (disc[2] >> 2) & 3, disc[4] | disc[9] << 8,
-            disc[5] | disc[10] << 8, disc[6] | disc[11] << 8, disc[8]);
+            disc[5] | disc[10] << 8, disc[6] | disc[11] << 8, disc[8],
+            (disc[7] & 0x80) != 0 && disc.Length >= 16 ? BinaryPrimitives.ReadUInt32BigEndian(disc.AsSpan(12)) : null);
     }
 
     /// <summary>Track number that addresses the invisible (next, not yet written) track.</summary>
@@ -182,11 +183,7 @@ internal sealed class CdMmcCommands(IMmcCommandTransport transport, Action<TimeS
         int recorded = (int)(current.NextWritableAddress - lba);
         if (recorded == 0) return 0;
         int bytes = recorded * CdTaoWriter.DataBlockBytes;
-        byte[] read = new byte[10];
-        read[0] = 0x28; // READ(10), same logical Mode 1 user sectors as the source image.
-        BinaryPrimitives.WriteUInt32BigEndian(read.AsSpan(2), (uint)lba);
-        BinaryPrimitives.WriteUInt16BigEndian(read.AsSpan(7), (ushort)recorded);
-        byte[] actual = Execute(read, bytes, 30).Data;
+        byte[] actual = ReadPicture(lba, recorded, waitForReady: false);
         if (!actual.AsSpan().SequenceEqual(expected.Span[..bytes]))
             throw new IOException($"LBA {lba} 起 {recorded} 个扇区的读回数据与图案不符。");
         return recorded;
@@ -291,12 +288,13 @@ internal sealed class CdMmcCommands(IMmcCommandTransport transport, Action<TimeS
         }, expectFinalized ? "等待光驱确认封盘完成超时。" : "等待光驱确认第 1 区段关闭超时。");
     }
 
-    internal void WaitUntilReady(TimeSpan? timeout = null)
+    internal void WaitUntilReady(TimeSpan? timeout = null, CancellationToken token = default)
     {
         TimeSpan limit = timeout ?? CompletionTimeout;
         Stopwatch elapsed = Stopwatch.StartNew();
         while (true)
         {
+            token.ThrowIfCancellationRequested();
             try
             {
                 Execute([0, 0, 0, 0, 0, 0], 0, 30);
@@ -347,16 +345,17 @@ internal sealed class CdMmcCommands(IMmcCommandTransport transport, Action<TimeS
         }
     }
 
-    private MmcCommandResult ExecuteWhenReady(byte[] cdb, int allocationLength, uint timeoutSeconds)
-        => RetryWhileBusy(() => Execute(cdb, allocationLength, timeoutSeconds));
+    private MmcCommandResult ExecuteWhenReady(byte[] cdb, int allocationLength, uint timeoutSeconds, CancellationToken token = default)
+        => RetryWhileBusy(() => Execute(cdb, allocationLength, timeoutSeconds), token);
 
     /// <summary>Repeats a command the drive did not execute because it was busy, after
     /// TEST UNIT READY reports GOOD again; one deadline for the whole wait.</summary>
-    private T RetryWhileBusy<T>(Func<T> command)
+    private T RetryWhileBusy<T>(Func<T> command, CancellationToken token = default)
     {
         Stopwatch elapsed = Stopwatch.StartNew();
         while (true)
         {
+            token.ThrowIfCancellationRequested();
             try
             {
                 return command();
@@ -367,7 +366,7 @@ internal sealed class CdMmcCommands(IMmcCommandTransport transport, Action<TimeS
                 if (remaining <= TimeSpan.Zero)
                     throw new TimeoutException("CD 刻录机持续报告忙碌，命令未能执行。", exception);
                 _sleep(TimeSpan.FromMilliseconds(200));
-                WaitUntilReady(remaining);
+                WaitUntilReady(remaining, token);
             }
         }
     }
