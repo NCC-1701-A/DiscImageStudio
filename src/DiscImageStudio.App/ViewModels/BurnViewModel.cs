@@ -627,7 +627,7 @@ public partial class BurnViewModel : ObservableObject
                 {
                     if (_burnCancellation != recoveryCancellation) return;
                     _shell.ReportDockJob(p.Message, p.Fraction * 100);
-                    if (p.Stage is "diagnostic" or "finalize" or "complete") _shell.AppendLog(p.Message + "\n");
+                    if (p.Stage is "diagnostic" or "reconnect" or "finalize" or "complete") _shell.AppendLog(p.Message + "\n");
                 });
                 long sectors = await burner.ResumeCdExtraPictureAsync(device.Id, path, recoveryProgress, recoveryCancellation.Token);
                 _shell.CompleteDockJob(L.T("图案读回校验通过") + $" · {sectors:N0}");

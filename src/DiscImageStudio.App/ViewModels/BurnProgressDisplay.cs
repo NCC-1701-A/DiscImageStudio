@@ -62,7 +62,7 @@ internal sealed class BurnProgressDisplay
             if (progress.SectorBytes is { } sectorBytes and > 0) _sectorBytes = sectorBytes;
             _finished = progress.Stage == "complete";
         }
-        else if (progress.Stage is "device" or "media" or "buffer" or "finalize" or "write-complete"
+        else if (progress.Stage is "device" or "media" or "buffer" or "reconnect" or "finalize" or "write-complete"
             or "verify" or "flush" or "close-track" or "close-disc" or "close-session" or "release")
         {
             if (progress.Stage == "verify" && progress.SectorBytes.HasValue && progress.TotalBytes > 0)

@@ -39,7 +39,7 @@ public sealed record CdExtraCheckpoint(int Version, string DeviceId, int Profile
         return job;
     }
 
-    internal static (string Path, FileStream Image) Prepare(CdExtraDataContent data,
+    internal static (string Path, FileStream Image, CdExtraCheckpoint Job) Prepare(CdExtraDataContent data,
         CdExtraBurnRequest request, CdExtraMediaInfo media, CdExtraSessionStart start,
         (uint? DiscId, string? Audio) identity, CancellationToken token)
     {
@@ -78,7 +78,7 @@ public sealed record CdExtraCheckpoint(int Version, string DeviceId, int Profile
                     File.Move(temporary, record);
                 }
                 finally { File.Delete(temporary); }
-                return (record, input);
+                return (record, input, job);
             }
             catch { input.Dispose(); throw; }
         }

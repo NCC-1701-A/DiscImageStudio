@@ -19,8 +19,8 @@ using Microsoft.Win32;
 
 static class Setup
 {
-    internal const string ProductCode = "{DBA187DA-D9C0-43F9-A386-02614D1E1916}";
-    internal const string PreviousProductCode = "{2181C67E-663E-4CE2-A899-B2D0759F7D27}";
+    internal const string ProductCode = "{A581CE15-A7BF-4B16-B5D4-8E2D7F1340FE}";
+    internal const string PreviousProductCode = "{DBA187DA-D9C0-43F9-A386-02614D1E1916}";
     internal const string Payload = "DiscImageStudio.Setup.Payload";
 
     [STAThread]

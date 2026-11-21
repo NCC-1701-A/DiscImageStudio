@@ -34,7 +34,8 @@ internal sealed partial class CdMmcCommands
             long lba = start + verified;
             byte[] data;
             try { data = ReadPicture(lba, count, waitForReady: true, token); }
-            catch (Exception failure) when (failure is IOException or COMException or TimeoutException)
+            catch (Exception failure) when (failure is (IOException or COMException or TimeoutException)
+                && !CdExtraReconnect.IsTransportFailure(failure))
             {
                 // Re-read the failed range in single sectors to locate a short or unreadable sector.
                 data = new byte[bytes];

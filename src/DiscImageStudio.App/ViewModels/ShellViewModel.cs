@@ -1329,7 +1329,7 @@ public partial class ShellViewModel : ObservableObject
     {
         if (_burnProgressDisplay is null) return;
         string? diagnostic = _burnProgressDisplay.Apply(progress);
-        if (!cancellationRequested && progress.Stage is ("device" or "media" or "buffer" or "write" or "finalize"
+        if (!cancellationRequested && progress.Stage is ("device" or "media" or "buffer" or "write" or "reconnect" or "finalize"
             or "write-complete" or "verify" or "flush" or "close-track" or "close-disc" or "close-session"
             or "release"))
             JobStatusText = progress.Message;

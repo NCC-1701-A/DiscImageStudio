@@ -304,7 +304,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
             var deviceProgress = new Progress<OpticalBurnProgress>(value =>
             {
                 if (_operation?.Token != token) return;
-                if (value.Stage == "diagnostic" || lastPhase != value.Stage) Append(value.Message);
+                if (value.Stage is "diagnostic" or "reconnect" || lastPhase != value.Stage) Append(value.Message);
                 lastPhase = value.Stage;
                 status.Report(new(value.Message, value.TotalBytes > 0 ? value.Fraction : null));
             });
@@ -326,7 +326,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
             var progress = new Progress<OpticalBurnProgress>(p =>
             {
                 if (_operation?.Token != token) return;
-                if (p.Stage is "diagnostic" or "finalize" or "complete") Append(p.Message);
+                if (p.Stage is "diagnostic" or "reconnect" or "finalize" or "complete") Append(p.Message);
                 status.Report(new(p.Message, p.TotalBytes > 0 ? p.Fraction : null));
             });
             long sectors = await new WindowsImapiBurner().ResumeCdExtraPictureAsync(device.Id, path, progress, token);

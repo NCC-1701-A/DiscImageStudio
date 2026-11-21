@@ -30,6 +30,7 @@ internal sealed class CdExtraProgressTracker
         _elapsed = elapsed ?? (() => Stopwatch.GetElapsedTime(started));
     }
 
+    internal long AudioBytes => _audioBytes;
     internal long CompletedBytes => _completed;
     internal long TotalBytes => _totalBytes;
 
@@ -83,15 +84,19 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
     {
         ArgumentNullException.ThrowIfNull(request);
         request.Validate();
-        return _operationGate.RunAsync(() => ImapiCom.RunOnStaThread(() => BurnCdExtraOnDevice(request, progress, cancellationToken)),
-            cancellationToken);
+        return _operationGate.RunAsync(() => ImapiCom.RunOnStaThread(() =>
+        {
+            var tracker = new CdExtraProgressTracker(value => progress?.Report(value), request.AudioBytes,
+                request.PredictedDataSectors * CdExtraDataContent.SectorBytes);
+            return CdExtraReconnect.Burn(request, tracker, cancellationToken,
+                () => BurnCdExtraOnDevice(request, tracker, cancellationToken),
+                use => OpenOriginalCdRecorder(request.DeviceId, tracker, cancellationToken, use));
+        }), cancellationToken);
     }
 
     private static CdExtraBurnResult BurnCdExtraOnDevice(CdExtraBurnRequest request,
-        IProgress<OpticalBurnProgress>? progress, CancellationToken cancellationToken)
+        CdExtraProgressTracker tracker, CancellationToken cancellationToken)
     {
-        CdExtraProgressTracker tracker = new(value => progress?.Report(value), request.AudioBytes,
-            request.PredictedDataSectors * CdExtraDataContent.SectorBytes);
         tracker.Stage("device", "正在检查刻录机和空白 CD…");
         cancellationToken.ThrowIfCancellationRequested();
         List<string> cleanupWarnings = [];
@@ -180,6 +185,8 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
         bool session1Closed = false;
         bool finalized = false;
         string? checkpoint = null;
+        CdExtraCheckpoint? picture = null;
+        OpticalWriteSpeed? speed = null;
         FileStream? reference = null;
         List<long> trackStarts = [];
         long dataBytes = 0;
@@ -200,7 +207,7 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
             ValidateCdExtraMedia(request, media);
 
             Set("speed", "设置写入速度");
-            OpticalWriteSpeed speed = session.ConfigureWrite(request.WriteSpeed);
+            speed = session.ConfigureWrite(request.WriteSpeed);
             tracker.Stage("speed", $"设备设置速度={speed.GetMultiplier(OpticalBurnMediaKind.CdAudio):0.#}×（设备返回的设置值）。");
 
             long audioBase = 0;
@@ -276,6 +283,7 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
                 var snapshot = CdExtraCheckpoint.Prepare(data, request, media, start,
                     session.ReadPictureIdentity(trackStarts), cancellationToken);
                 checkpoint = snapshot.Path;
+                picture = snapshot.Job;
                 reference = snapshot.Image;
                 produce = (output, token) => CdExtraCheckpoint.CopyImage(snapshot.Image, output, token);
                 Diagnose($"图案断点：{checkpoint}");
@@ -333,7 +341,10 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
             if (exception is OperationCanceledException || cancellationToken.IsCancellationRequested)
                 throw new OperationCanceledException($"CD-Extra 刻录已取消（{operation}）。{state}", exception,
                     cancellationToken);
-            throw new InvalidOperationException($"CD-Extra 刻录在“{operation}”时失败：{exception.Message}{state}", exception);
+            string message = $"CD-Extra 刻录在“{operation}”时失败：{exception.Message}{state}";
+            if (picture is not null && CdExtraReconnect.IsTransportFailure(exception))
+                throw new CdExtraPictureInterrupted(message, exception, picture, checkpoint!, speed!);
+            throw new InvalidOperationException(message, exception);
         }
         finally
         {

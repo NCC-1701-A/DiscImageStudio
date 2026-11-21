@@ -147,7 +147,7 @@ internal static class CdTaoWriter
             catch (Exception probe) when (probe is IOException or COMException or TimeoutException)
             {
                 throw new CdTaoWriteException(lba, blocks, blockBytes,
-                    new IOException($"{failure.Message} 无法确认写入位置：{probe.Message}", failure));
+                    new IOException($"{failure.Message} 无法确认写入位置：{probe.Message}", probe));
             }
 
             if (confirmed < 0 || confirmed > blocks)

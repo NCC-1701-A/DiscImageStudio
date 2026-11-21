@@ -58,8 +58,8 @@
   "图案读回校验通过": { "zh-CN": "图案读回校验通过", "en": "Picture readback verified" },
   "确认原盘与已写数据后续写缺失部分。已封盘时只读校验。": { "zh-CN": "确认原盘与已写数据后续写缺失部分。已封盘时只读校验。", "en": "The recorded prefix is compared before the missing sectors are written. A finalized disc is verified read-only." },
   "Xaml.CdExtraBurnHint": {
-    "zh-CN": "CD-Extra 用 Track-at-Once 命令依次写入并关闭音乐区段，再按光驱报告的第 2 区段地址生成图片并封盘。封盘后会逐扇区读回校验图案。中断后可重新打开图案断点。模拟写入只检查光驱是否接受命令。",
-    "en": "CD-Extra writes and closes the music session with Track-at-Once commands, then generates the picture for the session 2 address the recorder reports and closes the disc. The picture is read back and verified after finalization. Reopen its checkpoint after an interruption. Test writes only check command acceptance."
+    "zh-CN": "CD-Extra 用 Track-at-Once 命令依次写入并关闭音乐区段，再按光驱报告的第 2 区段地址生成图片并封盘。封盘后会逐扇区读回校验图案。图案写入超时或光驱断连时，会自动重连原光驱并从已核实的位置续写。模拟写入只检查光驱是否接受命令。",
+    "en": "CD-Extra writes and closes the music session with Track-at-Once commands, then generates the picture for the session 2 address the recorder reports and closes the disc. The picture is read back and verified after finalization. After a picture write timeout or disconnection, the job reconnects to the original recorder and resumes from the verified position. Test writes only check command acceptance."
   },
   " · 模拟写入": {
     "zh-CN": " · 模拟写入",

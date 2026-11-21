@@ -31,6 +31,7 @@ internal static class CdExtraBurnTests
             TestPictureRecovery();
             TestBurnRequest(Scratch);
             TestPersistentPicture(Path.Combine(Scratch, "durable"));
+            TestAutomaticReconnect();
         }
         finally { Directory.Delete(Scratch, recursive: true); }
         Console.WriteLine("cd-extra-burn: passed (TAO writes, two sessions, picture recovery and readback on a command-level CD-R model; no hardware)");
@@ -670,7 +671,133 @@ internal static class CdExtraBurnTests
         Console.WriteLine("cd-extra-checkpoint: reopen after timeout +85, disc and source identity, cancellation, complete picture readback, corrupt/short final sectors and sealed read-only retry passed");
     }
 
-    private static DynamicCdExtraSession Session(FakeTaoRecorder recorder, CdExtraProgressTracker? tracker)
+    private static void TestAutomaticReconnect()
+    {
+        const long first = 12_254;
+        var request = Request(_ => DataContent(1000));
+        List<OpticalBurnProgress> events = [];
+        var tracker = new CdExtraProgressTracker(events.Add, request.AudioBytes, 1000 * 2048);
+        var disc = new FakeTaoRecorder { DataTimeoutAfterBlocks = 7, TimeoutOffset = 64, RepeatedTimeout = true };
+        int opens = 0, starts = 0, waits = 0;
+        bool disposed = false;
+        var lost = new RecorderLink(disc, dropOnTimeout: true);
+        CdExtraBurnResult result = CdExtraReconnect.Burn(request, tracker, default, () =>
+        {
+            starts++;
+            try { using var session = Session(lost, tracker); return WindowsImapiBurner.BurnCdExtra(session, request, tracker, default); }
+            finally { disposed = true; }
+        }, use =>
+        {
+            Require(disposed && lost.StaleCalls > 0, "old connection was unusable and disposed before reconnect");
+            opens++;
+            if (opens == 1) throw new IOException("recorder unplugged", unchecked((int)0x8007048f));
+            if (opens == 2) throw new UnauthorizedAccessException("recorder still locked");
+            int priorWrites = disc.Writes.Count;
+            bool disconnectAgain = opens == 3;
+            if (disconnectAgain) disc.TimeoutOffset = 135;
+            else disc.DataTimeoutAfterBlocks = null;
+            using var session = Session(new RecorderLink(disc, dropOnTimeout: disconnectAgain), tracker);
+            try { use(session); }
+            finally
+            {
+                Require(disc.Writes[priorWrites].Lba == first + (disconnectAgain ? 71 : 142),
+                    "fresh handle starts exactly at authoritative NWA after a partial WRITE");
+            }
+        }, (_, _) => waits++);
+        Require(starts == 1 && opens == 4 && waits == 4 && disc.InjectedTimeouts == 2
+            && disc.DiscStatus == 2 && result.VerifiedPictureSectors == 1000 && result.AudioBytesWritten == request.AudioBytes
+            && result.DataBytesWritten == 1000 * 2048 && disc.Tracks.Count == 3 && disc.TrackData[2].SequenceEqual(DataBytes(1000))
+            && events.Any(e => e.Stage == "reconnect") && events.Any(e => e.Stage == "write" && e.CompletedBytes == request.AudioBytes + 142 * 2048)
+            && events[^1].Stage == "complete", "one job survived two lost connections and verified the finished disc");
+
+        var sealedDisc = new FakeTaoRecorder();
+        int sealedOpens = 0;
+        var sealedResult = CdExtraReconnect.Burn(request, tracker, default, () =>
+        {
+            using var firstHandle = Session(new RecorderLink(sealedDisc, dropOnSealedRead: true), tracker);
+            return WindowsImapiBurner.BurnCdExtra(firstHandle, request, tracker, default);
+        }, use =>
+        {
+            sealedOpens++;
+            int writes = sealedDisc.Writes.Count, closes = sealedDisc.Log.Count(s => s.StartsWith("close:"));
+            using var recovered = Session(sealedDisc, tracker);
+            use(recovered);
+            Require(writes == sealedDisc.Writes.Count && closes == sealedDisc.Log.Count(s => s.StartsWith("close:")),
+                "lost connection after finalization recovers by reading only");
+        }, (_, _) => {});
+        Require(sealedOpens == 1 && sealedResult.VerifiedPictureSectors == 1000, "verified on the reopened sealed disc");
+
+        foreach (string mode in new[] { "cancel", "offline", "same-nwa", "wrong-disc", "corrupt-prefix", "fatal" })
+        {
+            var medium = new FakeTaoRecorder { DataTimeoutAfterBlocks = mode == "same-nwa" ? 0 : 7,
+                TimeoutOffset = 32, RepeatedTimeout = true, CorruptReadback = mode == "corrupt-prefix" };
+            int reconnects = 0;
+            using var cancel = new CancellationTokenSource();
+            var job = request with { RecoveryRoot = Path.Combine(Scratch, mode) };
+            Exception? stopped = null;
+            try
+            {
+                CdExtraReconnect.Burn(job, tracker, cancel.Token, () =>
+                {
+                    using var session = Session(new RecorderLink(medium, fatalWrite: mode == "fatal"), tracker);
+                    return WindowsImapiBurner.BurnCdExtra(session, job, tracker, cancel.Token);
+                }, use =>
+                {
+                    reconnects++;
+                    if (mode == "offline") throw new IOException("disconnected", unchecked((int)0x8007048f));
+                    if (mode == "wrong-disc") medium.DiscId = 5;
+                    using var session = Session(medium, tracker);
+                    use(session);
+                }, (_, _) => { if (mode == "cancel") cancel.Cancel(); });
+            }
+            catch (Exception e) { stopped = e; }
+            if (stopped is null) throw new InvalidOperationException(mode + " incorrectly reported success");
+            Require(medium.DiscStatus == 1 && !medium.Log.Contains("close:ms0")
+                && Directory.GetFiles(job.RecoveryRoot!, CdExtraCheckpoint.FileName, SearchOption.AllDirectories).Length == 1,
+                mode + " leaves the checkpoint and incomplete disc open");
+            Require(mode switch
+            {
+                "cancel" => stopped is OperationCanceledException && reconnects == 0,
+                "offline" => reconnects == CdExtraReconnect.MaxUnavailablePolls,
+                "same-nwa" => reconnects == 4 && medium.InjectedTimeouts == 12 && stopped.Message.Contains("同一位置"),
+                "wrong-disc" => reconnects == 1 && medium.InjectedTimeouts == 3 && stopped.Message.Contains("标识"),
+                "corrupt-prefix" => reconnects == 0 && medium.InjectedTimeouts == 1,
+                _ => reconnects == 0 && stopped.Message.Contains("0xC0AA0301"),
+            }, mode + " handles only the eligible failure and has a bounded stop");
+        }
+        Console.WriteLine("cd-extra-auto-reconnect: one burn, two stale device handles, temporarily missing/locked recorder, " +
+            "partial writes +71/+142, complete readback; sealed read-only, cancel, unavailable, unchanged NWA, wrong disc, corrupt prefix and fatal error passed");
+    }
+
+    // A stale handle never recovers. New handles can still reach the same virtual medium.
+    private sealed class RecorderLink(FakeTaoRecorder disc, bool dropOnTimeout = false, bool dropOnSealedRead = false,
+        bool fatalWrite = false) : IMmcCommandTransport
+    {
+        private bool _offline;
+        internal int StaleCalls { get; private set; }
+        public MmcWriteTransferLimits GetWriteTransferLimits() => disc.GetWriteTransferLimits();
+        public MmcCommandResult Execute(byte[] cdb, int allocationLength, uint timeoutSeconds)
+        {
+            if (dropOnSealedRead && disc.DiscStatus == 2 && cdb[0] == 0x28) _offline = true;
+            if (!_offline) return disc.Execute(cdb, allocationLength, timeoutSeconds);
+            StaleCalls++;
+            return new(unchecked((int)0x8007048f), [], []);
+        }
+        public MmcCommandResult SendData(byte[] cdb, IntPtr buffer, int bufferLength, uint timeoutSeconds)
+        {
+            if (_offline) return new(unchecked((int)0x8007048f), [], []);
+            if (fatalWrite && cdb[0] == 0x2a && Lba(cdb) >= 12_254) return new(unchecked((int)0xc0aa0301), [], []);
+            var response = disc.SendData(cdb, buffer, bufferLength, timeoutSeconds);
+            if (dropOnTimeout && (uint)response.HResult == 0xc0aa020d) _offline = true;
+            return response;
+        }
+    }
+
+    private static long ResumePicture(this DynamicCdExtraSession session, string deviceId, string path,
+        CdExtraProgressTracker tracker, CancellationToken token)
+        => CdExtraReconnect.Resume(CdExtraCheckpoint.Load(path), path, deviceId, tracker, token, use => use(session)).Sectors;
+
+    private static DynamicCdExtraSession Session(IMmcCommandTransport recorder, CdExtraProgressTracker? tracker)
         => new(recorder, requested => requested ?? new OpticalWriteSpeed(1200, false),
             commands => new BluRaySessionCleanup(
                 acquireExclusive: () => { },
@@ -865,7 +992,7 @@ internal static class CdExtraBurnTests
         internal long? Session2FreeBlocksOnSecondRead { get; init; }
         internal bool ShiftNwaAfterFirstSession2Read { get; init; }
         internal int? DataTimeoutAfterBlocks { get; set; }
-        internal int TimeoutOffset { get; init; }
+        internal int TimeoutOffset { get; set; }
         internal uint? DiscId { get; set; } = 0x11223344;
         internal long? CorruptFinalLba { get; set; }
         internal long? ShortFinalLba { get; set; }

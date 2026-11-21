@@ -9,103 +9,147 @@ public sealed partial class WindowsImapiBurner
         ArgumentException.ThrowIfNullOrWhiteSpace(checkpointPath);
         return _operationGate.RunAsync(() => ImapiCom.RunOnStaThread(() =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            dynamic recorder = ImapiCom.CreateRecorder(deviceId);
-            try
-            {
-                dynamic format = ImapiCom.CreateComObject("IMAPI2.MsftDiscFormat2Data");
-                try
-                {
-                    format.Recorder = recorder;
-                    format.ClientName = "Disc Image Studio";
-                    var tracker = new CdExtraProgressTracker(value => progress?.Report(value), 0, 0);
-                    using var session = new DynamicCdExtraSession((object)recorder, (object)format,
-                        tracker.ReportAccepted, message => tracker.Stage("diagnostic", message),
-                        message => tracker.Stage("diagnostic", message));
-                    return session.ResumePicture(deviceId, checkpointPath, tracker, cancellationToken);
-                }
-                finally { ImapiCom.ReleaseComObject((object)format); }
-            }
-            finally { ImapiCom.ReleaseComObject((object)recorder); }
+            var tracker = new CdExtraProgressTracker(value => progress?.Report(value), 0, 0);
+            var job = CdExtraCheckpoint.Load(checkpointPath);
+            return CdExtraReconnect.Resume(job, checkpointPath, deviceId, tracker, cancellationToken,
+                use => OpenOriginalCdRecorder(deviceId, tracker, cancellationToken, use)).Sectors;
         }), cancellationToken);
+    }
+
+    private static void OpenOriginalCdRecorder(string deviceId, CdExtraProgressTracker tracker, CancellationToken token,
+        Action<DynamicCdExtraSession> use)
+    {
+        token.ThrowIfCancellationRequested();
+        // Fresh enumeration also distinguishes a temporarily absent device from a bad COM parameter.
+        dynamic master = ImapiCom.CreateComObject("IMAPI2.MsftDiscMaster2");
+        try
+        {
+            int count = (int)master.Count;
+            bool found = false;
+            for (int i = 0; i < count && !found; i++)
+                found = string.Equals((string)master.Item(i), deviceId, StringComparison.OrdinalIgnoreCase);
+            if (!found) throw new IOException("Windows 尚未重新检测到原光驱。", unchecked((int)0x8007048f));
+        }
+        finally { ImapiCom.ReleaseComObject((object)master); }
+
+        dynamic recorder;
+        try { recorder = ImapiCom.CreateRecorder(deviceId); }
+        catch (Exception e) when ((uint)e.HResult is 0x80070002 or 0x80070003 or 0x80070057)
+        {
+            // This ID was enumerated just above. It can disappear between enumeration and InitializeDiscRecorder.
+            throw new IOException($"原光驱尚未能重新打开（0x{e.HResult:X8}）：{e.Message}", unchecked((int)0x8007048f));
+        }
+        dynamic? format = null;
+        Exception? failure = null;
+        List<string> warnings = [];
+        try
+        {
+            format = ImapiCom.CreateComObject("IMAPI2.MsftDiscFormat2Data");
+            format.Recorder = recorder;
+            format.ClientName = "Disc Image Studio";
+            using var session = new DynamicCdExtraSession((object)recorder, (object)format,
+                tracker.ReportAccepted, warnings.Add, message => tracker.Stage("diagnostic", message));
+            use(session);
+        }
+        catch (Exception e) { failure = e; }
+        finally
+        {
+            CompleteBurnCleanup(failure, warnings,
+                () => { if (format is not null) ImapiCom.ReleaseComObject((object)format); },
+                () => ImapiCom.ReleaseComObject((object)recorder));
+        }
     }
 }
 
 internal sealed partial class DynamicCdExtraSession
 {
-    internal long ResumePicture(string deviceId, string path, CdExtraProgressTracker tracker, CancellationToken token)
+    internal OpticalWriteSpeed? ResumePicture(CdExtraCheckpoint job, Stream image, CdExtraProgressTracker tracker,
+        CancellationToken token, OpticalWriteSpeed? speed, Action<long> confirmPosition)
     {
-        CdExtraCheckpoint job = CdExtraCheckpoint.Load(path);
-        if (!string.Equals(deviceId, job.DeviceId, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("请选择保存此断点时使用的刻录机。");
-        tracker.Stage("media", "正在核对断点源镜像的 SHA-256…");
-        using (FileStream image = job.OpenReference(path, token))
+        Acquire();
+        bool verified = false;
+        try
         {
-            Acquire();
-            bool verified = false;
-            try
+            token.ThrowIfCancellationRequested();
+            CdDiscInformation disc = _commands.ReadDiscInformation();
+            if (disc.DiscId is { } current && job.DiscId is { } expected && current != expected)
+                throw new IOException("盘片标识与图案断点不符。");
+            CdTrackInformation track = MatchTracks(job, disc);
+            if (disc.DiscStatus != CdDiscInformation.Complete)
             {
-                token.ThrowIfCancellationRequested();
-                CdDiscInformation disc = _commands.ReadDiscInformation();
-                CdTrackInformation track = MatchTracks(job, disc);
-                if (disc.DiscStatus != CdDiscInformation.Complete)
+                MatchWritableDisc(job, disc);
+                // After a device reset some drives only report a usable NWA in the original TAO mode.
+                byte[] page = _writeParametersPage!;
+                if ((page[2] & 0x1f) != 1 || (page[3] & 0xcf) != 4 || (page[4] & 0x0f) != 8 || page[8] != 0)
                 {
-                    MatchWritableDisc(job, disc);
-                    long prefix = RecordedPrefix(job, track);
-                    tracker.Stage("verify", $"正在核对断点前已写入的 {prefix:N0} 个扇区…");
-                    tracker.Verify(0, prefix);
-                    VerifyPicture(image, job.StartLba, prefix, done => tracker.Verify(done, prefix), token);
-                    token.ThrowIfCancellationRequested();
+                    SelectWriteParameters(CdWriteParameters.FinalDataSession(_media!.TaoFeature.BufferUnderrunFree, false));
+                    track = ReadCurrentPictureTrack();
+                }
+                long prefix = RecordedPrefix(job, track);
+                tracker.Stage("verify", $"正在核对断点前已写入的 {prefix:N0} 个扇区…");
+                tracker.Verify(0, prefix);
+                VerifyPicture(image, job.StartLba, prefix, done => tracker.Verify(done, prefix), token);
+                token.ThrowIfCancellationRequested();
+                confirmPosition(prefix);
 
-                    // An open TAO track may already have the right write parameters. Avoid
-                    // changing the mode of an active track unless the recorder requires it.
-                    byte[] page = _writeParametersPage!;
-                    if ((page[2] & 0x1f) != 1 || (page[3] & 0xcf) != 4 || (page[4] & 0x0f) != 8 || page[8] != 0)
-                        SelectWriteParameters(CdWriteParameters.FinalDataSession(_media!.TaoFeature.BufferUnderrunFree, false));
+                long remaining = job.Sectors - prefix;
+                if (remaining > 0 && speed is not null)
+                {
+                    try { speed = ConfigureWrite(speed); }
+                    catch (Exception e) when (e is ArgumentOutOfRangeException || (uint)e.HResult is 0xc0aa0208 or 0xc0aa020f or 0x80070057)
+                    {
+                        // Some recorders cannot change or report speed in the middle of a TAO track.
+                        tracker.Stage("diagnostic", $"光驱未接受或未报告重连后的设置速度，将使用设备当前速度：{e.Message}");
+                        speed = null;
+                    }
+                }
+
+                track = ReadCurrentPictureTrack();
+                if (RecordedPrefix(job, track) != prefix)
+                    throw new IOException("核对期间可写地址发生变化，已停止续写。");
+                token.ThrowIfCancellationRequested();
+                if (remaining > 0)
+                {
+                    long lba = job.StartLba + prefix;
+                    tracker.Stage("diagnostic", $"已逐字节核对 {prefix:N0} 个扇区，从 LBA {lba} 续写图案。");
+                    tracker.SetDataBytes(job.Sectors * CdTaoWriter.DataBlockBytes);
+                    tracker.BeginPhase("续写图案", tracker.AudioBytes + prefix * CdTaoWriter.DataBlockBytes, CdTaoWriter.DataBlockBytes);
+                    image.Position = prefix * CdTaoWriter.DataBlockBytes;
+                    using var content = new GeneratedContentComStream(remaining * CdTaoWriter.DataBlockBytes,
+                        (output, cancel) => CdExtraCheckpoint.CopyImage(image, output, cancel), null, token,
+                        OpticalBurnBufferOptions.Default);
+                    content.WaitUntilPrebuffered(token);
+                    CdTaoWriter.Write(_transport, content, lba, remaining, CdTaoWriter.DataBlockBytes,
+                        tracker.ReportAccepted, () => token.IsCancellationRequested, _sleep,
+                        (address, bytes) => _commands.CheckPictureWrite(track, address, bytes), _reportDiagnostic);
+                }
+                token.ThrowIfCancellationRequested();
+                if (track.NextWritableAddressValid) _commands.SynchronizeCache();
+                token.ThrowIfCancellationRequested();
+                tracker.Stage("finalize", "图案轨完整，正在关闭第二会话并封盘…");
+                CloseSession(finalize: true);
+
+                CdTrackInformation ReadCurrentPictureTrack()
+                {
                     CdDiscInformation live = _commands.ReadDiscInformation();
                     if (live.DiscStatus != CdDiscInformation.Appendable || live.DiscId != disc.DiscId)
                         throw new IOException("核对期间盘片状态发生变化，已停止续写。");
-                    track = MatchTracks(job, live);
-                    if (RecordedPrefix(job, track) != prefix)
-                        throw new IOException("核对期间可写地址发生变化，已停止续写。");
-                    long remaining = job.Sectors - prefix;
-                    if (remaining > 0)
-                    {
-                        long lba = job.StartLba + prefix;
-                        tracker.Stage("diagnostic", $"已逐字节核对 {prefix:N0} 个扇区，从 LBA {lba} 续写图案。");
-                        tracker.SetDataBytes(job.Sectors * CdTaoWriter.DataBlockBytes);
-                        tracker.BeginPhase("续写图案", prefix * CdTaoWriter.DataBlockBytes, CdTaoWriter.DataBlockBytes);
-                        image.Position = prefix * CdTaoWriter.DataBlockBytes;
-                        using var content = new GeneratedContentComStream(remaining * CdTaoWriter.DataBlockBytes,
-                            (output, cancel) => CdExtraCheckpoint.CopyImage(image, output, cancel), null, token,
-                            OpticalBurnBufferOptions.Default);
-                        content.WaitUntilPrebuffered(token);
-                        CdTaoWriter.Write(_transport, content, lba, remaining, CdTaoWriter.DataBlockBytes,
-                            tracker.ReportAccepted, () => token.IsCancellationRequested, _sleep,
-                            (address, bytes) => _commands.CheckPictureWrite(track, address, bytes), _reportDiagnostic);
-                    }
-                    token.ThrowIfCancellationRequested();
-                    if (track.NextWritableAddressValid) _commands.SynchronizeCache();
-                    token.ThrowIfCancellationRequested();
-                    tracker.Stage("finalize", "图案轨完整，正在关闭第二会话并封盘…");
-                    CloseSession(finalize: true);
+                    return MatchTracks(job, live);
                 }
-                tracker.Stage("verify", "盘片已封盘，正在读回校验整条图案轨…");
-                tracker.Verify(0, job.Sectors);
-                try { VerifyPicture(image, job.StartLba, job.Sectors, done => tracker.Verify(done, job.Sectors), token); }
-                catch (Exception e) when (e is IOException or InvalidDataException or TimeoutException or System.Runtime.InteropServices.COMException)
-                { throw new IOException($"盘片已封盘，图案校验未通过：{e.Message}", e); }
-                verified = true;
             }
-            finally
-            {
-                // Cleanup already logs each failed release. Preserve the recording or verification error.
-                try { Release(); } catch (Exception) when (!verified) { }
-            }
+            else confirmPosition(job.Sectors);
+            tracker.Stage("verify", "盘片已封盘，正在读回校验整条图案轨…");
+            tracker.Verify(0, job.Sectors);
+            try { VerifyPicture(image, job.StartLba, job.Sectors, done => tracker.Verify(done, job.Sectors), token); }
+            catch (Exception e) when (e is IOException or InvalidDataException or TimeoutException or System.Runtime.InteropServices.COMException)
+            { throw new IOException($"盘片已封盘，图案校验未通过：{e.Message}", e); }
+            verified = true;
+            return speed;
         }
-        tracker.Stage("complete", $"图案校验通过：{job.Sectors:N0} 个扇区与源镜像逐字节一致。");
-        CdExtraCheckpoint.RemoveScratch(path);
-        return job.Sectors;
+        finally
+        {
+            try { Release(); } catch (Exception) when (!verified) { }
+        }
     }
 
     private CdTrackInformation MatchTracks(CdExtraCheckpoint job, CdDiscInformation disc)
