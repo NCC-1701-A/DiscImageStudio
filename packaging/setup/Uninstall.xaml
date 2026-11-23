@@ -32,7 +32,7 @@
                     <Border Height="1" Background="{DynamicResource Line}"/>
                     <StackPanel Margin="16,13">
                         <RadioButton x:Name="DeleteData" GroupName="DataMode" Content="删除全部数据"/>
-                        <TextBlock Text="先检查将要删除的工程、缓存和刻录输出，再确认卸载。" Margin="32,4,0,0"
+                        <TextBlock Text="按类别检查将要删除的工程、缓存（含设计页音乐转换缓存）和刻录输出，再确认卸载。" Margin="32,4,0,0"
                                    Foreground="{DynamicResource Secondary}" TextWrapping="Wrap"/>
                     </StackPanel>
                 </StackPanel>
@@ -45,43 +45,94 @@
                     <Button x:Name="AddPackage" Content="添加刻录包" MinWidth="0" Padding="12,6" Margin="0,0,6,4"/>
                     <Button x:Name="ViewKept" Content="保留项" MinWidth="0" Padding="12,6" Margin="0,0,0,4"/>
                 </WrapPanel>
-                <ListBox x:Name="PlanItems" Height="220" BorderThickness="1"
-                         Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         AutomationProperties.Name="待删除文件">
-                    <ListBox.ItemContainerStyle>
-                        <Style TargetType="ListBoxItem">
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                            <Setter Property="Padding" Value="0"/>
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="ListBoxItem">
-                                        <Border x:Name="Row" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Line}">
-                                            <ContentPresenter/>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                                                <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Focus}"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </ListBox.ItemContainerStyle>
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <CheckBox Margin="12,8" Padding="0" IsChecked="{Binding Selected, Mode=TwoWay}"
-                                      ToolTip="{Binding Path}" AutomationProperties.Name="{Binding Path}">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="416"/>
-                                    <TextBlock Text="{Binding Details}" Foreground="{DynamicResource Secondary}" FontSize="12"
-                                               Margin="0,3,0,0" TextTrimming="CharacterEllipsis" MaxWidth="416"/>
-                                </StackPanel>
-                            </CheckBox>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                <Border BorderThickness="1" BorderBrush="{DynamicResource Line}" Background="{DynamicResource Surface}">
+                    <ScrollViewer Height="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                  Focusable="False">
+                        <ItemsControl x:Name="PlanGroups" AutomationProperties.Name="待删除文件（按类别）"
+                                      KeyboardNavigation.TabNavigation="Continue">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Line}">
+                                        <StackPanel>
+                                            <Grid Margin="12,8,8,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <CheckBox Padding="0" VerticalAlignment="Center"
+                                                          IsChecked="{Binding Selected, Mode=TwoWay}"
+                                                          AutomationProperties.Name="{Binding Title}">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
+                                                                   TextTrimming="CharacterEllipsis" MaxWidth="380"/>
+                                                        <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Secondary}"
+                                                                   FontSize="12" Margin="0,3,0,0"/>
+                                                    </StackPanel>
+                                                </CheckBox>
+                                                <ToggleButton Grid.Column="1" Width="32" Height="32" Padding="0"
+                                                              VerticalAlignment="Center" Cursor="Hand"
+                                                              IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                                              ToolTip="展开或收起文件列表"
+                                                              AutomationProperties.Name="展开文件列表">
+                                                    <ToggleButton.Template>
+                                                        <ControlTemplate TargetType="ToggleButton">
+                                                            <Border x:Name="Box" Background="Transparent" BorderThickness="1"
+                                                                    BorderBrush="Transparent">
+                                                                <Path x:Name="Chevron" Data="M 0,0 L 5,5 L 10,0" Width="10" Height="5"
+                                                                      Stroke="{DynamicResource Text}" StrokeThickness="1.6"
+                                                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                      RenderTransformOrigin="0.5,0.5"/>
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsChecked" Value="True">
+                                                                    <Setter TargetName="Chevron" Property="RenderTransform">
+                                                                        <Setter.Value>
+                                                                            <RotateTransform Angle="180"/>
+                                                                        </Setter.Value>
+                                                                    </Setter>
+                                                                </Trigger>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Line}"/>
+                                                                </Trigger>
+                                                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                                                    <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Focus}"/>
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </ToggleButton.Template>
+                                                </ToggleButton>
+                                            </Grid>
+                                            <ItemsControl ItemsSource="{Binding Items}" Margin="0,0,0,6">
+                                                <ItemsControl.Style>
+                                                    <Style TargetType="ItemsControl">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </ItemsControl.Style>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <CheckBox Margin="40,4,12,4" Padding="0" IsChecked="{Binding Selected, Mode=TwoWay}"
+                                                                  ToolTip="{Binding Path}" AutomationProperties.Name="{Binding Path}">
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="380"/>
+                                                                <TextBlock Text="{Binding Details}" Foreground="{DynamicResource Secondary}" FontSize="12"
+                                                                           Margin="0,2,0,0" TextTrimming="CharacterEllipsis" MaxWidth="380"/>
+                                                            </StackPanel>
+                                                        </CheckBox>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
                 <TextBlock x:Name="Summary" Margin="0,10,0,0" Foreground="{DynamicResource Secondary}" TextWrapping="Wrap"/>
                 <CheckBox x:Name="Confirm" Content="我确认永久删除勾选的文件" Margin="0,14,0,0"/>
             </StackPanel>

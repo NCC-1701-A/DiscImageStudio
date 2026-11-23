@@ -13,7 +13,7 @@ internal sealed record CdExtraProgress(string Message, double? Fraction = null);
 internal sealed record CdExtraPackageTrack(string File, string Title, string Sha256, long Sectors);
 
 /// <summary>CD-TEXT of a burn package: album fields and one entry per track, in track order.
-/// Absent in packages without CD-TEXT (and in all packages made before 10.0.1.8), which then
+/// Absent in packages without CD-TEXT (and in all packages made before 11.0.0), which then
 /// burn exactly as before.</summary>
 internal sealed record CdExtraPackageCdText(string? AlbumTitle, string? AlbumPerformer,
     IReadOnlyList<CdTextTrack> Tracks)

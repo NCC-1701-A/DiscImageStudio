@@ -21,15 +21,18 @@ from xml.etree import ElementTree
 
 BASE_SHA256 = "3d7199d075e4665f833879e99f0f33d17c212ff62f0e7545a0bd0693dfcec2f9"
 BASE_PRODUCT = "{2735E561-C965-4EA0-AED5-3ADF4E86DE23}"
-PREVIOUS_PRODUCT = "{1549AB3C-93F0-43AD-B990-545244433560}"
-PRODUCT = "{916CA62C-6237-4D75-AD83-F1E0E2B052B5}"
+PREVIOUS_PRODUCT = "{916CA62C-6237-4D75-AD83-F1E0E2B052B5}"  # 10.0.1.8
+PRODUCT = "{C103929E-167E-4858-A2E8-EBF2F3C00853}"  # 11.0.0
 UPGRADE = "{E60A7740-6D50-4D8D-B05A-44D251BD7196}"
+ARP_VERSION_ROW = "reg301A09BF76058E4ECB9A5D59BD119C80"  # Uninstall\DiscImageStudio DisplayVersion
+ARP_SIZE_ROW = "regBC4A2592FF06AD48BEFFCF590AFD6B0D"  # Uninstall\DiscImageStudio EstimatedSize
 FILES = ["fExe", "fLicense", "fNotices", "fCachePlaceholder", "fUninst"]
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parents[1]
 PROPS = ElementTree.parse(SOURCE / "Directory.Build.props")
 VERSION = PROPS.findtext(".//VersionPrefix")
 FILE_VERSION = PROPS.findtext(".//FileVersion")
+MSI_VERSION = VERSION
 
 
 def require(condition, message):
@@ -173,20 +176,27 @@ def main():
     run([native / "msibuild", msi, "-q",
          f"UPDATE `Property` SET `Value`='{PRODUCT}' WHERE `Property`='ProductCode'"])
     run([native / "msibuild", msi, "-q",
-         f"UPDATE `Property` SET `Value`='{FILE_VERSION}' WHERE `Property`='ProductVersion'"])
+         f"UPDATE `Property` SET `Value`='{MSI_VERSION}' WHERE `Property`='ProductVersion'"])
     for entry in ["fExe", "fLicense", "fNotices", "fUninst"]:
         version = f",`Version`='{FILE_VERSION}'" if entry == "fUninst" else ""
         run([native / "msibuild", msi, "-q",
              f"UPDATE `File` SET `FileSize`={(files / entry).stat().st_size}{version} WHERE `File`='{entry}'"])
 
-    # The 10.0.2–10.0.4 preview series shared the installer family with this WPF release.
-    # Only its published version range is eligible for migration to the restored WPF UI.
-    retired_preview = "10.0.4.1"
+    # Settings > Apps shows the visible custom uninstall entry (the MSI's own entry is hidden
+    # by ARPSYSTEMCOMPONENT), whose DisplayVersion and EstimatedSize were fixed at 10.0.1.
+    installed_kb = sum((files / entry).stat().st_size for entry in FILES) // 1024
+    arp_rows = {ARP_VERSION_ROW: MSI_VERSION, ARP_SIZE_ROW: f"#{installed_kb}"}
+    for key, value in arp_rows.items():
+        run([native / "msibuild", msi, "-q",
+             f"UPDATE `Registry` SET `Value`='{value}' WHERE `Registry`='{key}'"])
+
+    # 11.0.0 replaces every earlier release of the family: 10.0.1.x and the retired
+    # 10.0.2–10.0.4.1 preview series are all below it and are upgraded in place.
+    # Windows Settings > Apps shows the MSI ProductVersion, so it is the plain 11.0.0.
     upgrades = [
-        [UPGRADE, "", FILE_VERSION, "", "1", "", "WIX_UPGRADE_DETECTED"],
-        [UPGRADE, FILE_VERSION, FILE_VERSION, "", "768", "", "SETUP_SAME_VERSION"],
-        [UPGRADE, FILE_VERSION, retired_preview, "", "513", "", "SETUP_RETIRED_UI"],
-        [UPGRADE, retired_preview, "", "", "2", "", "WIX_DOWNGRADE_DETECTED"],
+        [UPGRADE, "", MSI_VERSION, "", "1", "", "WIX_UPGRADE_DETECTED"],
+        [UPGRADE, MSI_VERSION, MSI_VERSION, "", "768", "", "SETUP_SAME_VERSION"],
+        [UPGRADE, MSI_VERSION, "", "", "2", "", "WIX_DOWNGRADE_DETECTED"],
     ]
 
     def replace_table(name, rows):
@@ -246,6 +256,7 @@ def main():
     allowed = {"Property": {"ProductCode", "ProductVersion", "SecureCustomProperties"},
                "File": {"fExe", "fUninst", "fLicense", "fNotices"}, "MsiFileHash": {"fExe", "fUninst", "fLicense", "fNotices"},
                "Upgrade": {UPGRADE},
+               "Registry": {ARP_VERSION_ROW, ARP_SIZE_ROW},
                "LaunchCondition": {"NOT WIX_DOWNGRADE_DETECTED", "NOT WIX_DOWNGRADE_DETECTED AND NOT SETUP_NEWER_LEGACY"}}
     changes = {}
     for name, (headers, rows) in tables.items():
@@ -263,9 +274,12 @@ def main():
     require(dict(table(embedded_msi, "Property")[1])["ProductCode"] == PRODUCT,
             "Wrong final MSI ProductCode.")
     final_properties = dict(table(embedded_msi, "Property")[1])
-    require(final_properties["ProductVersion"] == FILE_VERSION, "Wrong MSI ProductVersion.")
+    require(final_properties["ProductVersion"] == MSI_VERSION, "Wrong MSI ProductVersion.")
     require(final_properties["SecureCustomProperties"] == secure, "Wrong secure upgrade properties.")
     require(sorted(table(embedded_msi, "Upgrade")[1]) == sorted(upgrades), "Wrong upgrade ranges.")
+    final_registry = {row[0]: row[4] for row in table(embedded_msi, "Registry")[1]}
+    require(all(final_registry[key] == value for key, value in arp_rows.items()),
+            "Wrong DisplayVersion or EstimatedSize in the Settings > Apps entry.")
     require(table(embedded_msi, "LaunchCondition")[1] == launch_conditions, "Wrong downgrade protection.")
     summary_before = run([native / "msiinfo", "suminfo", old_msi])
     summary_after = run([native / "msiinfo", "suminfo", embedded_msi])

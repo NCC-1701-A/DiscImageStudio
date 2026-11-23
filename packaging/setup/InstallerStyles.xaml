@@ -44,9 +44,13 @@
                         <StackPanel x:Name="CheckRow" Orientation="Horizontal" Background="Transparent">
                             <Border x:Name="Box" Width="20" Height="20" CornerRadius="2"
                                     BorderThickness="1" BorderBrush="{DynamicResource Secondary}" VerticalAlignment="Top">
+                                <Grid>
                                 <Path x:Name="Tick" Data="M 0,4 L 3,7 L 9,0" HorizontalAlignment="Center"
                                       VerticalAlignment="Center" Stroke="{DynamicResource AccentText}"
                                       StrokeThickness="1.7" Visibility="Collapsed"/>
+                                <Rectangle x:Name="Dash" Width="10" Height="2" Fill="{DynamicResource Accent}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                </Grid>
                             </Border>
                             <ContentPresenter Margin="12,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
                         </StackPanel>
@@ -55,6 +59,11 @@
                                 <Setter TargetName="Box" Property="Background" Value="{DynamicResource Accent}"/>
                                 <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/>
                                 <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <!-- Partly ticked group (uninstaller list): a dash, as Windows shows it. -->
+                            <Trigger Property="IsChecked" Value="{x:Null}">
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="Dash" Property="Visibility" Value="Visible"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Box" Property="Opacity" Value="0.75"/>

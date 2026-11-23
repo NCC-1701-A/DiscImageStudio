@@ -103,7 +103,7 @@ sealed class UninstallWindow
     private readonly CheckBox confirm;
     private readonly Border choice;
     private readonly StackPanel planPage;
-    private readonly ListBox list;
+    private readonly ItemsControl list;
     private readonly Button next;
     private readonly Button back;
     private readonly Button cancel;
@@ -115,6 +115,15 @@ sealed class UninstallWindow
     private readonly List<string> projects = new List<string>();
     private readonly List<string> packages = new List<string>();
     private List<UninstallItem> rows = new List<UninstallItem>();
+    private List<UninstallGroup> groups = new List<UninstallGroup>();
+
+    // Group order of the deletion list; categories not named here follow in scanner order.
+    private static readonly string[] GroupOrder =
+    {
+        "工程文件", "工程临时文件", "软件生成的镜像", "镜像附属文件", "CD Extra 刻录包", "标定记录",
+        UninstallBackend.MusicCacheCategory, "设置", "自定义预设", "最近工程与记录", "日志", "缓存",
+        "更新下载缓存", "自定义缓存目录", "应用数据"
+    };
     private object record;
     private object plan;
     private bool busy;
@@ -134,7 +143,7 @@ sealed class UninstallWindow
         confirm = Find<CheckBox>("Confirm");
         choice = Find<Border>("Choice");
         planPage = Find<StackPanel>("PlanPage");
-        list = Find<ListBox>("PlanItems");
+        list = Find<ItemsControl>("PlanGroups");
         heading = Find<TextBlock>("Heading");
         summary = Find<TextBlock>("Summary");
         status = Find<TextBlock>("Status");
@@ -225,7 +234,11 @@ sealed class UninstallWindow
             finally { updatingSelection = false; }
             plan = result;
             rows = found;
-            list.ItemsSource = rows;
+            var expandedBefore = new HashSet<string>(groups.Where(group => group.IsExpanded).Select(group => group.Title));
+            groups = BuildGroups(rows);
+            foreach (UninstallGroup group in groups)
+                group.IsExpanded = expandedBefore.Contains(group.Title);
+            list.ItemsSource = groups;
             choice.Visibility = details.Visibility = Visibility.Collapsed;
             planPage.Visibility = Visibility.Visible;
             heading.Text = "检查将要删除的文件";
@@ -257,10 +270,15 @@ sealed class UninstallWindow
 
     private void SetSelection(bool selected)
     {
+        SetSelection(rows, selected);
+    }
+
+    private void SetSelection(IEnumerable<UninstallItem> items, bool selected)
+    {
         updatingSelection = true;
         try
         {
-            foreach (UninstallItem row in rows)
+            foreach (UninstallItem row in items)
                 row.Selected = selected;
         }
         finally { updatingSelection = false; }
@@ -271,8 +289,40 @@ sealed class UninstallWindow
     {
         if (updatingSelection)
             return;
+        foreach (UninstallGroup group in groups)
+            group.Refresh();
         confirm.IsChecked = false;
         UpdateActions();
+    }
+
+    /// <summary>Groups the scanner's files by category, in <see cref="GroupOrder"/>; every
+    /// file keeps its own check box inside its group's drop-down.</summary>
+    private List<UninstallGroup> BuildGroups(List<UninstallItem> items)
+    {
+        foreach (UninstallItem item in items)
+        {
+            string size = backend.Size(item.Size);
+            item.Details = item.Note.Length == 0 ? size + "  ·  " + item.Folder : size + "  ·  " + item.Note + "  ·  " + item.Folder;
+        }
+        var titles = items.Select(item => item.Category).Distinct().ToList();
+        return titles
+            .OrderBy(title => Rank(title))
+            .ThenBy(title => titles.IndexOf(title))
+            .Select(title => new UninstallGroup(title, items.Where(item => item.Category == title).ToList(), backend.Size)
+            {
+                SetAll = (group, selected) => SetSelection(group.Items, selected)
+            })
+            .ToList();
+    }
+
+    private static int Rank(string title)
+    {
+        for (int i = 0; i < GroupOrder.Length; i++)
+        {
+            if (title.StartsWith(GroupOrder[i], StringComparison.Ordinal))
+                return i;
+        }
+        return GroupOrder.Length;
     }
 
     private async Task RunUninstall(bool deleteData)
@@ -385,7 +435,7 @@ sealed class UninstallWindow
         int count = preview ? rows.Count(row => row.Selected) : 0;
         if (preview)
         {
-            summary.Text = String.Format("已勾选 {0} / {1} 个文件 · 预计释放 {2}", count, rows.Count,
+            summary.Text = String.Format("{0} 类，已勾选 {1} / {2} 个文件 · 预计释放 {3}", groups.Count, count, rows.Count,
                 backend.Size(rows.Where(row => row.Selected).Sum(row => row.Size)));
         }
         bool destructive = preview && count > 0;

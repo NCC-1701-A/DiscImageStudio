@@ -49,7 +49,7 @@ public sealed record ProjectOutputs(
 public sealed record ProjectBluRaySettings(bool InvertMapping = false);
 
 /// <summary>One CD-Extra music track: a CD-format PCM WAV referenced by absolute path, with
-/// its CD-TEXT title and performer (null: not written; files before 10.0.1.8 have none).</summary>
+/// its CD-TEXT title and performer (null: not written; files before 11.0.0 have none).</summary>
 public sealed record ProjectMusicTrack(
     string Path,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Title = null,
@@ -167,7 +167,7 @@ public static class ProjectJsonStore
     /// other project stays at <see cref="CurrentSchemaVersion"/> and opens in both.</summary>
     public const int CdExtraSchemaVersion = 3;
     /// <summary>Written only for a project that carries CD-TEXT (a cdText block or a music
-    /// track title/performer); builds before 10.0.1.8 report the version instead of failing
+    /// track title/performer); builds before 11.0.0 report the version instead of failing
     /// on the unknown members. Without CD-TEXT a project keeps its earlier version.</summary>
     public const int CdTextSchemaVersion = 4;
 
