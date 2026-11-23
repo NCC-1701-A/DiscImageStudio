@@ -112,6 +112,12 @@ if (args is ["--test-data-region"])
     return;
 }
 
+if (args is ["--test-music-sources"])
+{
+    CdMusicSourceTests.Run();
+    return;
+}
+
 if (args is ["--test-cd-text"])
 {
     CdTextTests.Run();
