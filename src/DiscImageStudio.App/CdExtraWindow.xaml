@@ -366,7 +366,7 @@
                          FontSize="12" FontFamily="{StaticResource MonoFontFamily}" AutomationProperties.Name="任务日志" />
             </StackPanel>
         </Border>
-        <!-- CD-TEXT confirmations (translation, source switch) use the app's own card. -->
+        <!-- Every confirmation in this window (CD-TEXT, burn, resume) uses the app's own card. -->
         <controls:ConfirmModal x:Name="CdTextConfirm" Grid.Row="1" Grid.RowSpan="2" Panel.ZIndex="20" />
     </Grid>
 </app:TransitionWindow>

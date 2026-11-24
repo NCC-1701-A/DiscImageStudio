@@ -29,11 +29,29 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="安装位置" FontWeight="SemiBold"/>
-                            <TextBlock x:Name="InstallPath" TextWrapping="Wrap" Margin="0,4,0,0"
-                                       Foreground="{DynamicResource Secondary}" AutomationProperties.Name="安装位置"/>
-                        </StackPanel>
+                        <!-- The path itself is clickable too; it opens the same folder picker as "更改…". -->
+                        <Border x:Name="PathArea" Background="Transparent" Cursor="Hand" VerticalAlignment="Center"
+                                ToolTip="点击选择安装文件夹">
+                            <StackPanel>
+                                <TextBlock Text="安装位置" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="InstallPath" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.Name="安装位置">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource Secondary}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsMouseOver, ElementName=PathArea}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                                                    <Setter Property="TextDecorations" Value="Underline"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock x:Name="PathLocked" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed"
+                                           Foreground="{DynamicResource Secondary}" FontSize="12"
+                                           Text="此版本已安装，安装位置不能更改。如需换位置，请先卸载再重新安装。"/>
+                            </StackPanel>
+                        </Border>
                         <Button x:Name="ChangePath" Grid.Column="1" Content="更改…" Margin="12,0,0,0"
                                 VerticalAlignment="Center" AutomationProperties.Name="更改安装位置"
                                 ToolTip="选择安装文件夹；选择磁盘根目录（如 D:\）时，将在其中新建“Disc Image Studio”文件夹"/>

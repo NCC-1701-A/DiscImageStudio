@@ -14,6 +14,7 @@ using DiscImageStudio.Controls;
 using DiscImageStudio.Core;
 using DiscImageStudio.Localization;
 using DiscImageStudio.Services;
+using MahApps.Metro.IconPacks;
 using Microsoft.Win32;
 
 namespace DiscImageStudio;
@@ -404,9 +405,9 @@ public sealed partial class CdExtraWindow : TransitionWindow
         if (_package is null || _directory is null) return;
         if (_devices.SelectedItem is not OpticalBurnDevice device) { Append("请选择刻录机。"); return; }
         if (_speed.SelectedItem is not WriteSpeedChoice choice) return;
-        if (MessageBox.Show(this, $"即将写入 {device.DisplayName}：\n{_package.Tracks.Count} 首音乐＋外圈图案数据，最后封盘。\n\n"
-            + "需要空白 CD-R。开始后取消或断电可能使盘片报废。是否开始？", "确认 CD Extra 刻录",
-            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (!await CdTextConfirm.ShowAsync("确认 CD Extra 刻录",
+            $"即将写入 {device.DisplayName}：\n{_package.Tracks.Count} 首音乐＋外圈图案数据，最后封盘。\n\n"
+            + "需要空白 CD-R。开始后取消或断电可能使盘片报废。是否开始？", "开始刻录")) return;
         string directory = _directory;
         await RunAsync("刻录 CD Extra", async (token, status) =>
         {
@@ -420,9 +421,10 @@ public sealed partial class CdExtraWindow : TransitionWindow
             {
                 request = request with
                 {
-                    ConfirmWithoutCdText = reason => Dispatcher.Invoke(() => MessageBox.Show(this,
+                    // Asked from the burn thread, which waits for the app's own card on the UI thread.
+                    ConfirmWithoutCdText = reason => Dispatcher.InvokeAsync(() => CdTextConfirm.ShowAsync("光驱无法写入 CD-TEXT",
                         reason + "\n\n继续刻录时盘片不会带有专辑、曲名和艺术家文字，音乐与图案照常写入；盘片目前仍未写入任何数据。是否不带 CD-TEXT 继续？",
-                        "光驱无法写入 CD-TEXT", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes),
+                        "不带 CD-TEXT 继续")).Task.Unwrap().GetAwaiter().GetResult(),
                 };
             }
             string? lastPhase = null;
@@ -457,9 +459,9 @@ public sealed partial class CdExtraWindow : TransitionWindow
     {
         if (_operation is not null || _devices.SelectedItem is not OpticalBurnDevice device) return;
         string? path = new FileDialogService(() => this).PickCdExtraCheckpoint(_directory);
-        if (path is null || MessageBox.Show(this, $"{device.DisplayName}\n{path}\n\n确认原盘与已写数据后续写缺失部分。已封盘时只读校验。",
-            "图案断点续写与校验", MessageBoxButton.OKCancel, MessageBoxImage.Information,
-            MessageBoxResult.Cancel) != MessageBoxResult.OK) return;
+        if (path is null || !await CdTextConfirm.ShowPrimaryAsync("图案断点续写与校验",
+            $"{device.DisplayName}\n{path}\n\n确认原盘与已写数据后续写缺失部分。已封盘时只读校验。", "开始",
+            PackIconLucideKind.Disc3)) return;
         await RunAsync("图案断点续写与校验", async (token, status) =>
         {
             _refreshMediaAfterTask = true;

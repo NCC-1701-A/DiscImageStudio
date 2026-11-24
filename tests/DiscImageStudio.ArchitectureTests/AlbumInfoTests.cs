@@ -36,6 +36,7 @@ internal static class AlbumInfoTests
             TestMusicBrainz();
             TestApple();
             TestEncodingIssues();
+            TestNoSystemMessageBox();
             WpfTestHost.Run(() => TestWindow(scratch));
         }
         finally
@@ -45,7 +46,7 @@ internal static class AlbumInfoTests
             MusicBrainzClient.Delay = originalDelay;
             try { Directory.Delete(scratch, recursive: true); } catch (IOException) { }
         }
-        Console.WriteLine("album-info: window CD-TEXT table and source choice, per-field encoding warnings, MusicBrainz Latin edition and English aliases, 503 retry, Apple regions, in-app confirmations, lookup dialog passed");
+        Console.WriteLine("album-info: window CD-TEXT table and source choice, per-field encoding warnings, MusicBrainz Latin edition and English aliases, 503 retry, Apple regions, in-app confirmations (no system MessageBox in the app), lookup dialog passed");
     }
 
     private static AudioTags FakeTags(string path) => Path.GetFileNameWithoutExtension(path) switch
@@ -382,6 +383,23 @@ internal static class AlbumInfoTests
         try { action(); }
         catch (T exception) { return exception; }
         throw new InvalidOperationException($"{what}: expected {typeof(T).Name}");
+    }
+
+    /// <summary>Every confirmation uses the app's own ConfirmModal card; a system MessageBox
+    /// looks foreign next to it (CD Extra burn, resume and "no CD-TEXT" prompts included).</summary>
+    private static void TestNoSystemMessageBox()
+    {
+        DirectoryInfo? root = new(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "DiscImageStudio.slnx")))
+            root = root.Parent;
+        Require(root is not null, "repository root not found");
+        string app = Path.Combine(root!.FullName, "src", "DiscImageStudio.App");
+        var offenders = Directory.EnumerateFiles(app, "*.cs", SearchOption.AllDirectories)
+            .Where(file => !file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar)
+                && !file.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar))
+            .Where(file => File.ReadAllText(file).Contains("MessageBox.Show", StringComparison.Ordinal))
+            .Select(Path.GetFileName).ToList();
+        Require(offenders.Count == 0, "system MessageBox still used in: " + string.Join(", ", offenders));
     }
 
     private static void Require(bool condition, string message)

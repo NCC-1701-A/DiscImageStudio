@@ -9,6 +9,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Markup;
 using Microsoft.Win32;
 
@@ -160,6 +161,7 @@ sealed class SetupWindow
     /// <summary>The folder picker; a test can replace it.</summary>
     internal static Func<Window, string, string, string> PickFolder = FolderPicker.Pick;
     private readonly Button change;
+    private readonly FrameworkElement pathArea;
     private string directory;
     private readonly bool installed;
     private bool busy;
@@ -184,6 +186,7 @@ sealed class SetupWindow
 
         Find<TextBlock>("InstallPath").Text = directory;
         change = Find<Button>("ChangePath");
+        pathArea = Find<FrameworkElement>("PathArea");
         shortcut = Find<CheckBox>("DesktopShortcut");
         install = Find<Button>("Install");
         cancel = Find<Button>("Cancel");
@@ -197,19 +200,42 @@ sealed class SetupWindow
         {
             heading.Text = "更改安装选项";
             install.Content = "应用";
-            // Maintenance of the same version keeps its folder; MSI cannot move it.
-            change.Visibility = Visibility.Collapsed;
+            LockLocation();
         }
         change.Click += delegate { ChooseDirectory(); };
+        pathArea.MouseLeftButtonUp += delegate(object sender, MouseButtonEventArgs e)
+        {
+            if (!pathArea.IsEnabled)
+                return;
+            e.Handled = true;
+            ChooseDirectory();
+        };
         install.Click += OnInstall;
         cancel.Click += delegate { Window.Close(); };
         Window.Closing += delegate(object sender, CancelEventArgs e) { e.Cancel = busy; };
     }
 
+    /// <summary>Maintenance of the same version keeps its folder (MSI cannot move an installed
+    /// product), so the chooser is replaced by a line saying how to move it.</summary>
+    private void LockLocation()
+    {
+        change.Visibility = Visibility.Collapsed;
+        pathArea.IsEnabled = false;
+        pathArea.Cursor = null;
+        pathArea.ToolTip = null;
+        Find<TextBlock>("PathLocked").Visibility = Visibility.Visible;
+    }
+
     /// <summary>Opens the Windows folder picker; a drive root gets its own subfolder.</summary>
     private void ChooseDirectory()
     {
-        string picked = PickFolder(Window, directory, "选择安装位置");
+        string picked;
+        try { picked = PickFolder(Window, directory, "选择安装位置"); }
+        catch (Exception error) when (error is COMException || error is InvalidCastException || error is UnauthorizedAccessException)
+        {
+            SetStatus("无法打开文件夹选择窗口：" + error.Message);
+            return;
+        }
         if (picked == null)
             return;
         string resolved;
@@ -304,6 +330,7 @@ sealed class SetupWindow
         busy = value;
         shortcut.IsEnabled = !value && !finished;
         change.IsEnabled = !value && !finished;
+        pathArea.IsEnabled = !value && !finished && !installed;
         install.IsEnabled = !value;
         cancel.IsEnabled = !value;
         progress.Visibility = value ? Visibility.Visible : Visibility.Hidden;
