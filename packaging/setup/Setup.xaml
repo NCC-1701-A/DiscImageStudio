@@ -24,11 +24,20 @@
             <TextBlock x:Name="Heading" Text="安装 Disc Image Studio" FontSize="20" FontWeight="SemiBold" Margin="0,24,0,12"/>
             <Border CornerRadius="0" BorderThickness="1" BorderBrush="{DynamicResource Line}" Background="{DynamicResource Surface}">
                 <StackPanel>
-                    <StackPanel Margin="16,13">
-                        <TextBlock Text="安装位置" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="InstallPath" TextWrapping="Wrap" Margin="0,4,0,0"
-                                   Foreground="{DynamicResource Secondary}" AutomationProperties.Name="安装位置"/>
-                    </StackPanel>
+                    <Grid Margin="16,13">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="安装位置" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="InstallPath" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Foreground="{DynamicResource Secondary}" AutomationProperties.Name="安装位置"/>
+                        </StackPanel>
+                        <Button x:Name="ChangePath" Grid.Column="1" Content="更改…" Margin="12,0,0,0"
+                                VerticalAlignment="Center" AutomationProperties.Name="更改安装位置"
+                                ToolTip="选择安装文件夹；选择磁盘根目录（如 D:\）时，将在其中新建“Disc Image Studio”文件夹"/>
+                    </Grid>
                     <Border Height="1" Background="{DynamicResource Line}"/>
                     <StackPanel Margin="16,14">
                         <CheckBox x:Name="DesktopShortcut" Content="创建桌面快捷方式"/>

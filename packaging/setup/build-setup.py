@@ -21,8 +21,8 @@ from xml.etree import ElementTree
 
 BASE_SHA256 = "3d7199d075e4665f833879e99f0f33d17c212ff62f0e7545a0bd0693dfcec2f9"
 BASE_PRODUCT = "{2735E561-C965-4EA0-AED5-3ADF4E86DE23}"
-PREVIOUS_PRODUCT = "{22C8459C-1EC0-47AD-934B-3E27D8ADA85A}"  # 11.1.0
-PRODUCT = "{E045DEF1-AD12-4B5F-B678-B2569C7883E7}"  # 11.1.1
+PREVIOUS_PRODUCT = "{E045DEF1-AD12-4B5F-B678-B2569C7883E7}"  # 11.1.1
+PRODUCT = "{CDE5271E-00DE-4281-9AAB-D9D423AB99EA}"  # 11.1.2
 UPGRADE = "{E60A7740-6D50-4D8D-B05A-44D251BD7196}"
 ARP_VERSION_ROW = "reg301A09BF76058E4ECB9A5D59BD119C80"  # Uninstall\DiscImageStudio DisplayVersion
 ARP_SIZE_ROW = "regBC4A2592FF06AD48BEFFCF590AFD6B0D"  # Uninstall\DiscImageStudio EstimatedSize
@@ -215,8 +215,27 @@ def main():
         run([native / "msibuild", msi, "-q", f"DROP TABLE `{name}`", "-i", path])
 
     replace_table("Upgrade", upgrades)
+
+    # The launcher lets people choose the install folder, so the package must find that
+    # folder again when it is repaired or removed. The folder is already written to
+    # HKLM\Software\DiscImageStudio\InstallDir (64-bit view); AppSearch reads it into
+    # SAVEDINSTALLDIR and, only for the installed product, copies it to INSTALLDIR.
+    # New installs and upgrades keep the INSTALLDIR the launcher passes.
+    remembered = {
+        "AppSearch": [["SAVEDINSTALLDIR", "sigSavedInstallDir"]],
+        "RegLocator": [["sigSavedInstallDir", "2", "Software\\DiscImageStudio", "InstallDir", "16"]],
+        "CustomAction": [["SetInstallDirFromSaved", "51", "INSTALLDIR", "[SAVEDINSTALLDIR]", ""]],
+        "InstallExecuteSequence": [["AppSearch", "", "50"],
+                                   ["SetInstallDirFromSaved", "Installed AND SAVEDINSTALLDIR", "60"]],
+        "InstallUISequence": [["AppSearch", "", "50"],
+                              ["SetInstallDirFromSaved", "Installed AND SAVEDINSTALLDIR", "60"]],
+    }
+    for name, rows in remembered.items():
+        require(not any(row[0] in {r[0] for r in rows} for row in tables[name][1]), f"{name} already has these rows.")
+        replace_table(name, tables[name][1] + rows)
+
     launch_conditions = tables["LaunchCondition"][1]
-    secure = ";".join(row[6] for row in upgrades)
+    secure = ";".join([row[6] for row in upgrades] + ["SAVEDINSTALLDIR"])
     run([native / "msibuild", msi, "-q",
          f"UPDATE `Property` SET `Value`='{secure}' WHERE `Property`='SecureCustomProperties'"])
     # The previous wrapper updated fUninst without refreshing its old MSI hash.
@@ -276,6 +295,11 @@ def main():
         before_set = {tuple(row) for row in rows}
         after_set = {tuple(row) for row in after_rows}
         removed, added = before_set - after_set, after_set - before_set
+        if name in remembered:
+            require(not removed and added == {tuple(row) for row in remembered[name]},
+                    f"Wrong install-folder rows: {name}")
+            changes[name] = {"before": [], "after": sorted(added)}
+            continue
         require(name == "Upgrade" or len(removed) == len(added), f"MSI row count changed: {name}")
         if removed or added:
             require(name in allowed and all(row[0] in allowed[name] for row in removed | added),

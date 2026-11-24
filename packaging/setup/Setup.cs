@@ -55,6 +55,49 @@ static class Setup
         return null;
     }
 
+    /// <summary>The folder created inside a drive root the user picks.</summary>
+    internal const string FolderName = "Disc Image Studio";
+
+    /// <summary>The install folder for a folder the user picked: a drive root such as D:\ gets
+    /// its own "Disc Image Studio" folder so the files never land directly in the root.
+    /// Throws ArgumentException with a message for the window.</summary>
+    internal static string ResolveInstallDirectory(string picked)
+    {
+        if (String.IsNullOrWhiteSpace(picked))
+            throw new ArgumentException("请选择安装位置。");
+        string path = picked.Trim().Replace('/', '\\');
+        if (path.StartsWith(@"\\", StringComparison.Ordinal))
+            throw new ArgumentException("不能安装到网络位置，请选择本机磁盘上的文件夹。");
+        if (path.Length == 2 && path[1] == ':')
+            path += "\\";
+        string full;
+        try { full = Path.GetFullPath(path); }
+        catch (Exception error) when (error is ArgumentException || error is NotSupportedException || error is PathTooLongException)
+        {
+            throw new ArgumentException("这个路径无效：" + picked);
+        }
+        string root = Path.GetPathRoot(full) ?? "";
+        if (root.Length != 3 || root[1] != ':' || !Char.IsLetter(root[0]))
+            throw new ArgumentException("请选择本机磁盘上的文件夹。");
+        string trimmed = full.TrimEnd('\\');
+        return trimmed.Length == 2 ? Path.Combine(root, FolderName) : trimmed;
+    }
+
+    /// <summary>Null when the folder's drive can take an installation, else the reason.</summary>
+    internal static string CheckDrive(string directory)
+    {
+        DriveInfo drive;
+        try { drive = new DriveInfo(Path.GetPathRoot(directory)); }
+        catch (ArgumentException) { return "请选择本机磁盘上的文件夹。"; }
+        if (drive.DriveType == DriveType.CDRom)
+            return "不能安装到光驱，请选择硬盘上的文件夹。";
+        if (drive.DriveType == DriveType.Network)
+            return "不能安装到网络驱动器，请选择本机磁盘上的文件夹。";
+        if (!drive.IsReady)
+            return "磁盘 " + drive.Name + " 未就绪。";
+        return null;
+    }
+
     internal static string Arguments(string msi, string log, string directory, bool installed, bool shortcut)
     {
         string arguments = "/i \"" + msi + "\" /qn /norestart INSTALLEDBY=EXE /l*v \"" + log + "\"";
@@ -114,7 +157,10 @@ sealed class SetupWindow
     private readonly TextBlock heading;
     private readonly TextBlock status;
     private readonly ProgressBar progress;
-    private readonly string directory;
+    /// <summary>The folder picker; a test can replace it.</summary>
+    internal static Func<Window, string, string, string> PickFolder = FolderPicker.Pick;
+    private readonly Button change;
+    private string directory;
     private readonly bool installed;
     private bool busy;
     private bool finished;
@@ -137,6 +183,7 @@ sealed class SetupWindow
             directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Disc Image Studio");
 
         Find<TextBlock>("InstallPath").Text = directory;
+        change = Find<Button>("ChangePath");
         shortcut = Find<CheckBox>("DesktopShortcut");
         install = Find<Button>("Install");
         cancel = Find<Button>("Cancel");
@@ -150,10 +197,38 @@ sealed class SetupWindow
         {
             heading.Text = "更改安装选项";
             install.Content = "应用";
+            // Maintenance of the same version keeps its folder; MSI cannot move it.
+            change.Visibility = Visibility.Collapsed;
         }
+        change.Click += delegate { ChooseDirectory(); };
         install.Click += OnInstall;
         cancel.Click += delegate { Window.Close(); };
         Window.Closing += delegate(object sender, CancelEventArgs e) { e.Cancel = busy; };
+    }
+
+    /// <summary>Opens the Windows folder picker; a drive root gets its own subfolder.</summary>
+    private void ChooseDirectory()
+    {
+        string picked = PickFolder(Window, directory, "选择安装位置");
+        if (picked == null)
+            return;
+        string resolved;
+        try { resolved = Setup.ResolveInstallDirectory(picked); }
+        catch (ArgumentException error)
+        {
+            SetStatus(error.Message);
+            return;
+        }
+        string problem = Setup.CheckDrive(resolved);
+        if (problem != null)
+        {
+            SetStatus(problem);
+            return;
+        }
+        directory = resolved;
+        Find<TextBlock>("InstallPath").Text = directory;
+        bool root = !String.Equals(picked.TrimEnd('\\', '/'), resolved, StringComparison.OrdinalIgnoreCase);
+        SetStatus(root ? "所选位置是磁盘根目录，将新建文件夹并安装到 " + directory + "。" : "将安装到 " + directory + "。");
     }
 
     private T Find<T>(string name) where T : class
@@ -170,6 +245,12 @@ sealed class SetupWindow
         }
 
         bool createShortcut = shortcut.IsChecked == true;
+        string driveProblem = installed ? null : Setup.CheckDrive(directory);
+        if (driveProblem != null)
+        {
+            SetStatus(driveProblem);
+            return;
+        }
         string log = null;
         SetBusy(true);
         SetStatus("正在准备安装。Windows 可能会请求管理员权限。");
@@ -222,6 +303,7 @@ sealed class SetupWindow
     {
         busy = value;
         shortcut.IsEnabled = !value && !finished;
+        change.IsEnabled = !value && !finished;
         install.IsEnabled = !value;
         cancel.IsEnabled = !value;
         progress.Visibility = value ? Visibility.Visible : Visibility.Hidden;
@@ -239,5 +321,96 @@ sealed class SetupWindow
     private static string WithLog(string message, string log)
     {
         return File.Exists(log) ? message + Environment.NewLine + "安装日志  " + log : message;
+    }
+}
+
+/// <summary>The Windows folder picker (IFileOpenDialog with FOS_PICKFOLDERS), the same dialog
+/// as File Explorer's; .NET Framework has no managed wrapper for it.</summary>
+static class FolderPicker
+{
+    private const uint PickFolders = 0x20, ForceFileSystem = 0x40, NoChangeDir = 0x8, PathMustExist = 0x800;
+    private const uint FileSystemPath = 0x80058000;
+    private const int Cancelled = unchecked((int)0x800704C7);
+
+    internal static string Pick(Window owner, string initial, string title)
+    {
+        IFileOpenDialog dialog = (IFileOpenDialog)new FileOpenDialogClass();
+        try
+        {
+            dialog.SetOptions(PickFolders | ForceFileSystem | NoChangeDir | PathMustExist);
+            dialog.SetTitle(title);
+            dialog.SetOkButtonLabel("选择文件夹");
+            string start = initial;
+            while (!String.IsNullOrEmpty(start) && !Directory.Exists(start))
+                start = Path.GetDirectoryName(start);
+            if (!String.IsNullOrEmpty(start))
+            {
+                Guid shellItem = typeof(IShellItem).GUID;
+                IShellItem folder;
+                if (SHCreateItemFromParsingName(start, IntPtr.Zero, ref shellItem, out folder) == 0)
+                    dialog.SetFolder(folder);
+            }
+            IntPtr handle = owner == null ? IntPtr.Zero : new System.Windows.Interop.WindowInteropHelper(owner).Handle;
+            int result = dialog.Show(handle);
+            if (result == Cancelled)
+                return null;
+            Marshal.ThrowExceptionForHR(result);
+            IShellItem item;
+            dialog.GetResult(out item);
+            string path;
+            item.GetDisplayName(FileSystemPath, out path);
+            return path;
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(dialog);
+        }
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHCreateItemFromParsingName(string path, IntPtr bindContext, ref Guid riid, out IShellItem item);
+
+    [ComImport, Guid("DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7")]
+    private class FileOpenDialogClass { }
+
+    [ComImport, Guid("42F85136-DB7E-439C-85F1-E4075D135FC8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IFileOpenDialog
+    {
+        [PreserveSig] int Show(IntPtr parent);
+        void SetFileTypes(uint count, IntPtr specs);
+        void SetFileTypeIndex(uint index);
+        void GetFileTypeIndex(out uint index);
+        void Advise(IntPtr events, out uint cookie);
+        void Unadvise(uint cookie);
+        void SetOptions(uint options);
+        void GetOptions(out uint options);
+        void SetDefaultFolder(IShellItem item);
+        void SetFolder(IShellItem item);
+        void GetFolder(out IShellItem item);
+        void GetCurrentSelection(out IShellItem item);
+        void SetFileName([MarshalAs(UnmanagedType.LPWStr)] string name);
+        void GetFileName([MarshalAs(UnmanagedType.LPWStr)] out string name);
+        void SetTitle([MarshalAs(UnmanagedType.LPWStr)] string title);
+        void SetOkButtonLabel([MarshalAs(UnmanagedType.LPWStr)] string text);
+        void SetFileNameLabel([MarshalAs(UnmanagedType.LPWStr)] string label);
+        void GetResult(out IShellItem item);
+        void AddPlace(IShellItem item, int place);
+        void SetDefaultExtension([MarshalAs(UnmanagedType.LPWStr)] string extension);
+        void Close(int result);
+        void SetClientGuid(ref Guid guid);
+        void ClearClientData();
+        void SetFilter(IntPtr filter);
+        void GetResults(out IntPtr items);
+        void GetSelectedItems(out IntPtr items);
+    }
+
+    [ComImport, Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellItem
+    {
+        void BindToHandler(IntPtr bindContext, ref Guid handler, ref Guid riid, out IntPtr result);
+        void GetParent(out IShellItem parent);
+        void GetDisplayName(uint form, [MarshalAs(UnmanagedType.LPWStr)] out string name);
+        void GetAttributes(uint mask, out uint attributes);
+        void Compare(IShellItem other, uint hint, out int order);
     }
 }
