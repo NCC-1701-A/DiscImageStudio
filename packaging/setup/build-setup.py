@@ -21,8 +21,8 @@ from xml.etree import ElementTree
 
 BASE_SHA256 = "3d7199d075e4665f833879e99f0f33d17c212ff62f0e7545a0bd0693dfcec2f9"
 BASE_PRODUCT = "{2735E561-C965-4EA0-AED5-3ADF4E86DE23}"
-PREVIOUS_PRODUCT = "{916CA62C-6237-4D75-AD83-F1E0E2B052B5}"  # 10.0.1.8
-PRODUCT = "{C103929E-167E-4858-A2E8-EBF2F3C00853}"  # 11.0.0
+PREVIOUS_PRODUCT = "{C103929E-167E-4858-A2E8-EBF2F3C00853}"  # 11.0.0
+PRODUCT = "{22C8459C-1EC0-47AD-934B-3E27D8ADA85A}"  # 11.1.0
 UPGRADE = "{E60A7740-6D50-4D8D-B05A-44D251BD7196}"
 ARP_VERSION_ROW = "reg301A09BF76058E4ECB9A5D59BD119C80"  # Uninstall\DiscImageStudio DisplayVersion
 ARP_SIZE_ROW = "regBC4A2592FF06AD48BEFFCF590AFD6B0D"  # Uninstall\DiscImageStudio EstimatedSize
@@ -190,9 +190,9 @@ def main():
         run([native / "msibuild", msi, "-q",
              f"UPDATE `Registry` SET `Value`='{value}' WHERE `Registry`='{key}'"])
 
-    # 11.0.0 replaces every earlier release of the family: 10.0.1.x and the retired
-    # 10.0.2–10.0.4.1 preview series are all below it and are upgraded in place.
-    # Windows Settings > Apps shows the MSI ProductVersion, so it is the plain 11.0.0.
+    # Each release replaces every earlier one of the family: 11.0.0, 10.0.1.x and the
+    # retired 10.0.2–10.0.4.1 preview series are all below it and are upgraded in place.
+    # Windows Settings > Apps shows the MSI ProductVersion, the plain VersionPrefix.
     upgrades = [
         [UPGRADE, "", MSI_VERSION, "", "1", "", "WIX_UPGRADE_DETECTED"],
         [UPGRADE, MSI_VERSION, MSI_VERSION, "", "768", "", "SETUP_SAME_VERSION"],

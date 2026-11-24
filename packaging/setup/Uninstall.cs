@@ -121,7 +121,7 @@ sealed class UninstallWindow
     private static readonly string[] GroupOrder =
     {
         "工程文件", "工程临时文件", "软件生成的镜像", "镜像附属文件", "CD Extra 刻录包", "标定记录",
-        UninstallBackend.MusicCacheCategory, "设置", "自定义预设", "最近工程与记录", "日志", "缓存",
+        UninstallBackend.MusicCacheCategory, UninstallBackend.DeepLKeyCategory, "设置", "自定义预设", "最近工程与记录", "日志", "缓存",
         "更新下载缓存", "自定义缓存目录", "应用数据"
     };
     private object record;

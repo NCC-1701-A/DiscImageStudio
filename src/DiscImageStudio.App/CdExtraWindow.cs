@@ -27,7 +27,8 @@ public sealed partial class CdExtraWindow : TransitionWindow
     private readonly ToneProfile _tone;
     private readonly ObservableCollection<string> _music = [];
     private CdExtraPackage? _package;
-    private readonly IReadOnlyDictionary<string, CdTextTrack> _projectTrackTexts;
+    private readonly ViewModels.CdExtraCdTextModel _text;
+    private bool _switchingSource;
     private string? _directory;
     private readonly ViewModels.BurnMilestonesViewModel _milestones = new();
     private CancellationTokenSource? _operation;
@@ -45,11 +46,23 @@ public sealed partial class CdExtraWindow : TransitionWindow
         _artwork = artwork;
         _geometry = geometry;
         _tone = tone;
-        _projectTrackTexts = projectTrackTexts ?? new Dictionary<string, CdTextTrack>();
+        // The window keeps its own CD-TEXT, off until ticked here: it starts from this window's
+        // music tags, or from the design page when that is chosen, and never writes back.
+        _text = new ViewModels.CdExtraCdTextModel(projectCdText, projectTrackTexts);
         InitializeComponent();
-        CdTextCheck.IsChecked = projectCdText?.Enabled == true;
-        CdTextAlbumBox.Text = projectCdText?.AlbumTitle ?? string.Empty;
-        CdTextPerformerBox.Text = projectCdText?.AlbumPerformer ?? string.Empty;
+        CdTextFields.DataContext = _text;
+        _text.SyncTracks(_music);
+        _text.Changed += () =>
+        {
+            if (_package is not null && CdTextCheck.IsChecked == true) InvalidatePackage("CD-TEXT 已修改，请重新准备刻录包。");
+        };
+        SourceDesignChoice.IsEnabled = _text.HasDesignText;
+        if (!_text.HasDesignText) SourceDesignChoice.ToolTip = "设计页没有填写 CD-TEXT。";
+        SourceWindowChoice.Checked += (_, _) => SwitchSource(ViewModels.CdExtraTextSource.Window);
+        SourceDesignChoice.Checked += (_, _) => SwitchSource(ViewModels.CdExtraTextSource.Design);
+        LookupButton.Click += (_, _) => LookUpAlbum();
+        TranslateButton.Click += async (_, _) => await TranslateAsync();
+        DeepLKeyButton.Click += (_, _) => new DeepLKeyWindow { Owner = this }.ShowDialog();
         CdTextCheck.Checked += (_, _) => InvalidatePackage();
         CdTextCheck.Unchecked += (_, _) => InvalidatePackage();
         MilestoneStrip.DataContext = _milestones;
@@ -62,7 +75,11 @@ public sealed partial class CdExtraWindow : TransitionWindow
             : "使用当前工程的图案与影调。";
         AddMusicButton.Click += (_, _) => AddMusic();
         SortMusicButton.Click += (_, _) => SortMusicByFileName();
-        _music.CollectionChanged += (_, _) => SortMusicButton.IsEnabled = _music.Count > 1;
+        _music.CollectionChanged += (_, _) =>
+        {
+            SortMusicButton.IsEnabled = _music.Count > 1;
+            _text.SyncTracks(_music);
+        };
         MoveUpButton.Click += (_, _) => Move(-1);
         MoveDownButton.Click += (_, _) => Move(1);
         RemoveMusicButton.Click += (_, _) =>
@@ -163,10 +180,10 @@ public sealed partial class CdExtraWindow : TransitionWindow
         if (from < 0 || to < 0 || to >= _music.Count) return;
         _music.Move(from, to); _list.SelectedIndex = to; InvalidatePackage();
     }
-    private void InvalidatePackage()
+    private void InvalidatePackage(string reason = "音乐列表已变化，请重新准备刻录包。")
     {
         _package = null; _directory = null; _burn.IsEnabled = false;
-        _summary.Text = "音乐列表已变化，请重新准备刻录包。";
+        _summary.Text = reason;
         PackageRangeDisc.Visibility = Visibility.Collapsed;
     }
 
@@ -282,26 +299,85 @@ public sealed partial class CdExtraWindow : TransitionWindow
             Append("刻录包准备完成：" + destination);
         });
     }
-    /// <summary>Track text from the project's CD-TEXT, else the file's tags, else its name.</summary>
+    /// <summary>The window's own CD-TEXT table, one entry per track in list order.</summary>
     private CdExtraPackageCdText CollectCdText(IReadOnlyList<string> music)
     {
-        string? album = Clean(CdTextAlbumBox.Text), performer = Clean(CdTextPerformerBox.Text);
-        List<CdTextTrack> tracks = [];
-        foreach (string path in music)
-        {
-            AudioTags tags = AudioTags.None;
-            try { tags = AudioTagReader.Read(path); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            _projectTrackTexts.TryGetValue(path, out CdTextTrack? project);
-            tracks.Add(new CdTextTrack(Clean(project?.Title) ?? tags.Title ?? Path.GetFileNameWithoutExtension(path),
-                Clean(project?.Performer) ?? tags.Artist));
-            album ??= tags.Album;
-            performer ??= tags.AlbumArtist ?? tags.Artist;
-        }
-        return new CdExtraPackageCdText(album, performer, tracks);
+        _text.SyncTracks(music);
+        return _text.Collect();
     }
 
-    private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+    /// <summary>Switches where the CD-TEXT starts from, asking before replacing edited text.</summary>
+    private void SwitchSource(ViewModels.CdExtraTextSource source)
+    {
+        if (_switchingSource || _text.Source == source) return;
+        string name = source == ViewModels.CdExtraTextSource.Design ? "“设计”页的信息" : "本窗口导入音源的标签";
+        if (_text.IsEdited && MessageBox.Show(this, $"改用{name}会替换专辑名、专辑艺术家和每首曲目的文字，包括已修改、查找或翻译的内容。是否继续？",
+                "更换 CD-TEXT 来源", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+        {
+            _switchingSource = true;
+            (_text.Source == ViewModels.CdExtraTextSource.Design ? SourceDesignChoice : SourceWindowChoice).IsChecked = true;
+            _switchingSource = false;
+            return;
+        }
+        _text.FillFrom(source);
+    }
+
+    private void LookUpAlbum()
+    {
+        if (_text.Rows.Count == 0) { Append("请先添加音乐，再查找专辑信息。"); return; }
+        if (new AlbumLookupWindow(_text) { Owner = this }.ShowDialog() == true)
+            Append("已填入在线查到的专辑信息（仅本窗口）。");
+    }
+
+    /// <summary>Sends the non-Latin text to DeepL after the user agrees, then shows each line
+    /// beside its translation; nothing changes until the user applies it.</summary>
+    private async Task TranslateAsync()
+    {
+        IReadOnlyList<ViewModels.CdExtraTextSlot> slots = _text.TranslatableSlots();
+        if (slots.Count == 0)
+        {
+            MessageBox.Show(this, "专辑和曲目文字中没有需要翻译的中文、日文等非拉丁字母文字。", "翻译成英文",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        string? key = DeepLKeyStore.Load();
+        if (key is null)
+        {
+            if (new DeepLKeyWindow { Owner = this }.ShowDialog() != true) return;
+            key = DeepLKeyStore.Load();
+            if (key is null) return;
+        }
+        DeepLTranslator translator = new(key);
+        string[] unique = slots.Select(slot => slot.Text).Distinct(StringComparer.Ordinal).ToArray();
+        int characters = unique.Sum(text => text.Length);
+        string preview = string.Join("\n", unique.Take(8)) + (unique.Length > 8 ? $"\n……等 {unique.Length} 段" : string.Empty);
+        if (MessageBox.Show(this, $"将把以下 {unique.Length} 段文字（共 {characters} 个字符，计入 DeepL 额度）发送到 DeepL（{translator.Endpoint.Host}）翻译成英文：\n\n{preview}\n\n是否继续？",
+                "确认联网翻译", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+
+        TranslateButton.IsEnabled = false;
+        LookupButton.IsEnabled = false;
+        string status = _status.Text;
+        _status.Text = "正在用 DeepL 翻译…";
+        try
+        {
+            IReadOnlyList<string> results = await translator.TranslateAsync(unique);
+            Dictionary<string, string> map = new(StringComparer.Ordinal);
+            for (int index = 0; index < unique.Length; index++) map[unique[index]] = results[index];
+            if (_closed) return;
+            if (new TranslateWindow(_text, slots, slots.Select(slot => map[slot.Text]).ToArray(), string.Empty) { Owner = this }.ShowDialog() == true)
+                Append($"已填入 DeepL 译文（仅本窗口，{characters} 个字符）。");
+        }
+        catch (DeepLException exception)
+        {
+            MessageBox.Show(this, exception.Message, "翻译未完成", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _status.Text = status;
+            TranslateButton.IsEnabled = true;
+            LookupButton.IsEnabled = true;
+        }
+    }
 
     private async Task LoadAsync()
     {
@@ -313,8 +389,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
             var package = await Task.Run(() => { token.ThrowIfCancellationRequested(); return CdExtraPackage.Load(directory); }, token);
             _music.Clear(); foreach (var t in package.Tracks) _music.Add(Path.Combine(directory, t.File));
             CdTextCheck.IsChecked = package.CdText is not null;
-            CdTextAlbumBox.Text = package.CdText?.AlbumTitle ?? string.Empty;
-            CdTextPerformerBox.Text = package.CdText?.AlbumPerformer ?? string.Empty;
+            _text.LoadPackage(package.CdText);
             SetPackage(directory, package);
             Append("已打开刻录包：" + directory);
         });

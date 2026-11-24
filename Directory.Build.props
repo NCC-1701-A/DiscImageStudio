@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
-    <VersionPrefix>11.0.0</VersionPrefix>
-    <FileVersion>11.0.0.0</FileVersion>
+    <VersionPrefix>11.1.0</VersionPrefix>
+    <FileVersion>11.1.0.0</FileVersion>
     <VersionSuffix></VersionSuffix>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>

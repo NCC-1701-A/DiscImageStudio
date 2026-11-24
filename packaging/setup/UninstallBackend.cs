@@ -61,6 +61,26 @@ sealed class UninstallBackend
         }
     }
 
+    /// <summary>The user's own DeepL API key (11.1.0), DPAPI-encrypted for the CD-Extra
+    /// window's "翻译成英文".</summary>
+    internal const string DeepLKeyCategory = "DeepL 密钥（加密保存）";
+
+    internal static string DeepLKeyFile
+    {
+        get
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "DiscImageStudio", "deepl.key");
+        }
+    }
+
+    internal static string ExtraCategory(string path)
+    {
+        if (IsMusicCacheFile(path)) return MusicCacheCategory;
+        if (String.Equals(path, DeepLKeyFile, StringComparison.OrdinalIgnoreCase)) return DeepLKeyCategory;
+        return null;
+    }
+
     internal IEnumerable<UninstallItem> Items(object plan, Action changed)
     {
         var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -69,43 +89,49 @@ sealed class UninstallBackend
         {
             string path = Field<string>(original, "Path");
             listed.Add(path);
-            // The 10.0.1 scanner files the cache under "other application data".
-            if (IsMusicCacheFile(path))
-                SetField(original, "Category", MusicCacheCategory);
+            // The 10.0.1 scanner files these under "other application data".
+            string extra = ExtraCategory(path);
+            if (extra != null)
+                SetField(original, "Category", extra);
             result.Add(new UninstallItem(original, changed));
         }
 
         // Files the scanner did not list are added to the same plan, so the original deleter
         // removes and logs them like every other item.
         var items = Field<object>(plan, "Items") as IList;
-        if (items != null && Directory.Exists(MusicCacheFolder))
+        if (items == null)
+            return result;
+        var extras = new List<string>();
+        if (Directory.Exists(MusicCacheFolder))
         {
-            Type itemType = BackendType("PlanItem");
-            string[] files;
-            try { files = Directory.GetFiles(MusicCacheFolder); }
-            catch (IOException) { files = new string[0]; }
-            catch (UnauthorizedAccessException) { files = new string[0]; }
-            foreach (string file in files)
-            {
-                if (!IsMusicCacheFile(file) || listed.Contains(file))
-                    continue;
-                long size;
-                try { size = new FileInfo(file).Length; }
-                catch (IOException) { continue; }
-                catch (UnauthorizedAccessException) { continue; }
-                object item = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(itemType);
-                SetField(item, "Path", file);
-                SetField(item, "Size", size);
-                SetField(item, "Category", MusicCacheCategory);
-                SetField(item, "Checked", true);
-                SetField(item, "IsDirectoryLink", false);
-                SetField(item, "Detail", "");
-                items.Add(item);
-                result.Add(new UninstallItem(item, changed));
-            }
+            try { extras.AddRange(Directory.GetFiles(MusicCacheFolder)); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
             var empty = Field<object>(plan, "RemoveIfEmpty") as IList;
             if (empty != null && !empty.Contains(MusicCacheFolder))
                 empty.Add(MusicCacheFolder);
+        }
+        if (File.Exists(DeepLKeyFile))
+            extras.Add(DeepLKeyFile);
+        Type itemType = BackendType("PlanItem");
+        foreach (string file in extras)
+        {
+            string category = ExtraCategory(file);
+            if (category == null || listed.Contains(file))
+                continue;
+            long size;
+            try { size = new FileInfo(file).Length; }
+            catch (IOException) { continue; }
+            catch (UnauthorizedAccessException) { continue; }
+            object item = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(itemType);
+            SetField(item, "Path", file);
+            SetField(item, "Size", size);
+            SetField(item, "Category", category);
+            SetField(item, "Checked", true);
+            SetField(item, "IsDirectoryLink", false);
+            SetField(item, "Detail", "");
+            items.Add(item);
+            result.Add(new UninstallItem(item, changed));
         }
         return result;
     }
