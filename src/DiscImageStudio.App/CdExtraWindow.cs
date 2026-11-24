@@ -61,8 +61,6 @@ public sealed partial class CdExtraWindow : TransitionWindow
         SourceWindowChoice.Checked += (_, _) => SwitchSource(ViewModels.CdExtraTextSource.Window);
         SourceDesignChoice.Checked += (_, _) => SwitchSource(ViewModels.CdExtraTextSource.Design);
         LookupButton.Click += (_, _) => LookUpAlbum();
-        TranslateButton.Click += async (_, _) => await TranslateAsync();
-        DeepLKeyButton.Click += (_, _) => new DeepLKeyWindow { Owner = this }.ShowDialog();
         CdTextCheck.Checked += (_, _) => InvalidatePackage();
         CdTextCheck.Unchecked += (_, _) => InvalidatePackage();
         MilestoneStrip.DataContext = _milestones;
@@ -282,6 +280,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
     private async Task PrepareAsync()
     {
         if (_artwork is null) { Append("请先在设计页导入图案。"); return; }
+        if (CdTextCheck.IsChecked == true && !await ConfirmCdTextIssuesAsync()) return;
         OpenFolderDialog dialog = new() { Title = "选择刻录包的保存目录（将在其中新建子目录）" };
         if (dialog.ShowDialog(this) != true) return;
         string[] music = _music.ToArray();
@@ -324,6 +323,19 @@ public sealed partial class CdExtraWindow : TransitionWindow
         _text.FillFrom(source);
     }
 
+    /// <summary>Before a package is made, lists every field that most players will not show
+    /// correctly; the user may still go on.</summary>
+    private async Task<bool> ConfirmCdTextIssuesAsync()
+    {
+        _text.SyncTracks(_music);
+        IReadOnlyList<string> lines = _text.IssueLines();
+        if (lines.Count == 0) return true;
+        string list = string.Join("\n", lines.Take(8)) + (lines.Count > 8 ? $"\n……共 {lines.Count} 项" : string.Empty);
+        return await CdTextConfirm.ShowPrimaryAsync("检查 CD-TEXT",
+            $"以下文字不是纯拉丁字母，整张盘的 CD-TEXT 将用日文 MS-JIS 编码，Windows 媒体播放器、VLC 等可能显示乱码：\n\n{list}\n\n可先用“在线查找专辑信息”换成官方英文或罗马字名称，或直接修改标出的字段。",
+            "仍然准备", MahApps.Metro.IconPacks.PackIconLucideKind.TriangleAlert);
+    }
+
     private void ShowNotice(string? text)
     {
         CdTextNotice.Text = text ?? string.Empty;
@@ -336,57 +348,6 @@ public sealed partial class CdExtraWindow : TransitionWindow
         if (_text.Rows.Count == 0) { Append("请先添加音乐，再查找专辑信息。"); return; }
         if (new AlbumLookupWindow(_text) { Owner = this }.ShowDialog() == true)
             Append("已填入在线查到的专辑信息（仅本窗口）。");
-    }
-
-    /// <summary>Sends the non-Latin text to DeepL after the user agrees, then shows each line
-    /// beside its translation; nothing changes until the user applies it.</summary>
-    private async Task TranslateAsync()
-    {
-        ShowNotice(null);
-        IReadOnlyList<ViewModels.CdExtraTextSlot> slots = _text.TranslatableSlots();
-        if (slots.Count == 0)
-        {
-            ShowNotice("专辑和曲目文字中没有需要翻译的中文、日文等非拉丁字母文字。");
-            return;
-        }
-        string? key = DeepLKeyStore.Load();
-        if (key is null)
-        {
-            if (new DeepLKeyWindow { Owner = this }.ShowDialog() != true) return;
-            key = DeepLKeyStore.Load();
-            if (key is null) return;
-        }
-        DeepLTranslator translator = new(key);
-        string[] unique = slots.Select(slot => slot.Text).Distinct(StringComparer.Ordinal).ToArray();
-        int characters = unique.Sum(text => text.Length);
-        string preview = string.Join("\n", unique.Take(8)) + (unique.Length > 8 ? $"\n……等 {unique.Length} 段" : string.Empty);
-        if (!await CdTextConfirm.ShowPrimaryAsync("联网翻译",
-                $"将把以下 {unique.Length} 段文字（共 {characters} 个字符，计入 DeepL 额度）发送到 DeepL（{translator.Endpoint.Host}）翻译成英文：\n\n{preview}",
-                "翻译", MahApps.Metro.IconPacks.PackIconLucideKind.Globe)) return;
-
-        TranslateButton.IsEnabled = false;
-        LookupButton.IsEnabled = false;
-        string status = _status.Text;
-        _status.Text = "正在用 DeepL 翻译…";
-        try
-        {
-            IReadOnlyList<string> results = await translator.TranslateAsync(unique);
-            Dictionary<string, string> map = new(StringComparer.Ordinal);
-            for (int index = 0; index < unique.Length; index++) map[unique[index]] = results[index];
-            if (_closed) return;
-            if (new TranslateWindow(_text, slots, slots.Select(slot => map[slot.Text]).ToArray(), string.Empty) { Owner = this }.ShowDialog() == true)
-                Append($"已填入 DeepL 译文（仅本窗口，{characters} 个字符）。");
-        }
-        catch (DeepLException exception)
-        {
-            ShowNotice("翻译未完成：" + exception.Message);
-        }
-        finally
-        {
-            _status.Text = status;
-            TranslateButton.IsEnabled = true;
-            LookupButton.IsEnabled = true;
-        }
     }
 
     private async Task LoadAsync()

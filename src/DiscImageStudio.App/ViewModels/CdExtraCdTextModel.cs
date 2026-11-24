@@ -50,6 +50,21 @@ public sealed partial class CdExtraTextRow : ObservableObject
     [ObservableProperty]
     private string _origin = string.Empty;
 
+    /// <summary>Why the title will not show correctly on most players, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTitleIssue), nameof(TitleToolTip))]
+    private string? _titleIssue;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPerformerIssue))]
+    private string? _performerIssue;
+
+    public bool HasTitleIssue => TitleIssue is not null;
+
+    public bool HasPerformerIssue => PerformerIssue is not null;
+
+    public string TitleToolTip => TitleIssue is null ? FileName : FileName + "\n" + TitleIssue;
+
     /// <summary>Text set by the window, not typed: the origin label stays.</summary>
     internal void Set(string? title, string? performer, string origin)
     {
@@ -72,14 +87,13 @@ public sealed partial class CdExtraTextRow : ObservableObject
     }
 }
 
-/// <summary>A piece of text the translator can replace: the album fields or a track field.</summary>
-public sealed record CdExtraTextSlot(string Label, string Text, Action<string> Apply);
-
 /// <summary>
 /// The CD-Extra window's own CD-TEXT: album fields and an editable row per track. It starts
 /// from this window's music tags (or, when chosen, from the design page) and is changed only
-/// here; online lookup and translation write into it after the user confirms, never into the
-/// design project.
+/// here; online lookup writes into it after the user confirms, never into the design project.
+/// Every field is checked the way it will be written: one non-Latin character switches the
+/// whole disc to Japanese MS-JIS, which many players show garbled, and characters MS-JIS
+/// cannot hold become "？".
 /// </summary>
 public sealed partial class CdExtraCdTextModel : ObservableObject
 {
@@ -88,7 +102,6 @@ public sealed partial class CdExtraCdTextModel : ObservableObject
     internal const string OriginDesign = "设计页";
     internal const string OriginPackage = "刻录包";
     internal const string OriginManual = "手动";
-    internal const string OriginDeepL = "DeepL";
 
     private readonly ProjectCdText? _design;
     private readonly IReadOnlyDictionary<string, CdTextTrack> _designTracks;
@@ -128,6 +141,22 @@ public sealed partial class CdExtraCdTextModel : ObservableObject
 
     [ObservableProperty]
     private bool _hasError;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAlbumTitleIssue))]
+    private string? _albumTitleIssue;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAlbumPerformerIssue))]
+    private string? _albumPerformerIssue;
+
+    public bool HasAlbumTitleIssue => AlbumTitleIssue is not null;
+
+    public bool HasAlbumPerformerIssue => AlbumPerformerIssue is not null;
+
+    /// <summary>Fields that will not show correctly on most players.</summary>
+    [ObservableProperty]
+    private int _issueCount;
 
     /// <summary>Raised after any change; the window drops a prepared package.</summary>
     public event Action? Changed;
@@ -218,36 +247,33 @@ public sealed partial class CdExtraCdTextModel : ObservableObject
         Edited();
     }
 
-    /// <summary>Every non-empty field that is not already plain Latin text: what translation
-    /// would send. Identical texts are listed once and translated together.</summary>
-    public IReadOnlyList<CdExtraTextSlot> TranslatableSlots()
+    /// <summary>One line per field that will not show correctly, for the check before the
+    /// package is prepared.</summary>
+    public IReadOnlyList<string> IssueLines()
     {
-        List<CdExtraTextSlot> slots = [];
-        void Add(string label, string text, Action<string> apply)
+        List<string> lines = [];
+        void Add(string label, string text, string? issue)
         {
-            if (!string.IsNullOrWhiteSpace(text) && !MusicBrainzClient.IsLatin(text)) slots.Add(new(label, text.Trim(), apply));
+            if (issue is not null) lines.Add($"{label}“{text.Trim()}”：{issue}");
         }
-        Add("专辑名", AlbumTitle, value => AlbumTitle = value);
-        Add("专辑艺术家", AlbumPerformer, value => AlbumPerformer = value);
+        Add("专辑名", AlbumTitle, AlbumTitleIssue);
+        Add("专辑艺术家", AlbumPerformer, AlbumPerformerIssue);
         foreach (CdExtraTextRow row in Rows)
         {
-            CdExtraTextRow target = row;
-            Add($"{row.NumberText} 曲名", row.Title, value => target.Set(value, target.Performer, OriginDeepL));
-            Add($"{row.NumberText} 艺术家", row.Performer, value => target.Set(target.Title, value, OriginDeepL));
+            Add($"第 {row.NumberText} 首曲名", row.Title, row.TitleIssue);
+            Add($"第 {row.NumberText} 首艺术家", row.Performer, row.PerformerIssue);
         }
-        return slots;
+        return lines;
     }
 
-    /// <summary>Applies confirmed translations as one change.</summary>
-    public void ApplyTranslations(IEnumerable<(CdExtraTextSlot Slot, string Text)> translations)
+    /// <summary>What a field will look like on the disc, or null when it is plain Latin.</summary>
+    internal static string? Issue(string? text)
     {
-        _loading = true;
-        foreach (var (slot, text) in translations)
-        {
-            if (!string.IsNullOrWhiteSpace(text)) slot.Apply(Clip(text.Trim()));
-        }
-        _loading = false;
-        Edited();
+        if (string.IsNullOrWhiteSpace(text) || CdTextPacks.IsLatin1Text(text.Trim())) return null;
+        IReadOnlyList<string> missing = CdTextPacks.MsJisUnrepresentable(text.Trim());
+        return missing.Count > 0
+            ? $"“{string.Join(" ", missing.Take(8))}”无法写入，将显示为“？”"
+            : "含非拉丁字母：整张盘将改用日文 MS-JIS，许多播放器会显示乱码";
     }
 
     /// <summary>The package's CD-TEXT: a blank title becomes the file name, as before.</summary>
@@ -322,6 +348,17 @@ public sealed partial class CdExtraCdTextModel : ObservableObject
     {
         HasError = false;
         WarningText = string.Empty;
+        AlbumTitleIssue = Issue(AlbumTitle);
+        AlbumPerformerIssue = Issue(AlbumPerformer);
+        int issues = (AlbumTitleIssue is null ? 0 : 1) + (AlbumPerformerIssue is null ? 0 : 1);
+        foreach (CdExtraTextRow row in Rows)
+        {
+            string title = string.IsNullOrWhiteSpace(row.Title) ? System.IO.Path.GetFileNameWithoutExtension(row.Path) : row.Title;
+            row.TitleIssue = Issue(title);
+            row.PerformerIssue = Issue(row.Performer);
+            issues += (row.TitleIssue is null ? 0 : 1) + (row.PerformerIssue is null ? 0 : 1);
+        }
+        IssueCount = issues;
         if (Rows.Count == 0)
         {
             StatusText = "添加音乐后，这里逐曲列出将写入的文字，可直接修改。";
@@ -333,10 +370,13 @@ public sealed partial class CdExtraCdTextModel : ObservableObject
                 CdTextEncoding encoding = CdTextPacks.Encode(Collect().ToAlbum());
                 string code = encoding.CharacterCode == CdTextCharacterCode.MsJis ? "日文 MS-JIS" : "ISO-8859-1";
                 StatusText = $"{code} · {encoding.PackCount} 个数据包（上限 {CdTextPacks.MaximumTextPacks + 3}）· 刻录时需要光驱支持 SAO";
-                if (encoding.Unrepresentable.Count > 0)
+                if (issues > 0)
                 {
-                    WarningText = "以下字符无法用 CD-TEXT 表示，将写成“？”：" + string.Join(" ", encoding.Unrepresentable.Distinct().Take(12))
-                        + "。可用“翻译成英文”或“在线查找”换成英文。";
+                    WarningText = $"{issues} 个字段（已标出）含非拉丁字母：整张盘将用日文 MS-JIS 编码，Windows 媒体播放器、VLC 等可能显示乱码"
+                        + (encoding.Unrepresentable.Count > 0
+                            ? "；其中 " + string.Join(" ", encoding.Unrepresentable.Distinct().Take(12)) + " 无法写入，将显示为“？”"
+                            : string.Empty)
+                        + "。可用“在线查找专辑信息”换成官方英文或罗马字名称，或直接修改。";
                 }
             }
             catch (CdTextTooLongException exception)

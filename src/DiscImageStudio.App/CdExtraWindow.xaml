@@ -137,15 +137,37 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
                                         <TextBlock Text="专辑名" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
-                                        <TextBox x:Name="CdTextAlbumBox" Style="{StaticResource CompactTextBox}" MaxLength="160"
+                                        <TextBox x:Name="CdTextAlbumBox" MaxLength="160"
                                                  Text="{Binding AlbumTitle, UpdateSourceTrigger=PropertyChanged}"
-                                                 AutomationProperties.Name="专辑名" />
+                                                 AutomationProperties.Name="专辑名">
+                                            <TextBox.Style>
+                                                <Style TargetType="TextBox" BasedOn="{StaticResource CompactTextBox}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasAlbumTitleIssue}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
+                                                            <Setter Property="ToolTip" Value="{Binding AlbumTitleIssue}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
                                         <TextBlock Text="专辑艺术家" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" />
-                                        <TextBox x:Name="CdTextPerformerBox" Style="{StaticResource CompactTextBox}" MaxLength="160"
+                                        <TextBox x:Name="CdTextPerformerBox" MaxLength="160"
                                                  Text="{Binding AlbumPerformer, UpdateSourceTrigger=PropertyChanged}"
-                                                 AutomationProperties.Name="专辑艺术家" />
+                                                 AutomationProperties.Name="专辑艺术家">
+                                            <TextBox.Style>
+                                                <Style TargetType="TextBox" BasedOn="{StaticResource CompactTextBox}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasAlbumPerformerIssue}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
+                                                            <Setter Property="ToolTip" Value="{Binding AlbumPerformerIssue}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
                                     </StackPanel>
                                 </Grid>
                                 <Grid Margin="0,10,0,4">
@@ -179,12 +201,33 @@
                                                             </Grid.ColumnDefinitions>
                                                             <TextBlock Text="{Binding NumberText}" Style="{StaticResource MicroText}"
                                                                        VerticalAlignment="Center" ToolTip="{Binding FileName}" />
-                                                            <TextBox Grid.Column="1" Style="{StaticResource CompactTextBox}" MaxLength="160"
+                                                            <TextBox Grid.Column="1" MaxLength="160"
                                                                      Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}"
-                                                                     ToolTip="{Binding FileName}" AutomationProperties.Name="曲名" />
-                                                            <TextBox Grid.Column="3" Style="{StaticResource CompactTextBox}" MaxLength="160"
+                                                                     ToolTip="{Binding TitleToolTip}" AutomationProperties.Name="曲名">
+                                                                <TextBox.Style>
+                                                                    <Style TargetType="TextBox" BasedOn="{StaticResource CompactTextBox}">
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding HasTitleIssue}" Value="True">
+                                                                                <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBox.Style>
+                                                            </TextBox>
+                                                            <TextBox Grid.Column="3" MaxLength="160"
                                                                      Text="{Binding Performer, UpdateSourceTrigger=PropertyChanged}"
-                                                                     AutomationProperties.Name="艺术家" />
+                                                                     AutomationProperties.Name="艺术家">
+                                                                <TextBox.Style>
+                                                                    <Style TargetType="TextBox" BasedOn="{StaticResource CompactTextBox}">
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding HasPerformerIssue}" Value="True">
+                                                                                <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
+                                                                                <Setter Property="ToolTip" Value="{Binding PerformerIssue}" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBox.Style>
+                                                            </TextBox>
                                                             <TextBlock Grid.Column="4" Text="{Binding Origin}" Style="{StaticResource MicroText}"
                                                                        VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"
                                                                        ToolTip="{Binding Origin}" />
@@ -210,21 +253,12 @@
                                 </Border>
                                 <WrapPanel Margin="0,10,0,0">
                                     <Button x:Name="LookupButton" Style="{StaticResource CompactButton}" Margin="0,0,6,4"
-                                            ToolTip="用 MusicBrainz（或 Apple Music）查找专辑与曲目文字；每次搜索前都会询问">
+                                            ToolTip="用 MusicBrainz（或 Apple Music）查找官方的英文或罗马字专辑与曲目名称；每次搜索前都会询问">
                                         <StackPanel Orientation="Horizontal">
                                             <icons:PackIconLucide Kind="Globe" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
                                             <TextBlock Text="在线查找专辑信息…" />
                                         </StackPanel>
                                     </Button>
-                                    <Button x:Name="TranslateButton" Style="{StaticResource CompactButton}" Margin="0,0,6,4"
-                                            ToolTip="用 DeepL 把中文、日文等文字翻译成英文，逐行确认后填入">
-                                        <StackPanel Orientation="Horizontal">
-                                            <icons:PackIconLucide Kind="Languages" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                            <TextBlock Text="翻译成英文…" />
-                                        </StackPanel>
-                                    </Button>
-                                    <Button x:Name="DeepLKeyButton" Content="DeepL 密钥…" Style="{StaticResource QuietButton}" Height="32"
-                                            Margin="0,0,0,4" />
                                 </WrapPanel>
                                 <TextBlock x:Name="CdTextNotice" Style="{StaticResource CompactHint}" TextWrapping="Wrap"
                                            Foreground="{DynamicResource WarningTextBrush}" Margin="0,4,0,0" Visibility="Collapsed" />

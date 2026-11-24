@@ -12,8 +12,8 @@ using DiscImageStudio.ViewModels;
 
 /// <summary>
 /// 11.1 CD-Extra window CD-TEXT: the window's own per-track table (source choice, edits,
-/// package text), MusicBrainz-first lookup with Apple as the alternative, DeepL translation
-/// with the user's own key, and the window wiring. Every HTTP exchange is canned through
+/// package text, per-field encoding warnings), MusicBrainz-first lookup with Apple as the
+/// alternative, the in-app confirmations, and the window wiring. Every HTTP exchange is canned through
 /// <see cref="OnlineHttp.Send"/>: no test touches the network.
 /// </summary>
 internal static class AlbumInfoTests
@@ -26,19 +26,16 @@ internal static class AlbumInfoTests
         var originalSend = OnlineHttp.Send;
         TimeSpan originalSpacing = MusicBrainzClient.Spacing;
         var originalDelay = MusicBrainzClient.Delay;
-        string originalKey = DeepLKeyStore.FilePath;
         string scratch = Path.Combine(Path.GetTempPath(), "dis-album-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(scratch);
         MusicBrainzClient.Spacing = TimeSpan.Zero;
         MusicBrainzClient.Delay = (_, _) => Task.CompletedTask;
-        DeepLKeyStore.FilePath = Path.Combine(scratch, "deepl.key");
         try
         {
             TestModel(scratch);
             TestMusicBrainz();
             TestApple();
-            TestDeepL();
-            TestKeyStore();
+            TestEncodingIssues();
             WpfTestHost.Run(() => TestWindow(scratch));
         }
         finally
@@ -46,10 +43,9 @@ internal static class AlbumInfoTests
             OnlineHttp.Send = originalSend;
             MusicBrainzClient.Spacing = originalSpacing;
             MusicBrainzClient.Delay = originalDelay;
-            DeepLKeyStore.FilePath = originalKey;
             try { Directory.Delete(scratch, recursive: true); } catch (IOException) { }
         }
-        Console.WriteLine("album-info: window CD-TEXT table and source choice, MusicBrainz Latin edition and English aliases, 503 retry, Apple regions, DeepL endpoints/batches/errors, DPAPI key store, lookup and translation dialogs passed");
+        Console.WriteLine("album-info: window CD-TEXT table and source choice, per-field encoding warnings, MusicBrainz Latin edition and English aliases, 503 retry, Apple regions, in-app confirmations, lookup dialog passed");
     }
 
     private static AudioTags FakeTags(string path) => Path.GetFileNameWithoutExtension(path) switch
@@ -102,20 +98,20 @@ internal static class AlbumInfoTests
         Require(model.AlbumTitle == "Ye Hui Mei" && model.AlbumPerformer == "周杰伦" && model.Rows[0].Performer == "Jay Chou"
             && model.Rows[0].Origin == "MusicBrainz" && model.IsEdited, "lookup fills only what it was given");
 
-        IReadOnlyList<CdExtraTextSlot> slots = model.TranslatableSlots();
-        Require(slots.Select(slot => slot.Text).SequenceEqual(["周杰伦", "東京", "椎名林檎"]),
-            "only non-Latin fields are offered for translation");
-        model.ApplyTranslations([(slots[0], "Jay Chou"), (slots[1], " Tokyo "), (slots[2], "")]);
-        Require(model.AlbumPerformer == "Jay Chou" && model.Rows[1].Title == "Tokyo"
-            && model.Rows[1].Performer == "椎名林檎" && model.Rows[1].Origin == CdExtraCdTextModel.OriginDeepL,
-            "confirmed translations replace their field; an empty one is skipped");
+        Require(model.Rows[1].HasTitleIssue && model.Rows[1].HasPerformerIssue && !model.Rows[0].HasTitleIssue
+            && model.HasAlbumPerformerIssue && !model.HasAlbumTitleIssue && model.IssueCount == 3,
+            "each non-Latin field is marked");
+        Require(model.WarningText.Contains("3 个字段", StringComparison.Ordinal) && model.IssueLines().Count == 3,
+            "the warning counts the marked fields");
+        model.ApplyLookup(null, "Jay Chou", [(1, "Tokyo", "Ringo Sheena")], "MusicBrainz");
+        Require(model.IssueCount == 0 && model.WarningText.Length == 0 && model.StatusText.StartsWith("ISO-8859-1", StringComparison.Ordinal),
+            "all-Latin text is written as ISO-8859-1 with no warning");
 
         model.Rows[1].Title = "  ";
         CdExtraPackageCdText text = model.Collect();
         Require(text.AlbumTitle == "Ye Hui Mei" && text.Tracks[1].Title == "b" && text.Tracks.Count == 2,
             "the package text uses the table, a blank title becomes the file name");
-        Require(model.StatusText.StartsWith("日文 MS-JIS", StringComparison.Ordinal) || model.StatusText.StartsWith("ISO-8859-1", StringComparison.Ordinal),
-            "the encoding is shown");
+        Require(model.StatusText.StartsWith("ISO-8859-1", StringComparison.Ordinal), "the encoding is shown");
 
         model.LoadPackage(new CdExtraPackageCdText("Pkg", "PkgArtist", [new CdTextTrack("One", null), new CdTextTrack("Two", "X")]));
         Require(model.AlbumTitle == "Pkg" && model.Rows[1].Title == "Two" && model.Rows[1].Origin == CdExtraCdTextModel.OriginPackage,
@@ -221,56 +217,17 @@ internal static class AlbumInfoTests
             .Retryable, "Apple's rate limit is retryable");
     }
 
-    private static void TestDeepL()
+    private static void TestEncodingIssues()
     {
-        Throws<DeepLException>(() => new DeepLTranslator(" "), "a missing key");
-        DeepLTranslator free = new("abc:fx"), pro = new("abc");
-        Require(free.Endpoint.Host == "api-free.deepl.com" && pro.Endpoint.Host == "api.deepl.com", "free and paid keys use their own endpoint");
-
-        Reply((request, body) =>
-        {
-            using var json = System.Text.Json.JsonDocument.Parse(body!);
-            var items = json.RootElement.GetProperty("text").EnumerateArray().Select(item => "EN:" + item.GetString());
-            return Ok(System.Text.Json.JsonSerializer.Serialize(new { translations = items.Select(text => new { text }) }));
-        });
-        string[] texts = Enumerable.Range(0, 120).Select(index => "文" + index).ToArray();
-        IReadOnlyList<string> translated = free.TranslateAsync(texts).GetAwaiter().GetResult();
-        Require(Requests.Count == 3 && translated.Count == 120 && translated[119] == "EN:文119", "texts go in batches of 50, in order");
-        Require(Requests.All(request => request.Method == HttpMethod.Post && request.RequestUri!.ToString() == "https://api-free.deepl.com/v2/translate"
-            && request.Headers.GetValues("Authorization").Single() == "DeepL-Auth-Key abc:fx"), "the key goes in the header only");
-        Require(Bodies.All(body => body!.Contains("\"target_lang\":\"EN-US\"", StringComparison.Ordinal) && !body.Contains("abc:fx", StringComparison.Ordinal)),
-            "the body asks for English and never carries the key");
-
-        Reply((_, _) => Ok("""{"character_count":1200,"character_limit":500000}"""));
-        DeepLUsage usage = pro.UsageAsync().GetAwaiter().GetResult();
-        Require(usage == new DeepLUsage(1200, 500000) && Requests[0].Method == HttpMethod.Get
-            && Requests[0].RequestUri!.ToString() == "https://api.deepl.com/v2/usage", "usage is read for the key test");
-        Require(DeepLKeyWindow.DescribeUsage(usage).Contains(498_800.ToString("N0"), StringComparison.Ordinal), "the remaining quota is shown");
-
-        Reply((_, _) => new HttpReply(HttpStatusCode.Forbidden, ""));
-        Require(Throws<DeepLException>(() => pro.TranslateAsync(["x"]).GetAwaiter().GetResult(), "a rejected key").Message.Contains(":fx", StringComparison.Ordinal),
-            "a rejected paid key mentions the free-key suffix");
-        Reply((_, _) => new HttpReply((HttpStatusCode)456, ""));
-        Require(Throws<DeepLException>(() => free.TranslateAsync(["x"]).GetAwaiter().GetResult(), "quota").Message.Contains("额度", StringComparison.Ordinal),
-            "an exhausted quota is explained");
-        Reply((_, _) => Ok("""{"translations":[]}"""));
-        Throws<DeepLException>(() => free.TranslateAsync(["x"]).GetAwaiter().GetResult(), "a short answer");
-    }
-
-    private static void TestKeyStore()
-    {
-        Require(DeepLKeyStore.Load() is null && !DeepLKeyStore.HasKey, "no key at first");
-        DeepLKeyStore.Save("  secret-key-1234:fx ");
-        string stored = File.ReadAllText(DeepLKeyStore.FilePath);
-        Require(!stored.Contains("secret", StringComparison.Ordinal) && !stored.Contains("1234", StringComparison.Ordinal),
-            "the key is stored encrypted");
-        Require(DeepLKeyStore.Load() == "secret-key-1234:fx", "the key reads back");
-        Require(DeepLKeyStore.Mask("secret-key-1234:fx") == "••••••••4:fx", "only the end is shown");
-        File.WriteAllText(DeepLKeyStore.FilePath, "not base64!");
-        Require(DeepLKeyStore.Load() is null, "a damaged file reads as no key");
-        DeepLKeyStore.Save("k2");
-        DeepLKeyStore.Clear();
-        Require(!File.Exists(DeepLKeyStore.FilePath) && DeepLKeyStore.Load() is null, "the key can be removed");
+        Require(CdExtraCdTextModel.Issue("Sunny Day") is null && CdExtraCdTextModel.Issue("Café Ü") is null
+            && CdExtraCdTextModel.Issue(" ") is null, "Latin-1 text has no issue");
+        Require(CdExtraCdTextModel.Issue("東京")!.Contains("MS-JIS", StringComparison.Ordinal), "Japanese switches the disc to MS-JIS");
+        string? chinese = CdExtraCdTextModel.Issue("我们周杰伦");
+        Require(chinese!.Contains("们", StringComparison.Ordinal) && chinese.Contains("伦", StringComparison.Ordinal)
+            && !chinese.Contains("周", StringComparison.Ordinal) && chinese.Contains("？", StringComparison.Ordinal),
+            "characters MS-JIS lacks are named");
+        Require(DiscImageStudio.Core.CdTextPacks.IsLatin1Text("Ü") && !DiscImageStudio.Core.CdTextPacks.IsLatin1Text("東")
+            && DiscImageStudio.Core.CdTextPacks.MsJisUnrepresentable("東京").Count == 0, "the encoder helpers agree");
     }
 
     private static void TestWindow(string scratch)
@@ -289,7 +246,8 @@ internal static class AlbumInfoTests
             Require(Find<CheckBox>("CdTextCheck").IsChecked == false, "CD-TEXT starts unticked even when the design page has it on");
             Require(Find<RadioButton>("SourceWindowChoice").IsChecked == true && !Find<FrameworkElement>("CdTextFields").IsEnabled,
                 "the window's own music is the default; the fields wait for the tick");
-            foreach (string name in new[] { "LookupButton", "TranslateButton", "DeepLKeyButton", "CdTextTrackList" }) Find<FrameworkElement>(name);
+            foreach (string name in new[] { "LookupButton", "CdTextTrackList" }) Find<FrameworkElement>(name);
+            Require(window.FindName("TranslateButton") is null && window.FindName("DeepLKeyButton") is null, "translation is gone");
 
             var music = (System.Collections.ObjectModel.ObservableCollection<string>)typeof(CdExtraWindow)
                 .GetField("_music", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(window)!;
@@ -358,31 +316,25 @@ internal static class AlbumInfoTests
             }
             finally { lookup.Close(); }
 
+            // The check before preparing a package lists non-Latin fields on the in-app card.
             model.Rows[1].Title = "第二首";
-            var slots = model.TranslatableSlots();
-            var translate = new TranslateWindow(model, slots, slots.Select(slot => "EN " + slot.Label).ToArray(), string.Empty)
-                { Owner = window, ShowActivated = false, AnimateTransitions = false };
-            try
-            {
-                translate.Show();
-                Shot(translate, "3-translate");
-                Require(translate.Lines.All(line => line.Apply), "every changed translation starts ticked");
-                translate.Lines[0].Apply = false;
-                translate.Lines[1].Translation = "Second Song";
-                Require(translate.ApplyChosen(), "the ticked translations apply");
-            }
-            finally { translate.Close(); }
-            Require(model.Rows.Any(row => row.Title == "Second Song" && row.Origin == CdExtraCdTextModel.OriginDeepL), "an edited translation is used");
-            Require(model.Rows[0].Performer == "设计歌手", "an unticked translation leaves the text");
-
-            var key = new DeepLKeyWindow { Owner = window, ShowActivated = false, AnimateTransitions = false };
-            try
-            {
-                key.Show();
-                Shot(key, "4-deepl-key");
-                Require(key.FindName("KeyBox") is PasswordBox, "the key is typed into a password box");
-            }
-            finally { key.Close(); }
+            Require(model.Rows[1].HasTitleIssue, "the edited title is marked");
+            var check = (Task<bool>)typeof(CdExtraWindow).GetMethod("ConfirmCdTextIssuesAsync", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .Invoke(window, [])!;
+            var confirm = (DiscImageStudio.Controls.ConfirmModal)window.FindName("CdTextConfirm");
+            Require(!check.IsCompleted && confirm.IsOpen && confirm.TitleText.Text == "检查 CD-TEXT"
+                && confirm.MessageText.Text.Contains("第二首", StringComparison.Ordinal)
+                && confirm.MessageText.Text.Contains("设计歌手", StringComparison.Ordinal), "the check lists each marked field");
+            ScrollToCdText(window);
+            Shot(window, "6-cdextra-check");
+            confirm.CancelPending();
+            Pump();
+            Require(check.IsCompleted && !check.Result, "cancelling the check stops the package");
+            model.Rows[1].Title = "Second Song";
+            model.Rows[0].Performer = "Design Singer";
+            check = (Task<bool>)typeof(CdExtraWindow).GetMethod("ConfirmCdTextIssuesAsync", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .Invoke(window, [])!;
+            Require(check.IsCompleted && check.Result && !confirm.IsOpen, "all-Latin text goes on without asking");
         }
         finally
         {
@@ -390,6 +342,15 @@ internal static class AlbumInfoTests
             Shot(window, "5-cdextra-after");
             window.Close();
         }
+    }
+
+    /// <summary>Runs queued dispatcher work, such as an awaited confirmation's continuation.</summary>
+    private static void Pump()
+    {
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,
+            () => frame.Continue = false);
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
     }
 
     private static void ScrollToCdText(Window window)

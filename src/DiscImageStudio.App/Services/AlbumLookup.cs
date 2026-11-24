@@ -57,8 +57,8 @@ public sealed class AlbumLookupException(string message, bool retryable = false,
 /// with canned responses, so no test touches the network.</summary>
 public sealed record HttpReply(HttpStatusCode Status, string Body);
 
-/// <summary>The one HTTP path for album lookup and translation. Every call here is the
-/// result of a request the user confirmed in the CD-Extra window.</summary>
+/// <summary>The one HTTP path for album lookup. Every call here is the result of a search
+/// the user confirmed in the CD-Extra window.</summary>
 public static class OnlineHttp
 {
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(30) };

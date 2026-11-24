@@ -61,9 +61,9 @@ sealed class UninstallBackend
         }
     }
 
-    /// <summary>The user's own DeepL API key (11.1.0), DPAPI-encrypted for the CD-Extra
-    /// window's "翻译成英文".</summary>
-    internal const string DeepLKeyCategory = "DeepL 密钥（加密保存）";
+    /// <summary>The user's own DeepL API key, DPAPI-encrypted, left by 11.1.0's "翻译成英文";
+    /// 11.1.1 removed translation, so the uninstaller still offers to clean it up.</summary>
+    internal const string DeepLKeyCategory = "DeepL 密钥（11.1.0 遗留）";
 
     internal static string DeepLKeyFile
     {
