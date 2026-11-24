@@ -76,5 +76,6 @@
                 </StackPanel>
             </Grid>
         </Border>
+        <controls:ConfirmModal x:Name="KeyConfirm" Grid.Row="1" Grid.RowSpan="2" Panel.ZIndex="20" />
     </Grid>
 </app:TransitionWindow>

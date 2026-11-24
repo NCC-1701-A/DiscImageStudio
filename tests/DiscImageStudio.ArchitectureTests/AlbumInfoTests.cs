@@ -332,6 +332,16 @@ internal static class AlbumInfoTests
                 Require(asked is not null && asked.Contains("musicbrainz.org", StringComparison.Ordinal)
                     && asked.Contains("Edited", StringComparison.Ordinal) && Requests.Count == 0, "a refused search sends nothing");
 
+                // Without the test hook the question is the app's own confirmation card.
+                lookup.Confirm = null;
+                ((Button)lookup.FindName("SearchButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var card = (DiscImageStudio.Controls.ConfirmModal)lookup.FindName("NetworkConfirm");
+                Require(card.IsOpen && card.Root.Visibility == Visibility.Visible && card.TitleText.Text == "联网搜索专辑"
+                    && card.MessageText.Text.Contains("musicbrainz.org", StringComparison.Ordinal) && Requests.Count == 0,
+                    "the search waits on the in-app confirmation card");
+                Shot(lookup, "2a-lookup-confirm");
+                Require(card.HandleKeyDown(System.Windows.Input.Key.Escape) && Requests.Count == 0, "Escape refuses the search");
+
                 lookup.ShowComparison(new AlbumDetails(AlbumSource.MusicBrainz, "Found Album", "Found Artist",
                     [new AlbumTrackInfo(1, "Found One", "A"), new AlbumTrackInfo(2, "Found Two", "B"), new AlbumTrackInfo(3, "Extra", null)], "note"));
                 var rows = lookup.ComparisonRows;

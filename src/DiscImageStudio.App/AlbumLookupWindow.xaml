@@ -132,5 +132,7 @@
                 </StackPanel>
             </Grid>
         </Border>
+        <!-- The app's own confirmation card: every search is shown here before it is sent. -->
+        <controls:ConfirmModal x:Name="NetworkConfirm" Grid.Row="1" Grid.RowSpan="3" Panel.ZIndex="20" />
     </Grid>
 </app:TransitionWindow>

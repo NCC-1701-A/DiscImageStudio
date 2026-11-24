@@ -105,6 +105,8 @@ public sealed partial class CdExtraWindow : TransitionWindow
         HistoryButton.Click += (_, _) => OpenHistory();
         Loaded += async (_, _) => await RefreshDevicesAsync();
         Closing += OnClosing;
+        PreviewKeyDown += (_, e) => { if (CdTextConfirm.HandleKeyDown(e.Key, System.Windows.Input.Keyboard.Modifiers)) e.Handled = true; };
+        Closed += (_, _) => CdTextConfirm.CancelPending();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -307,12 +309,12 @@ public sealed partial class CdExtraWindow : TransitionWindow
     }
 
     /// <summary>Switches where the CD-TEXT starts from, asking before replacing edited text.</summary>
-    private void SwitchSource(ViewModels.CdExtraTextSource source)
+    private async void SwitchSource(ViewModels.CdExtraTextSource source)
     {
         if (_switchingSource || _text.Source == source) return;
         string name = source == ViewModels.CdExtraTextSource.Design ? "“设计”页的信息" : "本窗口导入音源的标签";
-        if (_text.IsEdited && MessageBox.Show(this, $"改用{name}会替换专辑名、专辑艺术家和每首曲目的文字，包括已修改、查找或翻译的内容。是否继续？",
-                "更换 CD-TEXT 来源", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+        if (_text.IsEdited && !await CdTextConfirm.ShowAsync("更换 CD-TEXT 来源",
+                $"改用{name}会替换专辑名、专辑艺术家和每首曲目的文字，包括已修改、查找或翻译的内容。", "替换"))
         {
             _switchingSource = true;
             (_text.Source == ViewModels.CdExtraTextSource.Design ? SourceDesignChoice : SourceWindowChoice).IsChecked = true;
@@ -322,8 +324,15 @@ public sealed partial class CdExtraWindow : TransitionWindow
         _text.FillFrom(source);
     }
 
+    private void ShowNotice(string? text)
+    {
+        CdTextNotice.Text = text ?? string.Empty;
+        CdTextNotice.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private void LookUpAlbum()
     {
+        ShowNotice(null);
         if (_text.Rows.Count == 0) { Append("请先添加音乐，再查找专辑信息。"); return; }
         if (new AlbumLookupWindow(_text) { Owner = this }.ShowDialog() == true)
             Append("已填入在线查到的专辑信息（仅本窗口）。");
@@ -333,11 +342,11 @@ public sealed partial class CdExtraWindow : TransitionWindow
     /// beside its translation; nothing changes until the user applies it.</summary>
     private async Task TranslateAsync()
     {
+        ShowNotice(null);
         IReadOnlyList<ViewModels.CdExtraTextSlot> slots = _text.TranslatableSlots();
         if (slots.Count == 0)
         {
-            MessageBox.Show(this, "专辑和曲目文字中没有需要翻译的中文、日文等非拉丁字母文字。", "翻译成英文",
-                MessageBoxButton.OK, MessageBoxImage.Information);
+            ShowNotice("专辑和曲目文字中没有需要翻译的中文、日文等非拉丁字母文字。");
             return;
         }
         string? key = DeepLKeyStore.Load();
@@ -351,8 +360,9 @@ public sealed partial class CdExtraWindow : TransitionWindow
         string[] unique = slots.Select(slot => slot.Text).Distinct(StringComparer.Ordinal).ToArray();
         int characters = unique.Sum(text => text.Length);
         string preview = string.Join("\n", unique.Take(8)) + (unique.Length > 8 ? $"\n……等 {unique.Length} 段" : string.Empty);
-        if (MessageBox.Show(this, $"将把以下 {unique.Length} 段文字（共 {characters} 个字符，计入 DeepL 额度）发送到 DeepL（{translator.Endpoint.Host}）翻译成英文：\n\n{preview}\n\n是否继续？",
-                "确认联网翻译", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (!await CdTextConfirm.ShowPrimaryAsync("联网翻译",
+                $"将把以下 {unique.Length} 段文字（共 {characters} 个字符，计入 DeepL 额度）发送到 DeepL（{translator.Endpoint.Host}）翻译成英文：\n\n{preview}",
+                "翻译", MahApps.Metro.IconPacks.PackIconLucideKind.Globe)) return;
 
         TranslateButton.IsEnabled = false;
         LookupButton.IsEnabled = false;
@@ -369,7 +379,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
         }
         catch (DeepLException exception)
         {
-            MessageBox.Show(this, exception.Message, "翻译未完成", MessageBoxButton.OK, MessageBoxImage.Warning);
+            ShowNotice("翻译未完成：" + exception.Message);
         }
         finally
         {

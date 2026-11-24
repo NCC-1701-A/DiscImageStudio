@@ -1,5 +1,7 @@
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
+using MahApps.Metro.IconPacks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DiscImageStudio.Services;
 using DiscImageStudio.ViewModels;
@@ -41,7 +43,12 @@ public sealed partial class AlbumLookupWindow : TransitionWindow
         PerformerCheck.Checked += (_, _) => UpdateApply();
         PerformerCheck.Unchecked += (_, _) => UpdateApply();
         ApplyButton.Click += (_, _) => ApplySelection();
-        Closed += (_, _) => _request?.Cancel();
+        PreviewKeyDown += (_, e) => { if (NetworkConfirm.HandleKeyDown(e.Key, Keyboard.Modifiers)) e.Handled = true; };
+        Closed += (_, _) =>
+        {
+            _request?.Cancel();
+            NetworkConfirm.CancelPending();
+        };
         StatusText.Text = $"窗口中有 {model.Rows.Count} 首。查到的文字只填入 CD Extra 窗口，不改动设计页。";
     }
 
@@ -73,9 +80,19 @@ public sealed partial class AlbumLookupWindow : TransitionWindow
         AlbumSource source = SelectedSource;
         AppleStore store = SelectedStore;
         string host = source == AlbumSource.MusicBrainz ? "MusicBrainz（musicbrainz.org）" : $"Apple（itunes.apple.com，{AppleMusicClient.StoreName(store)}）";
-        string question = $"将把以下文字发送到 {host} 搜索专辑：\n\n专辑名：{(album.Length > 0 ? album : "（空）")}\n艺术家：{(artist.Length > 0 ? artist : "（空）")}\n\n不会发送文件、路径或其他信息。是否搜索？";
-        bool agreed = Confirm?.Invoke(question) ?? MessageBox.Show(this, question, "确认联网搜索",
-            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+        string question = $"将把以下文字发送到 {host}：\n\n专辑名：{(album.Length > 0 ? album : "（空）")}\n艺术家：{(artist.Length > 0 ? artist : "（空）")}\n\n不会发送文件、路径或其他信息。";
+        SearchButton.IsEnabled = false;
+        bool agreed;
+        try
+        {
+            agreed = Confirm is not null
+                ? Confirm(question)
+                : await NetworkConfirm.ShowPrimaryAsync("联网搜索专辑", question, "搜索", PackIconLucideKind.Globe);
+        }
+        finally
+        {
+            SearchButton.IsEnabled = _request is null;
+        }
         if (!agreed) return;
 
         CancellationToken token = Begin("正在搜索…");

@@ -226,6 +226,8 @@
                                     <Button x:Name="DeepLKeyButton" Content="DeepL 密钥…" Style="{StaticResource QuietButton}" Height="32"
                                             Margin="0,0,0,4" />
                                 </WrapPanel>
+                                <TextBlock x:Name="CdTextNotice" Style="{StaticResource CompactHint}" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource WarningTextBrush}" Margin="0,4,0,0" Visibility="Collapsed" />
                                 <TextBlock x:Name="CdTextHint" Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding StatusText}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource CompactHint}">
@@ -330,5 +332,7 @@
                          FontSize="12" FontFamily="{StaticResource MonoFontFamily}" AutomationProperties.Name="任务日志" />
             </StackPanel>
         </Border>
+        <!-- CD-TEXT confirmations (translation, source switch) use the app's own card. -->
+        <controls:ConfirmModal x:Name="CdTextConfirm" Grid.Row="1" Grid.RowSpan="2" Panel.ZIndex="20" />
     </Grid>
 </app:TransitionWindow>

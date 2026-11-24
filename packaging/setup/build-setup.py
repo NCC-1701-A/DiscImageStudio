@@ -26,6 +26,7 @@ PRODUCT = "{22C8459C-1EC0-47AD-934B-3E27D8ADA85A}"  # 11.1.0
 UPGRADE = "{E60A7740-6D50-4D8D-B05A-44D251BD7196}"
 ARP_VERSION_ROW = "reg301A09BF76058E4ECB9A5D59BD119C80"  # Uninstall\DiscImageStudio DisplayVersion
 ARP_SIZE_ROW = "regBC4A2592FF06AD48BEFFCF590AFD6B0D"  # Uninstall\DiscImageStudio EstimatedSize
+SHORTCUTS = ("scApp", "scDesktop", "scUninst")
 FILES = ["fExe", "fLicense", "fNotices", "fCachePlaceholder", "fUninst"]
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parents[1]
@@ -190,6 +191,14 @@ def main():
         run([native / "msibuild", msi, "-q",
              f"UPDATE `Registry` SET `Value`='{value}' WHERE `Registry`='{key}'"])
 
+    # The shortcuts carried no icon of their own, so Explorer read it from the 200 MB
+    # single-file exe; after an upgrade replaced that exe it could show a blank, cached
+    # icon. They now use the MSI's AppIcon.ico (the app icon), which Windows copies to
+    # %WINDIR%\Installer\{ProductCode}\, a new path for every release.
+    for key in SHORTCUTS:
+        run([native / "msibuild", msi, "-q",
+             f"UPDATE `Shortcut` SET `Icon_`='AppIcon.ico', `IconIndex`=0 WHERE `Shortcut`='{key}'"])
+
     # Each release replaces every earlier one of the family: 11.0.0, 10.0.1.x and the
     # retired 10.0.2–10.0.4.1 preview series are all below it and are upgraded in place.
     # Windows Settings > Apps shows the MSI ProductVersion, the plain VersionPrefix.
@@ -257,6 +266,7 @@ def main():
                "File": {"fExe", "fUninst", "fLicense", "fNotices"}, "MsiFileHash": {"fExe", "fUninst", "fLicense", "fNotices"},
                "Upgrade": {UPGRADE},
                "Registry": {ARP_VERSION_ROW, ARP_SIZE_ROW},
+               "Shortcut": set(SHORTCUTS),
                "LaunchCondition": {"NOT WIX_DOWNGRADE_DETECTED", "NOT WIX_DOWNGRADE_DETECTED AND NOT SETUP_NEWER_LEGACY"}}
     changes = {}
     for name, (headers, rows) in tables.items():
@@ -277,6 +287,8 @@ def main():
     require(final_properties["ProductVersion"] == MSI_VERSION, "Wrong MSI ProductVersion.")
     require(final_properties["SecureCustomProperties"] == secure, "Wrong secure upgrade properties.")
     require(sorted(table(embedded_msi, "Upgrade")[1]) == sorted(upgrades), "Wrong upgrade ranges.")
+    final_shortcuts = {row[0]: (row[8], row[9]) for row in table(embedded_msi, "Shortcut")[1]}
+    require(all(final_shortcuts[key] == ("AppIcon.ico", "0") for key in SHORTCUTS), "Shortcuts lack the app icon.")
     final_registry = {row[0]: row[4] for row in table(embedded_msi, "Registry")[1]}
     require(all(final_registry[key] == value for key, value in arp_rows.items()),
             "Wrong DisplayVersion or EstimatedSize in the Settings > Apps entry.")

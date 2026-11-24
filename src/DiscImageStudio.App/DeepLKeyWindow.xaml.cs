@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
 using DiscImageStudio.Services;
 
@@ -18,8 +19,13 @@ public sealed partial class DeepLKeyWindow : TransitionWindow
         KeyBox.PasswordChanged += (_, _) => StatusText.Text = string.Empty;
         TestButton.Click += async (_, _) => await TestAsync();
         SaveButton.Click += (_, _) => Save();
-        RemoveButton.Click += (_, _) => Remove();
-        Closed += (_, _) => _test?.Cancel();
+        RemoveButton.Click += async (_, _) => await RemoveAsync();
+        PreviewKeyDown += (_, e) => { if (KeyConfirm.HandleKeyDown(e.Key, Keyboard.Modifiers)) e.Handled = true; };
+        Closed += (_, _) =>
+        {
+            _test?.Cancel();
+            KeyConfirm.CancelPending();
+        };
         Loaded += (_, _) => KeyBox.Focus();
     }
 
@@ -88,10 +94,9 @@ public sealed partial class DeepLKeyWindow : TransitionWindow
         }
     }
 
-    private void Remove()
+    private async Task RemoveAsync()
     {
-        if (MessageBox.Show(this, "删除本机保存的 DeepL 密钥？之后翻译需要重新输入。", "删除密钥",
-                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (!await KeyConfirm.ShowAsync("删除密钥", "删除本机保存的 DeepL 密钥？之后翻译需要重新输入。", "删除")) return;
         try
         {
             DeepLKeyStore.Clear();
