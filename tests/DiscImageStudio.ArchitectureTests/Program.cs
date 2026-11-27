@@ -112,6 +112,12 @@ if (args is ["--test-data-region"])
     return;
 }
 
+if (args is ["--test-storage-cleanup"])
+{
+    StorageCleanupTests.Run();
+    return;
+}
+
 if (args is ["--test-music-sources"])
 {
     CdMusicSourceTests.Run();
@@ -127,6 +133,13 @@ if (args is ["--test-album-info"])
 if (args is ["--test-cd-text"])
 {
     CdTextTests.Run();
+    CdTrackGapTests.Run();
+    return;
+}
+
+if (args is ["--test-cd-track-gaps"])
+{
+    CdTrackGapTests.Run();
     return;
 }
 
@@ -356,6 +369,7 @@ DesignDataRegionTests.Run();
 LocalizationTests.Run();
 ThemePaletteTests.Run();
 TempFilesCacheTests.Run();
+StorageCleanupTests.Run();
 UpdateTests.Run();
 RelocalizationTests.Run();
 CalibrationReturnButtonTests.Run();
