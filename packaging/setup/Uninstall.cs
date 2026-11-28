@@ -217,8 +217,14 @@ sealed class UninstallWindow
         try
         {
             string[] projectFolders = projects.ToArray();
-            string[] packageFolders = packages.ToArray();
-            object result = await Task.Run(() => backend.Scan(projectFolders, packageFolders));
+            string[] chosenPackages = packages.ToArray();
+            object result = await Task.Run(() =>
+            {
+                // Packages the app recorded are listed without the user having to find them.
+                string[] packageFolders = chosenPackages.Concat(backend.RecordedPackages())
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                return backend.Scan(projectFolders, packageFolders);
+            });
             var previous = rows.ToDictionary(row => row.Path, row => row.Selected, StringComparer.OrdinalIgnoreCase);
             var found = backend.Items(result, OnSelectionChanged).ToList();
             try

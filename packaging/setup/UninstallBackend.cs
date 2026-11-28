@@ -61,6 +61,48 @@ sealed class UninstallBackend
         }
     }
 
+    /// <summary>The app's list of CD Extra packages it prepared or opened (11.1.4).</summary>
+    internal static string PackageIndexFile
+    {
+        get
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "DiscImageStudio", "CDExtra", "packages.json");
+        }
+    }
+
+    /// <summary>Package folders from <see cref="PackageIndexFile"/> that still hold a manifest.
+    /// The planner checks each one (manifest and artwork checksum) before listing its files;
+    /// a missing or unreadable index just means no packages are pre-filled.</summary>
+    internal IEnumerable<string> RecordedPackages()
+    {
+        var found = new List<string>();
+        try
+        {
+            var file = new FileInfo(PackageIndexFile);
+            if (!file.Exists || file.Length > 16 * 1024 * 1024)
+                return found;
+            var entries = Static("MiniJson", "Parse", File.ReadAllText(file.FullName)) as IEnumerable;
+            if (entries == null)
+                return found;
+            foreach (object entry in entries)
+            {
+                string folder = entry as string;
+                if (string.IsNullOrWhiteSpace(folder) || !Path.IsPathRooted(folder))
+                    continue;
+                try
+                {
+                    if (File.Exists(Path.Combine(folder, "package.cdextra.json"))
+                        && !found.Contains(folder, StringComparer.OrdinalIgnoreCase))
+                        found.Add(folder);
+                }
+                catch (Exception) { }
+            }
+        }
+        catch (Exception) { }
+        return found;
+    }
+
     /// <summary>The user's own DeepL API key, DPAPI-encrypted, left by 11.1.0's "翻译成英文";
     /// 11.1.1 removed translation, so the uninstaller still offers to clean it up.</summary>
     internal const string DeepLKeyCategory = "DeepL 密钥（11.1.0 遗留）";

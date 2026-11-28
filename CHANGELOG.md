@@ -5,6 +5,7 @@
 ### 中文
 
 - 设置新增“清理”页：列出预览缓存、音乐转换缓存、CD Extra 日志、刻录断点各占多少空间，以及准备或打开过的 CD Extra 刻录包，勾选后确认即可删除。只删除程序自己写入的文件；刻录包文件夹里用户自己放的文件会保留；正在使用的文件跳过。刻录断点和刻录包默认不勾选，删除后无法再接着刻。从此版本起，准备或打开刻录包时会记下它的位置；更早的刻录包可用“查找刻录包…”添加。
+- 卸载程序选“删除全部数据”时，会读取这份记录，自动列出准备或打开过的 CD Extra 刻录包，不用再手动点“添加刻录包”。已不存在或校验不符的刻录包不会列入删除。
 - CD Extra 窗口的音乐列表中，第 2 首起每首都可以单独设置前面的停顿（0–60 秒，0 为紧接上一首），也可一键“全部不停顿”或“全部 2 秒”。停顿保存在刻录包里，布局与图案区起点随之计算。停顿不是 2 秒时用 Session-at-Once 写入音乐区段（不论是否带 CD-TEXT）；光驱不支持时先询问，可改用约 2 秒的停顿继续。旧刻录包和全部 2 秒的刻录与以前相同。
 - 键盘可达性补全：阶段条、标定步骤手风琴、标题栏窗口按钮、侧边栏导航项与返回／工程头按钮现在可以获得键盘焦点；侧边栏项支持 Enter／空格激活；新增 Ctrl+1..5 按侧栏顺序切换工作区（设计／导出／刻录／预览／标定）。
 - 术语统一：标定工作区在侧边栏、页头、阶段条与相关提示中统一为「标定」（原页头作「辅助标定」）；删除 Xaml.Calibration2／ProjectSettings2／FitToWindow2 三个重复文案键。
@@ -21,6 +22,7 @@
 ### English
 
 - Settings gain a "Clean up" page listing the space used by the preview cache, the music conversion cache, CD Extra logs and interrupted burns, plus the CD Extra burn packages prepared or opened, and deleting the ticked items after a confirmation. Only files the app wrote are removed; files the user put into a package folder stay, and files in use are skipped. Interrupted burns and packages are unticked by default because they can no longer be resumed afterwards. From this version on, packages are recorded when prepared or opened; older ones can be added with "Find packages…".
+- The uninstaller's "delete all data" mode reads that record and lists the CD Extra packages prepared or opened without "Add package"; packages that are gone or fail the check are not listed for deletion.
 - In the CD Extra window every track after the first can have its own gap in front of it (0–60 s, 0 plays straight on), with "No gaps" and "2 s everywhere" shortcuts. The gaps are stored in the package and used for the layout and the picture's start. Gaps other than 2 s are written Session-at-Once, with or without CD-TEXT; a recorder that cannot is asked about first and may continue with the default gap of about two seconds. Old packages and all-2-second gaps burn as before.
 - Keyboard accessibility: the stage rail, the calibration step accordion, the title-bar window buttons, the sidebar navigation items and the back/project-header buttons now take keyboard focus; sidebar items activate with Enter/Space; Ctrl+1..5 switches workspaces in sidebar order (design, export, burn, preview, calibration).
 - Terminology: the calibration workspace is now consistently called "Calibration" across the sidebar, page header, stage rail and related hints (the page header previously read "auxiliary calibration"); removed the duplicated Xaml.Calibration2/ProjectSettings2/FitToWindow2 catalog keys.
