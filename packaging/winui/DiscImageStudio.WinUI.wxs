@@ -1,7 +1,7 @@
 <!--
   Installer for the side-by-side WinUI product, built on Windows with WiX v5:
     wix build packaging/winui/DiscImageStudio.WinUI.wxs -ext WixToolset.UI.wixext
-        -bindpath app=out/app -d Version=10.1.0 -arch x64 -o DiscImageStudio-WinUI.msi
+        -d AppDir=out\app -d Version=10.1.0 -arch x64 -o DiscImageStudio-WinUI.msi
 
   Its own UpgradeCode, install folder, shortcuts and Add/Remove Programs entry, so it installs
   next to the WPF Disc Image Studio and never replaces it. User data
@@ -20,7 +20,7 @@
                   AllowSameVersionUpgrades="yes" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
-    <Icon Id="AppIcon" SourceFile="!(bindpath.app)\Assets\DiscImageStudio.ico" />
+    <Icon Id="AppIcon" SourceFile="$(AppDir)\Assets\DiscImageStudio.ico" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio" />
     <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
@@ -39,7 +39,7 @@
     </Feature>
 
     <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
-      <Files Include="!(bindpath.app)\**" />
+      <Files Include="$(AppDir)\**" />
     </ComponentGroup>
 
     <Component Id="Shortcuts" Directory="INSTALLFOLDER" Guid="7C1B3E52-4F7A-4B0E-9C44-2D5E8A61B0F3">

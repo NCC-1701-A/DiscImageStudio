@@ -52,9 +52,11 @@ jobs:
           wix extension add --global WixToolset.UI.wixext/5.0.2
           New-Item -ItemType Directory -Force out/msi | Out-Null
           wix build packaging/winui/DiscImageStudio.WinUI.wxs -ext WixToolset.UI.wixext -arch x64 `
-            -bindpath app=out/app -d Version=$version -o "out/msi/DiscImageStudio-WinUI-$version-x64.msi"
+            -d "AppDir=$((Resolve-Path out/app).Path)" -d Version=$version -o "out/msi/DiscImageStudio-WinUI-$version-x64.msi"
           if ($LASTEXITCODE) { throw 'wix build failed' }
           Get-ChildItem out/msi | Format-Table Name, Length
+          $size = (Get-Item out/msi/*.msi).Length
+          if ($size -lt 20MB) { throw "MSI is only $size bytes: the app files were not harvested" }
 
       - name: Install, start once from Program Files, uninstall
         run: |
@@ -76,6 +78,7 @@ jobs:
           'install / start / uninstall: ok'
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: DiscImageStudio-WinUI-MSI-${{ github.sha }}
           path: out/msi/*.msi
