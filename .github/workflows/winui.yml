@@ -65,6 +65,8 @@ jobs:
           "signature: $($signature.Status) $($signature.SignerCertificate.Subject)"
           if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'unexpected runtime installer signature' }
           "runtime installer: {0:N1} MB" -f ((Get-Item $installer).Length / 1MB)
+          "Registered for $env:USERNAME before install:"
+          Get-AppxPackage | Where-Object { $_.Name -match 'WindowsAppRuntime|WinAppRuntime' } | ForEach-Object { "  $($_.PackageFullName)" }
           'Windows App Runtime packages before install (framework, main, singleton, DDLM):'
           Get-AppxPackage -AllUsers | Where-Object { $_.Name -match 'WindowsAppRuntime|WinAppRuntime' } | ForEach-Object { "  $($_.PackageFullName)" }
 
@@ -93,6 +95,8 @@ jobs:
           # The app starting below is what proves the runtime: without it the bootstrapper fails.
           'Windows App Runtime packages after install (framework, main, singleton, DDLM):'
           Get-AppxPackage -AllUsers | Where-Object { $_.Name -match 'WindowsAppRuntime|WinAppRuntime' } | ForEach-Object { "  $($_.PackageFullName)" }
+          "Registered for $env:USERNAME:"
+          Get-AppxPackage | Where-Object { $_.Name -match 'WindowsAppRuntime|WinAppRuntime' } | ForEach-Object { "  $($_.PackageFullName)" }
           "installed folder: {0:N1} MB" -f ((Get-ChildItem (Split-Path $exe) -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
           if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Disc Image Studio (WinUI).lnk")) { throw 'no Start menu shortcut' }
           $smoke = Join-Path $PWD 'out/smoke-installed'

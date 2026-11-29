@@ -47,8 +47,14 @@
     <Binary Id="WindowsAppRuntimeInstaller" SourceFile="$(RuntimeInstaller)" />
     <CustomAction Id="InstallWindowsAppRuntime" BinaryRef="WindowsAppRuntimeInstaller" ExeCommand="--quiet"
                   Execute="deferred" Impersonate="no" Return="check" />
+    <!-- Run as SYSTEM, the installer provisions the runtime, which Windows registers for each
+         user only at their next sign-in. Run again as the person installing, it registers it
+         for them now, so the app starts right after setup. -->
+    <CustomAction Id="RegisterWindowsAppRuntimeForUser" BinaryRef="WindowsAppRuntimeInstaller" ExeCommand="--quiet"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
     <InstallExecuteSequence>
       <Custom Action="InstallWindowsAppRuntime" Before="InstallFinalize" Condition="NOT REMOVE" />
+      <Custom Action="RegisterWindowsAppRuntimeForUser" After="InstallWindowsAppRuntime" Condition="NOT REMOVE" />
     </InstallExecuteSequence>
 
     <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
