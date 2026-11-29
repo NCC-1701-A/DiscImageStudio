@@ -1,0 +1,61 @@
+name: WinUI
+
+# Builds the WinUI front end on real Windows and starts it once (--ui-smoke): the window
+# must load and the shared WPF view models must work inside the WinUI message loop.
+on:
+  push:
+    branches: ['winui/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winui-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Publish
+        run: >
+          dotnet publish src/DiscImageStudio.WinUI/DiscImageStudio.WinUI.csproj -c Release -r win-x64
+          --self-contained true -o out/app -p:NuGetAudit=false
+
+      - name: Start once on the Windows desktop
+        run: |
+          $smoke = Join-Path $PWD 'out/smoke'
+          $process = Start-Process -FilePath 'out/app/DiscImageStudio.WinUI.exe' -ArgumentList '--ui-smoke', "`"$smoke`"" -PassThru
+          if (-not $process.WaitForExit(180000)) { $process.Kill(); throw 'the app did not exit within 3 minutes' }
+          Get-ChildItem $smoke -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.Name)"; Get-Content $_.FullName }
+          "exit code: $($process.ExitCode)"
+          $result = Get-Content (Join-Path $smoke 'smoke.json') -Raw | ConvertFrom-Json
+          if ($result.result -ne 'passed' -or $process.ExitCode -ne 0) { throw "smoke test failed: $($result.error)" }
+
+      - name: Application events on failure
+        if: failure()
+        run: |
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-30) } -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -in 'Application Error', 'Windows Error Reporting', '.NET Runtime' } |
+            Select-Object -First 10 | Format-List TimeCreated, ProviderName, Message
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DiscImageStudio-WinUI-${{ github.sha }}
+          path: |
+            out/app
+            out/smoke
+          retention-days: 14

@@ -1,0 +1,79 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using System.Threading.Tasks;
+using DiscImageStudio.ViewModels;
+using Microsoft.UI.Xaml;
+
+namespace DiscImageStudio.WinUI.Validation;
+
+/// <summary>Runs only with --ui-smoke &lt;folder&gt;: opens the main window on a real desktop,
+/// checks that the shared WPF view models work inside the WinUI message loop, writes
+/// smoke.json and exits. Never touches a drive, project or the user's settings.</summary>
+internal static class NativeSmoke
+{
+    internal static async Task RunAsync(StudioWindow window, string directory)
+    {
+        var checks = new List<string>();
+        void Require(bool ok, string what)
+        {
+            if (!ok) throw new InvalidOperationException("smoke check failed: " + what);
+            checks.Add(what);
+        }
+        try
+        {
+            await WaitAsync(() => window.Content is FrameworkElement { IsLoaded: true }, "the main window loads");
+            checks.Add("the main window loads");
+            Require(System.Windows.Application.Current is not null, "WPF Application.Current exists for the shared view models");
+
+            var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            bool invoked = false;
+            _ = dispatcher.BeginInvoke(new Action(() => invoked = true));
+            await WaitAsync(() => invoked, "a WPF Dispatcher.BeginInvoke runs inside the WinUI loop");
+            checks.Add("a WPF Dispatcher.BeginInvoke runs inside the WinUI loop");
+
+            int ticks = 0;
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+            timer.Tick += (_, _) => ticks++;
+            timer.Start();
+            await WaitAsync(() => ticks >= 3, "a WPF DispatcherTimer ticks inside the WinUI loop");
+            timer.Stop();
+            checks.Add("a WPF DispatcherTimer ticks inside the WinUI loop");
+
+            Require(window.ShownWorkspace == Workspace.Home, "the app starts on Home");
+            window.Shell.SelectWorkspace(Workspace.Calibration);
+            Require(window.ShownWorkspace == Workspace.Calibration, "the shell's workspace change switches the page");
+            window.Shell.SelectWorkspace(Workspace.Home);
+            Write(directory, true, null, checks);
+        }
+        catch (Exception error)
+        {
+            Write(directory, false, error.ToString(), checks);
+            Program.ExitCode = 1;
+        }
+        finally
+        {
+            Application.Current.Exit();
+        }
+    }
+
+    private static async Task WaitAsync(Func<bool> condition, string what)
+    {
+        for (int i = 0; i < 200 && !condition(); i++) await Task.Delay(50);
+        if (!condition()) throw new TimeoutException("timed out: " + what);
+    }
+
+    internal static void Write(string directory, bool passed, string? error, IReadOnlyList<string>? checks = null)
+    {
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "smoke.json"), JsonSerializer.Serialize(new
+        {
+            result = passed ? "passed" : "failed",
+            version = typeof(NativeSmoke).Assembly.GetName().Version?.ToString(),
+            os = Environment.OSVersion.VersionString,
+            checks,
+            error,
+        }, new JsonSerializerOptions { WriteIndented = true }));
+    }
+}

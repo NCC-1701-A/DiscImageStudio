@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- WinUI 3 front end. Only the UI is new: view models, services and engines come from the
+       WPF application assembly (DiscImageStudio.App) and the engine libraries unchanged. -->
+  <PropertyGroup>
+    <VersionPrefix>10.1.0</VersionPrefix>
+    <FileVersion>10.1.0.0</FileVersion>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWinUI>true</UseWinUI>
+    <UseWPF>true</UseWPF>
+    <WindowsPackageType>None</WindowsPackageType>
+    <ProjectPriFileName>resources.pri</ProjectPriFileName>
+    <ProjectPriIndexName>Application</ProjectPriIndexName>
+    <AppxPrependPriInitialPath>false</AppxPrependPriInitialPath>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PlatformTarget>x64</PlatformTarget>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+        <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <AssemblyName>DiscImageStudio.WinUI</AssemblyName>
+    <RootNamespace>DiscImageStudio.WinUI</RootNamespace>
+    <StartupObject>DiscImageStudio.WinUI.Program</StartupObject>
+    <InformationalVersion>$(VersionPrefix)+winui</InformationalVersion>
+    <Title>Disc Image Studio (WinUI)</Title>
+    <Product>Disc Image Studio (WinUI)</Product>
+    <Company>Disc Image Studio</Company>
+    <Description>Disc Image Studio WinUI desktop interface.</Description>
+    <ApplicationIcon>../DiscImageStudio.App/Assets/DiscImageStudio.ico</ApplicationIcon>
+    <ApplicationManifest>../DiscImageStudio.App/app.manifest</ApplicationManifest>
+    <CetCompat>false</CetCompat>
+    <PublishTrimmed>false</PublishTrimmed>
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <!-- Off Windows the SDK's mt.exe and makepri.exe run under Wine (packaging/winui/sdk-tool-wine.py). -->
+  <PropertyGroup Condition="'$(OS)' != 'Windows_NT'">
+    <_WinUISdkBin>$([MSBuild]::EnsureTrailingSlash($(NuGetPackageRoot)))microsoft.windows.sdk.buildtools/10.0.26100.4654/bin/10.0.26100.0/x64/</_WinUISdkBin>
+    <ManifestTool>python3" "$(MSBuildThisFileDirectory)../../packaging/winui/sdk-tool-wine.py" "$(_WinUISdkBin)mt.exe</ManifestTool>
+    <MakePriExeFullPath>$(MSBuildThisFileDirectory)../../packaging/winui/makepri-wine</MakePriExeFullPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="$(ApplicationIcon)" Link="Assets/DiscImageStudio.ico"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
+    <ProjectReference Include="../DiscImageStudio.App/DiscImageStudio.App.csproj" />
+  </ItemGroup>
+</Project>
