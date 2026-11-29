@@ -1,7 +1,8 @@
 name: WinUI
 
-# Builds the WinUI front end on real Windows and starts it once (--ui-smoke): the window
-# must load and the shared WPF view models must work inside the WinUI message loop.
+# Builds the WinUI front end and its MSI on real Windows, installs it (which also installs the
+# Windows App Runtime it depends on), starts it once from Program Files (--ui-smoke: the window
+# must load and the shared WPF view models must work inside the WinUI loop) and uninstalls it.
 on:
   push:
     branches: ['winui/**']
@@ -34,15 +35,34 @@ jobs:
           dotnet publish src/DiscImageStudio.WinUI/DiscImageStudio.WinUI.csproj -c Release -r win-x64
           --self-contained true -o out/app -p:NuGetAudit=false
 
-      - name: Start once on the Windows desktop
+      - name: Every assembly reference resolves (size trimming guard)
         run: |
-          $smoke = Join-Path $PWD 'out/smoke'
-          $process = Start-Process -FilePath 'out/app/DiscImageStudio.WinUI.exe' -ArgumentList '--ui-smoke', "`"$smoke`"" -PassThru
-          if (-not $process.WaitForExit(180000)) { $process.Kill(); throw 'the app did not exit within 3 minutes' }
-          Get-ChildItem $smoke -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.Name)"; Get-Content $_.FullName }
-          "exit code: $($process.ExitCode)"
-          $result = Get-Content (Join-Path $smoke 'smoke.json') -Raw | ConvertFrom-Json
-          if ($result.result -ne 'passed' -or $process.ExitCode -ne 0) { throw "smoke test failed: $($result.error)" }
+          # Run outside the checkout so the repository's Directory.Build.props does not apply.
+          $tool = Join-Path $env:RUNNER_TEMP 'refcheck'
+          New-Item -ItemType Directory -Force $tool | Out-Null
+          Copy-Item packaging/winui/refcheck.cs $tool
+          $app = (Resolve-Path out/app).Path
+          Push-Location $tool
+          $missing = dotnet run refcheck.cs -- $app
+          Pop-Location
+          if ($LASTEXITCODE) { throw 'refcheck failed to run' }
+          $expected = Get-Content packaging/winui/refcheck-expected.txt
+          $new = $missing | Where-Object { $_ -and $_ -notin $expected }
+          $new
+          if ($new) { throw 'the publish folder lost an assembly something references' }
+          $size = (Get-ChildItem out/app -Recurse -File | Measure-Object Length -Sum).Sum
+          "app folder: {0:N1} MB, {1} files" -f ($size / 1MB), (Get-ChildItem out/app -Recurse -File).Count
+
+      - name: Fetch the Windows App Runtime 2.7.0 redistributable
+        run: |
+          New-Item -ItemType Directory -Force out/runtime | Out-Null
+          $installer = 'out/runtime/WindowsAppRuntimeInstall-x64.exe'
+          Invoke-WebRequest 'https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe' -OutFile $installer
+          $signature = Get-AuthenticodeSignature $installer
+          "signature: $($signature.Status) $($signature.SignerCertificate.Subject)"
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'unexpected runtime installer signature' }
+          "runtime installer: {0:N1} MB" -f ((Get-Item $installer).Length / 1MB)
+          "2.7 runtime before install: $((Get-AppxPackage -AllUsers 'Microsoft.WindowsAppRuntime.2.7*' | Select-Object -ExpandProperty PackageFullName) -join ', ')"
 
       - name: Build the side-by-side MSI
         run: |
@@ -52,7 +72,7 @@ jobs:
           wix extension add --global WixToolset.UI.wixext/5.0.2
           New-Item -ItemType Directory -Force out/msi | Out-Null
           wix build packaging/winui/DiscImageStudio.WinUI.wxs -ext WixToolset.UI.wixext -arch x64 `
-            -d "AppDir=$((Resolve-Path out/app).Path)" -d Version=$version -o "out/msi/DiscImageStudio-WinUI-$version-x64.msi"
+            -d "AppDir=$((Resolve-Path out/app).Path)" -d "RuntimeInstaller=$((Resolve-Path out/runtime/WindowsAppRuntimeInstall-x64.exe).Path)" -d Version=$version -o "out/msi/DiscImageStudio-WinUI-$version-x64.msi"
           if ($LASTEXITCODE) { throw 'wix build failed' }
           Get-ChildItem out/msi | Format-Table Name, Length
           $size = (Get-Item out/msi/*.msi).Length
@@ -65,10 +85,15 @@ jobs:
           if ($p.ExitCode) { throw "install failed: $($p.ExitCode)" }
           $exe = Join-Path $env:ProgramFiles 'Disc Image Studio (WinUI)\DiscImageStudio.WinUI.exe'
           if (-not (Test-Path $exe)) { throw "not installed at $exe" }
+          $runtime = Get-AppxPackage -AllUsers 'Microsoft.WindowsAppRuntime.2.7*' | Select-Object -ExpandProperty PackageFullName
+          "2.7 runtime after install: $($runtime -join ', ')"
+          if (-not $runtime) { throw 'the MSI did not install the Windows App Runtime 2.7' }
+          "installed folder: {0:N1} MB" -f ((Get-ChildItem (Split-Path $exe) -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
           if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Disc Image Studio (WinUI).lnk")) { throw 'no Start menu shortcut' }
           $smoke = Join-Path $PWD 'out/smoke-installed'
           $run = Start-Process -FilePath $exe -ArgumentList '--ui-smoke', "`"$smoke`"" -PassThru
           if (-not $run.WaitForExit(180000)) { $run.Kill(); throw 'installed app did not exit' }
+          Get-ChildItem $smoke -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.Name)"; Get-Content $_.FullName }
           $result = Get-Content (Join-Path $smoke 'smoke.json') -Raw | ConvertFrom-Json
           "installed smoke: $($result.result) ($($result.checks.Count) checks)"
           if ($result.result -ne 'passed') { throw "installed smoke failed: $($result.error)" }
@@ -97,7 +122,6 @@ jobs:
           name: DiscImageStudio-WinUI-${{ github.sha }}
           path: |
             out/app
-            out/smoke
             out/smoke-installed
             out/msi/install.log
           retention-days: 14

@@ -2,8 +2,8 @@
   <!-- WinUI 3 front end. Only the UI is new: view models, services and engines come from the
        WPF application assembly (DiscImageStudio.App) and the engine libraries unchanged. -->
   <PropertyGroup>
-    <VersionPrefix>10.1.1</VersionPrefix>
-    <FileVersion>10.1.1.0</FileVersion>
+    <VersionPrefix>10.1.2</VersionPrefix>
+    <FileVersion>10.1.2.0</FileVersion>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
@@ -18,7 +18,11 @@
     <ProjectPriFileName>resources.pri</ProjectPriFileName>
     <ProjectPriIndexName>Application</ProjectPriIndexName>
     <AppxPrependPriInitialPath>false</AppxPrependPriInitialPath>
-    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- The Windows App Runtime is installed system-wide by the MSI (the official 2.7.0
+         redistributable) instead of being copied next to the app; .NET stays self-contained. -->
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <!-- Satellite resources only for the app's own languages. -->
+    <SatelliteResourceLanguages>zh-Hans;zh-Hant;zh-CN;zh-TW;en;en-US;ja;ja-JP;tr;tr-TR;es;es-ES;cs;cs-CZ</SatelliteResourceLanguages>
     <SelfContained>true</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PlatformTarget>x64</PlatformTarget>
@@ -55,6 +59,8 @@
     <Content Include="$(ApplicationIcon)" Link="Assets/DiscImageStudio.ico"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
+    <!-- Version constants for the bootstrapper that finds the installed 2.7 runtime. -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.0" />
     <ProjectReference Include="../DiscImageStudio.App/DiscImageStudio.App.csproj" />
   </ItemGroup>
   <!-- As in the WPF app: the DVD engine is hosted as a library; its standalone launcher is not shipped. -->
@@ -65,6 +71,23 @@
               Or '%(ResolvedFileToPublish.RelativePath)' == 'DvdImageSolver'
               Or '%(ResolvedFileToPublish.RelativePath)' == 'DvdImageSolver.deps.json'
               Or '%(ResolvedFileToPublish.RelativePath)' == 'DvdImageSolver.runtimeconfig.json'" />
+    </ItemGroup>
+  </Target>
+  <!-- Size: WinForms comes along with the Windows Desktop runtime but nothing in the app uses it
+       (verified by walking every assembly reference of the publish folder); NAudio.WinForms is
+       referenced by nothing. Culture folders other than the app's languages are dropped too. -->
+  <Target Name="TrimUnusedDesktopFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <PropertyGroup>
+      <_DisUnusedAssemblies>(?i)^(System\.Windows\.Forms(\.Design|\.Primitives|\.Design\.Editors)?|System\.Design|System\.Drawing\.Design|Microsoft\.VisualBasic\.Forms|NAudio\.WinForms)(\.resources)?\.dll$</_DisUnusedAssemblies>
+      <_DisCultureFolder>^[a-z]{2,3}(-[A-Za-z0-9]+)*[\\/]</_DisCultureFolder>
+      <_DisKeptCultureFolder>(?i)^(zh-Hans|zh-Hant|zh-CN|zh-TW|en|en-US|ja|ja-JP|tr|tr-TR|es|es-ES|cs|cs-CZ)[\\/]</_DisKeptCultureFolder>
+    </PropertyGroup>
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+          Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)%(Extension)', '$(_DisUnusedAssemblies)'))" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+          Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(RelativePath)', '$(_DisCultureFolder)'))
+              And !$([System.Text.RegularExpressions.Regex]::IsMatch('%(RelativePath)', '$(_DisKeptCultureFolder)'))" />
     </ItemGroup>
   </Target>
 </Project>

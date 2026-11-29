@@ -1,0 +1,12 @@
+Microsoft.VisualBasic -> Microsoft.VisualBasic.Forms
+PresentationUI -> System.Windows.Forms
+PresentationUI -> System.Windows.Forms.Primitives
+System.Data -> System.Data.SqlClient
+System.Data -> System.Data.Odbc
+System.Data -> System.Data.OleDb
+System -> System.IO.Ports
+System.Drawing -> System.Windows.Forms
+System.Drawing -> System.Windows.Forms.Design
+System.Runtime.Serialization -> System.Runtime.Serialization.Schema
+System.ServiceModel.Web -> System.ServiceModel.Syndication
+System.ServiceProcess -> System.ServiceProcess.ServiceController

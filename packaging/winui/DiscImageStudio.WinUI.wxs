@@ -1,7 +1,8 @@
 <!--
   Installer for the side-by-side WinUI product, built on Windows with WiX v5:
     wix build packaging/winui/DiscImageStudio.WinUI.wxs -ext WixToolset.UI.wixext
-        -d AppDir=out\app -d Version=10.1.0 -arch x64 -o DiscImageStudio-WinUI.msi
+        -d AppDir=out\app -d RuntimeInstaller=out\runtime\WindowsAppRuntimeInstall-x64.exe
+        -d Version=10.1.2 -arch x64 -o DiscImageStudio-WinUI.msi
 
   Its own UpgradeCode, install folder, shortcuts and Add/Remove Programs entry, so it installs
   next to the WPF Disc Image Studio and never replaces it. User data
@@ -37,6 +38,17 @@
       <ComponentGroupRef Id="AppFiles" />
       <ComponentRef Id="Shortcuts" />
     </Feature>
+
+    <!-- The app is framework-dependent on the Windows App Runtime 2.7: the official Microsoft
+         redistributable is embedded and run silently (elevated, machine-wide) before the
+         install completes. It is idempotent, and it is left installed on uninstall because
+         other apps may share it. -->
+    <Binary Id="WindowsAppRuntimeInstaller" SourceFile="$(RuntimeInstaller)" />
+    <CustomAction Id="InstallWindowsAppRuntime" BinaryRef="WindowsAppRuntimeInstaller" ExeCommand="--quiet"
+                  Execute="deferred" Impersonate="no" Return="check" />
+    <InstallExecuteSequence>
+      <Custom Action="InstallWindowsAppRuntime" Before="InstallFinalize" Condition="NOT REMOVE" />
+    </InstallExecuteSequence>
 
     <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
       <Files Include="$(AppDir)\**" />
