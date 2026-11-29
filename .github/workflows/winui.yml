@@ -53,6 +53,9 @@ jobs:
           $size = (Get-ChildItem out/app -Recurse -File | Measure-Object Length -Sum).Sum
           "app folder: {0:N1} MB, {1} files" -f ($size / 1MB), (Get-ChildItem out/app -Recurse -File).Count
 
+      - name: Build the uninstaller (keep or delete the shared user data)
+        run: ./packaging/winui/build-uninstaller.ps1 -Output out/app/DiscImageStudio.WinUI.Uninstall.exe
+
       - name: Fetch the Windows App Runtime 2.7.0 redistributable
         run: |
           New-Item -ItemType Directory -Force out/runtime | Out-Null
@@ -62,7 +65,8 @@ jobs:
           "signature: $($signature.Status) $($signature.SignerCertificate.Subject)"
           if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'unexpected runtime installer signature' }
           "runtime installer: {0:N1} MB" -f ((Get-Item $installer).Length / 1MB)
-          "2.7 runtime before install: $((Get-AppxPackage -AllUsers 'Microsoft.WindowsAppRuntime.2.7*' | Select-Object -ExpandProperty PackageFullName) -join ', ')"
+          'Windows App Runtime packages before install:'
+          Get-AppxPackage -AllUsers '*WindowsAppRuntime*' | ForEach-Object { "  $($_.PackageFullName)" }
 
       - name: Build the side-by-side MSI
         run: |
@@ -71,8 +75,9 @@ jobs:
           dotnet tool install --global wix --version 5.0.2
           wix extension add --global WixToolset.UI.wixext/5.0.2
           New-Item -ItemType Directory -Force out/msi | Out-Null
+          $sizeKB = [int]((Get-ChildItem out/app -Recurse -File | Measure-Object Length -Sum).Sum / 1KB)
           wix build packaging/winui/DiscImageStudio.WinUI.wxs -ext WixToolset.UI.wixext -arch x64 `
-            -d "AppDir=$((Resolve-Path out/app).Path)" -d "RuntimeInstaller=$((Resolve-Path out/runtime/WindowsAppRuntimeInstall-x64.exe).Path)" -d Version=$version -o "out/msi/DiscImageStudio-WinUI-$version-x64.msi"
+            -d "AppDir=$((Resolve-Path out/app).Path)" -d "RuntimeInstaller=$((Resolve-Path out/runtime/WindowsAppRuntimeInstall-x64.exe).Path)" -d EstimatedSizeKB=$sizeKB -d Version=$version -o "out/msi/DiscImageStudio-WinUI-$version-x64.msi"
           if ($LASTEXITCODE) { throw 'wix build failed' }
           Get-ChildItem out/msi | Format-Table Name, Length
           $size = (Get-Item out/msi/*.msi).Length
@@ -85,9 +90,9 @@ jobs:
           if ($p.ExitCode) { throw "install failed: $($p.ExitCode)" }
           $exe = Join-Path $env:ProgramFiles 'Disc Image Studio (WinUI)\DiscImageStudio.WinUI.exe'
           if (-not (Test-Path $exe)) { throw "not installed at $exe" }
-          $runtime = Get-AppxPackage -AllUsers 'Microsoft.WindowsAppRuntime.2.7*' | Select-Object -ExpandProperty PackageFullName
-          "2.7 runtime after install: $($runtime -join ', ')"
-          if (-not $runtime) { throw 'the MSI did not install the Windows App Runtime 2.7' }
+          # The app starting below is what proves the runtime: without it the bootstrapper fails.
+          'Windows App Runtime packages after install:'
+          Get-AppxPackage -AllUsers '*WindowsAppRuntime*' | ForEach-Object { "  $($_.PackageFullName)" }
           "installed folder: {0:N1} MB" -f ((Get-ChildItem (Split-Path $exe) -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
           if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Disc Image Studio (WinUI).lnk")) { throw 'no Start menu shortcut' }
           $smoke = Join-Path $PWD 'out/smoke-installed'
@@ -97,9 +102,19 @@ jobs:
           $result = Get-Content (Join-Path $smoke 'smoke.json') -Raw | ConvertFrom-Json
           "installed smoke: $($result.result) ($($result.checks.Count) checks)"
           if ($result.result -ne 'passed') { throw "installed smoke failed: $($result.error)" }
-          $p = Start-Process msiexec -ArgumentList '/x', "`"$msi`"", '/qn' -Wait -PassThru
+          $arp = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DiscImageStudio.WinUI'
+          "Apps entry: $($arp.DisplayName) $($arp.DisplayVersion), $([int]($arp.EstimatedSize / 1024)) MB, $($arp.UninstallString)"
+          $uninstaller = $arp.UninstallString.Trim('"')
+          if (-not (Test-Path $uninstaller)) { throw "uninstaller missing: $uninstaller" }
+          $probe = Join-Path $PWD 'out/uninstall-probe.txt'
+          $u = Start-Process $uninstaller -ArgumentList '--probe', "`"$probe`"" -Wait -PassThru
+          Get-Content $probe
+          $values = @{}; Get-Content $probe | ForEach-Object { $k, $v = $_ -split '=', 2; $values[$k] = $v }
+          if ($values.result -ne 'ok' -or -not $values.winuiProduct) { throw 'the uninstaller did not find the installed WinUI product' }
+          $p = Start-Process msiexec -ArgumentList '/x', $values.winuiProduct, '/qn' -Wait -PassThru
           if ($p.ExitCode) { throw "uninstall failed: $($p.ExitCode)" }
           if (Test-Path $exe) { throw 'files left after uninstall' }
+          if (Test-Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DiscImageStudio.WinUI') { throw 'Apps entry left after uninstall' }
           'install / start / uninstall: ok'
 
       - uses: actions/upload-artifact@v4
@@ -124,4 +139,5 @@ jobs:
             out/app
             out/smoke-installed
             out/msi/install.log
+            out/uninstall-probe.txt
           retention-days: 14

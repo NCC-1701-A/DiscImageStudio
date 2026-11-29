@@ -2,7 +2,7 @@
   Installer for the side-by-side WinUI product, built on Windows with WiX v5:
     wix build packaging/winui/DiscImageStudio.WinUI.wxs -ext WixToolset.UI.wixext
         -d AppDir=out\app -d RuntimeInstaller=out\runtime\WindowsAppRuntimeInstall-x64.exe
-        -d Version=10.1.2 -arch x64 -o DiscImageStudio-WinUI.msi
+        -d EstimatedSizeKB=<installed size> -d Version=10.1.2 -arch x64 -o DiscImageStudio-WinUI.msi
 
   Its own UpgradeCode, install folder, shortcuts and Add/Remove Programs entry, so it installs
   next to the WPF Disc Image Studio and never replaces it. User data
@@ -22,8 +22,9 @@
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <Icon Id="AppIcon" SourceFile="$(AppDir)\Assets\DiscImageStudio.ico" />
-    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio" />
+    <!-- As in the WPF installer: the MSI's own Apps entry is hidden and the visible one runs the
+         app's uninstaller, which offers to keep or delete the (shared) user data. -->
+    <Property Id="ARPSYSTEMCOMPONENT" Value="1" />
     <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
     <WixVariable Id="WixUILicenseRtf" Value="$(sys.SOURCEFILEDIR)License.rtf" />
     <ui:WixUI Id="WixUI_InstallDir" />
@@ -63,6 +64,18 @@
                 Icon="AppIcon" />
       <RegistryValue Root="HKLM" Key="Software\DiscImageStudio\WinUI" Name="InstallDir"
                      Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+      <RegistryKey Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\DiscImageStudio.WinUI">
+        <RegistryValue Name="DisplayName" Type="string" Value="Disc Image Studio (WinUI)" />
+        <RegistryValue Name="DisplayVersion" Type="string" Value="$(Version)" />
+        <RegistryValue Name="Publisher" Type="string" Value="Disc Image Studio" />
+        <RegistryValue Name="DisplayIcon" Type="string" Value="[INSTALLFOLDER]DiscImageStudio.WinUI.exe" />
+        <RegistryValue Name="InstallLocation" Type="string" Value="[INSTALLFOLDER]" />
+        <RegistryValue Name="UninstallString" Type="string" Value="&quot;[INSTALLFOLDER]DiscImageStudio.WinUI.Uninstall.exe&quot;" />
+        <RegistryValue Name="URLInfoAbout" Type="string" Value="https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio" />
+        <RegistryValue Name="EstimatedSize" Type="integer" Value="$(EstimatedSizeKB)" />
+        <RegistryValue Name="NoModify" Type="integer" Value="1" />
+        <RegistryValue Name="NoRepair" Type="integer" Value="1" />
+      </RegistryKey>
     </Component>
   </Package>
 </Wix>
