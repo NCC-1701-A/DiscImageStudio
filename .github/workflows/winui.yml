@@ -107,14 +107,23 @@ jobs:
           [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
           [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
           '@
+            $found = [System.Collections.Generic.List[string]]::new()
             [Native.Win]::EnumWindows({ param($h, $l)
               $id = 0; [void][Native.Win]::GetWindowThreadProcessId($h, [ref]$id)
-              if ($id -eq $run.Id -and [Native.Win]::IsWindowVisible($h)) {
+              if ($id -eq $run.Id) {
                 $t = [Text.StringBuilder]::new(512); $c = [Text.StringBuilder]::new(256)
                 [void][Native.Win]::GetWindowText($h, $t, 512); [void][Native.Win]::GetClassName($h, $c, 256)
-                "hung window: [$c] $t"
+                $found.Add("window visible=$([Native.Win]::IsWindowVisible($h)) [$c] $t")
               }
               $true }, [IntPtr]::Zero) | Out-Null
+            $found
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $shot = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height)
+            [System.Drawing.Graphics]::FromImage($shot).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+            New-Item -ItemType Directory -Force out/msi | Out-Null
+            $shot.Save((Join-Path $PWD 'out/msi/hung.png'))
+            "elevated: $(([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators'))"
             'loaded modules:'
             (Get-Process -Id $run.Id).Modules | Where-Object { $_.ModuleName -match 'Bootstrap|WindowsAppRuntime|Microsoft.UI|ui.xaml' } | ForEach-Object { "  $($_.FileName)" }
             Get-ChildItem $smoke -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.Name)"; Get-Content $_.FullName }
@@ -161,5 +170,6 @@ jobs:
             out/app
             out/smoke-installed
             out/msi/install.log
+            out/msi/hung.png
             out/uninstall-probe.txt
           retention-days: 14
