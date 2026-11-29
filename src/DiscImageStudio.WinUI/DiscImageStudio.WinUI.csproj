@@ -21,6 +21,9 @@
     <!-- The Windows App Runtime is installed system-wide by the MSI (the official 2.7.0
          redistributable) instead of being copied next to the app; .NET stays self-contained. -->
     <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <!-- Program.Main finds the runtime itself (WindowsAppRuntimeBootstrap), with a log. -->
+    <WindowsAppSdkBootstrapInitialize>false</WindowsAppSdkBootstrapInitialize>
+    <WindowsAppSdkIncludeVersionInfo>true</WindowsAppSdkIncludeVersionInfo>
     <!-- Satellite resources only for the app's own languages. -->
     <SatelliteResourceLanguages>zh-Hans;zh-Hant;zh-CN;zh-TW;en;en-US;ja;ja-JP;tr;tr-TR;es;es-ES;cs;cs-CZ</SatelliteResourceLanguages>
     <SelfContained>true</SelfContained>

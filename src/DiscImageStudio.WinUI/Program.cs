@@ -53,6 +53,14 @@ internal static class Program
     internal static int RunDesktop()
     {
         DesktopStartupLog.Begin(SmokeDirectory);
+        WindowsAppRuntimeBootstrap.Initialize(interactive: SmokeDirectory is null);
+        return StartWinUI();
+    }
+
+    // Separate from RunDesktop so nothing WinUI is loaded before the runtime has been found.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static int StartWinUI()
+    {
         DesktopStartupLog.Stage("Initialize WinRT");
         WinRT.ComWrappersSupport.InitializeComWrappers();
         DesktopStartupLog.Stage("Start WinUI");
