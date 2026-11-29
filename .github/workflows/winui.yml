@@ -44,6 +44,43 @@ jobs:
           $result = Get-Content (Join-Path $smoke 'smoke.json') -Raw | ConvertFrom-Json
           if ($result.result -ne 'passed' -or $process.ExitCode -ne 0) { throw "smoke test failed: $($result.error)" }
 
+      - name: Build the side-by-side MSI
+        run: |
+          [xml]$project = Get-Content src/DiscImageStudio.WinUI/DiscImageStudio.WinUI.csproj
+          $version = ($project.Project.PropertyGroup | Where-Object { $_.VersionPrefix } | Select-Object -First 1).VersionPrefix
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add --global WixToolset.UI.wixext/5.0.2
+          New-Item -ItemType Directory -Force out/msi | Out-Null
+          wix build packaging/winui/DiscImageStudio.WinUI.wxs -ext WixToolset.UI.wixext -arch x64 `
+            -bindpath app=out/app -d Version=$version -o "out/msi/DiscImageStudio-WinUI-$version-x64.msi"
+          if ($LASTEXITCODE) { throw 'wix build failed' }
+          Get-ChildItem out/msi | Format-Table Name, Length
+
+      - name: Install, start once from Program Files, uninstall
+        run: |
+          $msi = (Get-ChildItem out/msi/*.msi).FullName
+          $p = Start-Process msiexec -ArgumentList '/i', "`"$msi`"", '/qn', '/l*v', 'out/msi/install.log' -Wait -PassThru
+          if ($p.ExitCode) { throw "install failed: $($p.ExitCode)" }
+          $exe = Join-Path $env:ProgramFiles 'Disc Image Studio (WinUI)\DiscImageStudio.WinUI.exe'
+          if (-not (Test-Path $exe)) { throw "not installed at $exe" }
+          if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Disc Image Studio (WinUI).lnk")) { throw 'no Start menu shortcut' }
+          $smoke = Join-Path $PWD 'out/smoke-installed'
+          $run = Start-Process -FilePath $exe -ArgumentList '--ui-smoke', "`"$smoke`"" -PassThru
+          if (-not $run.WaitForExit(180000)) { $run.Kill(); throw 'installed app did not exit' }
+          $result = Get-Content (Join-Path $smoke 'smoke.json') -Raw | ConvertFrom-Json
+          "installed smoke: $($result.result) ($($result.checks.Count) checks)"
+          if ($result.result -ne 'passed') { throw "installed smoke failed: $($result.error)" }
+          $p = Start-Process msiexec -ArgumentList '/x', "`"$msi`"", '/qn' -Wait -PassThru
+          if ($p.ExitCode) { throw "uninstall failed: $($p.ExitCode)" }
+          if (Test-Path $exe) { throw 'files left after uninstall' }
+          'install / start / uninstall: ok'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DiscImageStudio-WinUI-MSI-${{ github.sha }}
+          path: out/msi/*.msi
+          retention-days: 30
+
       - name: Application events on failure
         if: failure()
         run: |
@@ -58,4 +95,6 @@ jobs:
           path: |
             out/app
             out/smoke
+            out/smoke-installed
+            out/msi/install.log
           retention-days: 14

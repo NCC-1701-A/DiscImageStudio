@@ -1,0 +1,56 @@
+<!--
+  Installer for the side-by-side WinUI product, built on Windows with WiX v5:
+    wix build packaging/winui/DiscImageStudio.WinUI.wxs -ext WixToolset.UI.wixext
+        -bindpath app=out/app -d Version=10.1.0 -arch x64 -o DiscImageStudio-WinUI.msi
+
+  Its own UpgradeCode, install folder, shortcuts and Add/Remove Programs entry, so it installs
+  next to the WPF Disc Image Studio and never replaces it. User data
+  (%LOCALAPPDATA%\DiscImageStudio, projects, CD Extra packages) is shared with the WPF app and
+  is left in place on uninstall.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="Disc Image Studio (WinUI)"
+           Manufacturer="Disc Image Studio"
+           Version="$(Version)"
+           UpgradeCode="E49DCE46-6935-4E28-976B-9ECB1ED7140C"
+           Scope="perMachine"
+           Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="A newer Disc Image Studio (WinUI) is already installed."
+                  AllowSameVersionUpgrades="yes" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="AppIcon" SourceFile="!(bindpath.app)\Assets\DiscImageStudio.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(sys.SOURCEFILEDIR)License.rtf" />
+    <ui:WixUI Id="WixUI_InstallDir" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Disc Image Studio (WinUI)" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Feature Id="Main" Title="Disc Image Studio (WinUI)" Level="1" AllowAbsent="no">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="Shortcuts" />
+    </Feature>
+
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Files Include="!(bindpath.app)\**" />
+    </ComponentGroup>
+
+    <Component Id="Shortcuts" Directory="INSTALLFOLDER" Guid="7C1B3E52-4F7A-4B0E-9C44-2D5E8A61B0F3">
+      <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Disc Image Studio (WinUI)"
+                Target="[INSTALLFOLDER]DiscImageStudio.WinUI.exe" WorkingDirectory="INSTALLFOLDER"
+                Icon="AppIcon" />
+      <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="Disc Image Studio (WinUI)"
+                Target="[INSTALLFOLDER]DiscImageStudio.WinUI.exe" WorkingDirectory="INSTALLFOLDER"
+                Icon="AppIcon" />
+      <RegistryValue Root="HKLM" Key="Software\DiscImageStudio\WinUI" Name="InstallDir"
+                     Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+    </Component>
+  </Package>
+</Wix>
