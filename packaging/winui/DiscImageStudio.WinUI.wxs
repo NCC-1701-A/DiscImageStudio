@@ -2,7 +2,11 @@
   Installer for the side-by-side WinUI product, built on Windows with WiX v5:
     wix build packaging/winui/DiscImageStudio.WinUI.wxs -ext WixToolset.UI.wixext
         -d AppDir=out\app -d RuntimeInstaller=out\runtime\WindowsAppRuntimeInstall-x64.exe
-        -d EstimatedSizeKB=<installed size> -d Version=10.1.2 -arch x64 -o DiscImageStudio-WinUI.msi
+        -d EstimatedSizeKB=<installed size> -d Version=10.1.3 -d ProductCode={GUID}
+        -arch x64 -o DiscImageStudio-WinUI.msi
+  It is shipped inside the setup window (packaging/winui/setup, the WPF installer's window),
+  which passes INSTALLDIR and ADDLOCAL=Main[,DesktopShortcut] as the WPF one does; the build's
+  ProductCode is compiled into that window so it can tell a reinstall from an upgrade.
 
   Its own UpgradeCode, install folder, shortcuts and Add/Remove Programs entry, so it installs
   next to the WPF Disc Image Studio and never replaces it. User data
@@ -15,6 +19,7 @@
            Manufacturer="Disc Image Studio"
            Version="$(Version)"
            UpgradeCode="E49DCE46-6935-4E28-976B-9ECB1ED7140C"
+           ProductCode="$(ProductCode)"
            Scope="perMachine"
            Compressed="yes">
     <MajorUpgrade DowngradeErrorMessage="A newer Disc Image Studio (WinUI) is already installed."
@@ -25,12 +30,12 @@
     <!-- As in the WPF installer: the MSI's own Apps entry is hidden and the visible one runs the
          app's uninstaller, which offers to keep or delete the (shared) user data. -->
     <Property Id="ARPSYSTEMCOMPONENT" Value="1" />
-    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR" />
     <WixVariable Id="WixUILicenseRtf" Value="$(sys.SOURCEFILEDIR)License.rtf" />
     <ui:WixUI Id="WixUI_InstallDir" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="Disc Image Studio (WinUI)" />
+      <Directory Id="INSTALLDIR" Name="Disc Image Studio (WinUI)" />
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
     <StandardDirectory Id="DesktopFolder" />
@@ -38,6 +43,9 @@
     <Feature Id="Main" Title="Disc Image Studio (WinUI)" Level="1" AllowAbsent="no">
       <ComponentGroupRef Id="AppFiles" />
       <ComponentRef Id="Shortcuts" />
+    </Feature>
+    <Feature Id="DesktopShortcut" Title="桌面入口" Level="1">
+      <ComponentRef Id="DesktopShortcut" />
     </Feature>
 
     <!-- The app is framework-dependent on the Windows App Runtime 2.7: the official Microsoft
@@ -53,30 +61,35 @@
     <CustomAction Id="RegisterWindowsAppRuntimeForUser" BinaryRef="WindowsAppRuntimeInstaller" ExeCommand="--quiet"
                   Execute="deferred" Impersonate="yes" Return="ignore" />
     <InstallExecuteSequence>
-      <Custom Action="InstallWindowsAppRuntime" Before="InstallFinalize" Condition="NOT REMOVE" />
-      <Custom Action="RegisterWindowsAppRuntimeForUser" After="InstallWindowsAppRuntime" Condition="NOT REMOVE" />
+      <Custom Action="InstallWindowsAppRuntime" Before="InstallFinalize" Condition="NOT Installed AND NOT REMOVE" />
+      <Custom Action="RegisterWindowsAppRuntimeForUser" After="InstallWindowsAppRuntime" Condition="NOT Installed AND NOT REMOVE" />
     </InstallExecuteSequence>
 
-    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+    <ComponentGroup Id="AppFiles" Directory="INSTALLDIR">
       <Files Include="$(AppDir)\**" />
     </ComponentGroup>
 
-    <Component Id="Shortcuts" Directory="INSTALLFOLDER" Guid="7C1B3E52-4F7A-4B0E-9C44-2D5E8A61B0F3">
-      <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Disc Image Studio (WinUI)"
-                Target="[INSTALLFOLDER]DiscImageStudio.WinUI.exe" WorkingDirectory="INSTALLFOLDER"
-                Icon="AppIcon" />
+    <Component Id="DesktopShortcut" Directory="INSTALLDIR" Guid="3B8E6F1A-92C4-4D57-A0E3-6C1F7B24D985">
       <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="Disc Image Studio (WinUI)"
-                Target="[INSTALLFOLDER]DiscImageStudio.WinUI.exe" WorkingDirectory="INSTALLFOLDER"
+                Target="[INSTALLDIR]DiscImageStudio.WinUI.exe" WorkingDirectory="INSTALLDIR"
+                Icon="AppIcon" />
+      <RegistryValue Root="HKLM" Key="Software\DiscImageStudio\WinUI" Name="DesktopShortcut"
+                     Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Component Id="Shortcuts" Directory="INSTALLDIR" Guid="7C1B3E52-4F7A-4B0E-9C44-2D5E8A61B0F3">
+      <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Disc Image Studio (WinUI)"
+                Target="[INSTALLDIR]DiscImageStudio.WinUI.exe" WorkingDirectory="INSTALLDIR"
                 Icon="AppIcon" />
       <RegistryValue Root="HKLM" Key="Software\DiscImageStudio\WinUI" Name="InstallDir"
-                     Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+                     Type="string" Value="[INSTALLDIR]" KeyPath="yes" />
       <RegistryKey Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\DiscImageStudio.WinUI">
         <RegistryValue Name="DisplayName" Type="string" Value="Disc Image Studio (WinUI)" />
         <RegistryValue Name="DisplayVersion" Type="string" Value="$(Version)" />
         <RegistryValue Name="Publisher" Type="string" Value="Disc Image Studio" />
-        <RegistryValue Name="DisplayIcon" Type="string" Value="[INSTALLFOLDER]DiscImageStudio.WinUI.exe" />
-        <RegistryValue Name="InstallLocation" Type="string" Value="[INSTALLFOLDER]" />
-        <RegistryValue Name="UninstallString" Type="string" Value="&quot;[INSTALLFOLDER]DiscImageStudio.WinUI.Uninstall.exe&quot;" />
+        <RegistryValue Name="DisplayIcon" Type="string" Value="[INSTALLDIR]DiscImageStudio.WinUI.exe" />
+        <RegistryValue Name="InstallLocation" Type="string" Value="[INSTALLDIR]" />
+        <RegistryValue Name="UninstallString" Type="string" Value="&quot;[INSTALLDIR]DiscImageStudio.WinUI.Uninstall.exe&quot;" />
         <RegistryValue Name="URLInfoAbout" Type="string" Value="https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio" />
         <RegistryValue Name="EstimatedSize" Type="integer" Value="$(EstimatedSizeKB)" />
         <RegistryValue Name="NoModify" Type="integer" Value="1" />
