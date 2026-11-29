@@ -65,8 +65,8 @@ jobs:
           "signature: $($signature.Status) $($signature.SignerCertificate.Subject)"
           if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'unexpected runtime installer signature' }
           "runtime installer: {0:N1} MB" -f ((Get-Item $installer).Length / 1MB)
-          'Windows App Runtime packages before install:'
-          Get-AppxPackage -AllUsers '*WindowsAppRuntime*' | ForEach-Object { "  $($_.PackageFullName)" }
+          'Windows App Runtime packages before install (framework, main, singleton, DDLM):'
+          Get-AppxPackage -AllUsers | Where-Object { $_.Name -match 'WindowsAppRuntime|WinAppRuntime' } | ForEach-Object { "  $($_.PackageFullName)" }
 
       - name: Build the side-by-side MSI
         run: |
@@ -91,13 +91,35 @@ jobs:
           $exe = Join-Path $env:ProgramFiles 'Disc Image Studio (WinUI)\DiscImageStudio.WinUI.exe'
           if (-not (Test-Path $exe)) { throw "not installed at $exe" }
           # The app starting below is what proves the runtime: without it the bootstrapper fails.
-          'Windows App Runtime packages after install:'
-          Get-AppxPackage -AllUsers '*WindowsAppRuntime*' | ForEach-Object { "  $($_.PackageFullName)" }
+          'Windows App Runtime packages after install (framework, main, singleton, DDLM):'
+          Get-AppxPackage -AllUsers | Where-Object { $_.Name -match 'WindowsAppRuntime|WinAppRuntime' } | ForEach-Object { "  $($_.PackageFullName)" }
           "installed folder: {0:N1} MB" -f ((Get-ChildItem (Split-Path $exe) -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
           if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Disc Image Studio (WinUI).lnk")) { throw 'no Start menu shortcut' }
           $smoke = Join-Path $PWD 'out/smoke-installed'
           $run = Start-Process -FilePath $exe -ArgumentList '--ui-smoke', "`"$smoke`"" -PassThru
-          if (-not $run.WaitForExit(180000)) { $run.Kill(); throw 'installed app did not exit' }
+          if (-not $run.WaitForExit(180000)) {
+            # Name every window the hung process shows (a runtime prompt, an error box, ...).
+            Add-Type -Namespace Native -Name Win -MemberDefinition @'
+          [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr l);
+          public delegate bool EnumProc(IntPtr h, IntPtr l);
+          [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+          [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+          [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+          [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+          '@
+            [Native.Win]::EnumWindows({ param($h, $l)
+              $id = 0; [void][Native.Win]::GetWindowThreadProcessId($h, [ref]$id)
+              if ($id -eq $run.Id -and [Native.Win]::IsWindowVisible($h)) {
+                $t = [Text.StringBuilder]::new(512); $c = [Text.StringBuilder]::new(256)
+                [void][Native.Win]::GetWindowText($h, $t, 512); [void][Native.Win]::GetClassName($h, $c, 256)
+                "hung window: [$c] $t"
+              }
+              $true }, [IntPtr]::Zero) | Out-Null
+            'loaded modules:'
+            (Get-Process -Id $run.Id).Modules | Where-Object { $_.ModuleName -match 'Bootstrap|WindowsAppRuntime|Microsoft.UI|ui.xaml' } | ForEach-Object { "  $($_.FileName)" }
+            Get-ChildItem $smoke -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.Name)"; Get-Content $_.FullName }
+            $run.Kill(); throw 'installed app did not exit'
+          }
           Get-ChildItem $smoke -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.Name)"; Get-Content $_.FullName }
           $result = Get-Content (Join-Path $smoke 'smoke.json') -Raw | ConvertFrom-Json
           "installed smoke: $($result.result) ($($result.checks.Count) checks)"
