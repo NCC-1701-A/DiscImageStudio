@@ -76,6 +76,8 @@ internal static class NativeSmoke
             await WaitAsync(() => window.Toasts.Count > 0, "a shell toast shows in the window");
             checks.Add("a shell toast shows in the window");
 
+            await DesignChecksAsync(window, directory, checks);
+
             window.Shell.SelectWorkspace(Workspace.Calibration);
             Require(window.ShownWorkspace == Workspace.Calibration, "the shell's workspace change switches the page");
             window.Shell.SelectWorkspace(Workspace.Home);
@@ -90,6 +92,62 @@ internal static class NativeSmoke
         {
             Application.Current.Exit();
         }
+    }
+
+    /// <summary>The design page on the shared DesignViewModel: an imported picture becomes a
+    /// layer row and a canvas image, selection shows the frame and the property panel, edits
+    /// and reordering go through the view model. The layers are cleared afterwards.</summary>
+    private static async Task DesignChecksAsync(StudioWindow window, string directory, List<string> checks)
+    {
+        void Require(bool ok, string what)
+        {
+            if (!ok) throw new InvalidOperationException("smoke check failed: " + what);
+            checks.Add(what);
+        }
+        DesignViewModel design = window.Shell.Design;
+        window.Shell.SelectWorkspace(Workspace.Design);
+        await WaitAsync(() => window.DesignPage is { IsLoaded: true } page && page.Surface.ActualWidth > 0, "the design page loads with its canvas");
+        checks.Add("the design page loads with its canvas");
+
+        string first = WritePicture(Path.Combine(directory, "design-a.png"), 0xFF2D7DD2);
+        string second = WritePicture(Path.Combine(directory, "design-b.png"), 0xFFE07A1F);
+        await design.ImportImagesAsync([first, second]);
+        await WaitAsync(() => design.Layers.Count == 2 && window.DesignPage!.LayerRowCount == 2, "imported pictures become layer rows");
+        checks.Add("imported pictures become layer rows");
+        await WaitAsync(() => window.DesignPage!.Surface.VisibleImageCount == 2, "the canvas draws every layer image");
+        checks.Add("the canvas draws every layer image");
+
+        DesignLayerViewModel layer = design.Layers[0];
+        design.SelectedLayer = layer;
+        await WaitAsync(() => window.DesignPage!.Surface.HasSelectionFrame && window.DesignPage.ShowsProperties,
+            "selecting a layer shows its frame and property panel");
+        checks.Add("selecting a layer shows its frame and property panel");
+        layer.TranslateXMm = 4.5;
+        Require(design.Layers[0].TranslateXMm == 4.5, "a property edit reaches the shared layer");
+        design.MoveLayer(layer, 2);
+        Require(design.Layers[1] == layer, "reordering moves the layer in the shared stack");
+        design.SelectedLayer = null;
+        await WaitAsync(() => !window.DesignPage!.Surface.HasSelectionFrame, "clearing the selection removes the frame");
+        checks.Add("clearing the selection removes the frame");
+        design.ClearLayers();
+        await WaitAsync(() => window.DesignPage!.LayerRowCount == 0, "clearing the layers empties the list");
+        checks.Add("clearing the layers empties the list");
+    }
+
+    /// <summary>A small solid PNG written with WPF's encoder (the shared decoder reads it back).</summary>
+    private static string WritePicture(string path, uint argb)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        const int size = 64;
+        var pixels = new uint[size * size];
+        Array.Fill(pixels, argb);
+        var bitmap = System.Windows.Media.Imaging.BitmapSource.Create(size, size, 96, 96,
+            System.Windows.Media.PixelFormats.Bgra32, null, pixels, size * 4);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+        using FileStream stream = File.Create(path);
+        encoder.Save(stream);
+        return path;
     }
 
     private static async Task WaitAsync(Func<bool> condition, string what)

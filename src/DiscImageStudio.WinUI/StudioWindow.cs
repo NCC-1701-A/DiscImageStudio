@@ -166,6 +166,7 @@ internal sealed class StudioWindow : Window
         _shell.Relocalize();
         BuildSidebar();
         _homePage = null;
+        _designPage = null;
         _pageHost.Child = null;
         ShowPage(_shell.CurrentWorkspace);
     }
@@ -213,6 +214,10 @@ internal sealed class StudioWindow : Window
 
     internal Workspace ShownWorkspace { get; private set; }
 
+    private Pages.Design.DesignPage? _designPage;
+
+    internal Pages.Design.DesignPage? DesignPage => _designPage;
+
     private void ShowPage(Workspace workspace)
     {
         ShownWorkspace = workspace;
@@ -220,6 +225,8 @@ internal sealed class StudioWindow : Window
             button.FontWeight = key == workspace ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
         UIElement page = workspace == Workspace.Home
             ? _homePage ??= new Pages.HomePage(_shell.Home)
+            : workspace == Workspace.Design
+            ? _designPage ??= new Pages.Design.DesignPage(_shell.Design)
             : new TextBlock
             {
                 // Not ported yet: later 10.1.x deliveries replace these one by one.
