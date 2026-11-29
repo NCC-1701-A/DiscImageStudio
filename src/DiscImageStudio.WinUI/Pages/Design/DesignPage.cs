@@ -81,10 +81,20 @@ internal sealed class DesignPage : UserControl
         _leftRail.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = 260 });
         _leftRail.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _leftRail.Children.Add(_layersCard);
-        Grid.SetRow(_filesCard, 1);
-        _leftRail.Children.Add(_filesCard);
+        var lowerLeft = new StackPanel();
+        lowerLeft.Children.Add(_filesCard);
+        lowerLeft.Children.Add(DesignSideCards.Music(vm, _bind, out _, out CdTrackRangeDisc rangeDisc));
+        lowerLeft.Children.Add(DesignSideCards.CdText(vm, _bind));
+        MusicDisc = rangeDisc;
+        _lowerLeft = lowerLeft;
+        Grid.SetRow(lowerLeft, 1);
+        _leftRail.Children.Add(lowerLeft);
         _leftScroll.Content = _leftRail;
         _rightRail.Children.Add(propsCard);
+        Tone = DesignSideCards.Tone(vm, _bind);
+        Border toneCard = Card(Tone, new Thickness(14));
+        toneCard.Margin = new Thickness(0, 16, 0, 0);
+        _rightRail.Children.Add(toneCard);
         _rightScroll.Content = _rightRail;
 
         foreach (double width in new[] { SidePanelWidth, 16, -1, 16, SidePanelWidth })
@@ -102,7 +112,7 @@ internal sealed class DesignPage : UserControl
 
         SizeChanged += (_, _) => UpdateResponsiveLayout();
         _workScroll.SizeChanged += (_, _) => UpdateResponsiveLayout();
-        _filesCard.SizeChanged += (_, _) => UpdateResponsiveLayout();
+        _lowerLeft.SizeChanged += (_, _) => UpdateResponsiveLayout();
         PreviewKeyDown += OnPageKeyDown;
         DragOver += OnDragOver;
         Drop += OnDrop;
@@ -111,6 +121,12 @@ internal sealed class DesignPage : UserControl
     }
 
     internal DesignCanvas Surface { get; }
+
+    internal CdTrackRangeDisc MusicDisc { get; }
+
+    internal TonePanel Tone { get; }
+
+    private readonly StackPanel _lowerLeft;
 
     internal int LayerRowCount => _rows.Count;
 
@@ -948,7 +964,7 @@ internal sealed class DesignPage : UserControl
         double viewport = _workScroll.ActualHeight;
         _workspace.Height = viewport > 100 ? viewport - 2 : double.NaN;
         _leftRail.MinHeight = viewport > 100 ? viewport - 2 : 0;
-        double files = _filesCard.Visibility == Visibility.Visible ? _filesCard.ActualHeight + _filesCard.Margin.Top : 0;
+        double files = _lowerLeft.ActualHeight;
         _layersCard.MaxHeight = Math.Max(StackedLayersHeight, viewport - 2 - files);
     }
 

@@ -109,6 +109,9 @@ internal static class NativeSmoke
         await WaitAsync(() => window.DesignPage is { IsLoaded: true } page && page.Surface.ActualWidth > 0, "the design page loads with its canvas");
         checks.Add("the design page loads with its canvas");
 
+        await WaitAsync(() => window.DesignPage!.Tone.IsLoaded && window.DesignPage.Tone.ActualWidth > 0, "the tone module is in the right rail");
+        checks.Add("the tone module is in the right rail");
+
         string first = WritePicture(Path.Combine(directory, "design-a.png"), 0xFF2D7DD2);
         string second = WritePicture(Path.Combine(directory, "design-b.png"), 0xFFE07A1F);
         await design.ImportImagesAsync([first, second]);
