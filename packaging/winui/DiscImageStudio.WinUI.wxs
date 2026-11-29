@@ -44,7 +44,7 @@
       <ComponentGroupRef Id="AppFiles" />
       <ComponentRef Id="Shortcuts" />
     </Feature>
-    <Feature Id="DesktopShortcut" Title="桌面入口" Level="1">
+    <Feature Id="DesktopShortcut" Title="Desktop shortcut" Level="1">
       <ComponentRef Id="DesktopShortcut" />
     </Feature>
 
