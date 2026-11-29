@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Threading.Tasks;
 using DiscImageStudio.Burning;
+using DiscImageStudio.Core;
 using DiscImageStudio.Localization;
 using DiscImageStudio.Services;
 using DiscImageStudio.ViewModels;
@@ -25,6 +26,7 @@ internal sealed class StudioWindow : Window
     private readonly Dictionary<Workspace, Button> _nav = new();
     private AppSettings _settings;
     private readonly StudioDialogs _dialogs;
+    private readonly Motion.ModalLayer _modal = new();
     private Pages.HomePage? _homePage;
 
     internal Pages.HomePage? HomePage => _homePage;
@@ -39,11 +41,10 @@ internal sealed class StudioWindow : Window
         ExtendsContentIntoTitleBar = true;
         _shell = new ShellViewModel(System.Windows.Threading.Dispatcher.CurrentDispatcher, new WindowsImapiBurner());
         _dialogs = new StudioDialogs(() => _root.XamlRoot);
-        System.Windows.Window? fileDialogOwner = null;
-        _shell.Dialogs = new FileDialogService(() => fileDialogOwner ??=
-            StudioDialogs.CreateFileDialogOwner(WinRT.Interop.WindowNative.GetWindowHandle(this)));
+        _shell.Dialogs = new FileDialogService(FileDialogOwner);
         _shell.ConfirmHandler = _dialogs.ConfirmAsync;
         _shell.SaveConfirmationHandler = _dialogs.ThreeWayAsync;
+        _shell.ShowProjectDialogAsyncHandler = ShowProjectDialogAsync;
 
         var titleBar = new Grid { Height = 32, Padding = new Thickness(12, 0, 0, 0) };
         titleBar.Children.Add(new TextBlock
@@ -81,6 +82,9 @@ internal sealed class StudioWindow : Window
         Grid.SetRow(_pageHost, 1);
         Grid.SetColumn(_pageHost, 1);
         _root.Children.Add(_pageHost);
+        Grid.SetRowSpan(_modal, 2);
+        Grid.SetColumnSpan(_modal, 2);
+        _root.Children.Add(_modal);
         Content = _root;
 
         _shell.PropertyChanged += OnShellChanged;
@@ -141,6 +145,73 @@ internal sealed class StudioWindow : Window
         _pageHost.Child = page;
         Motion.StudioMotion.Enter(page);
     }
+
+    internal Motion.ModalLayer Modal => _modal;
+
+    /// <summary>The WPF MainWindow.ShowProjectDialog: the same view model, prefilled the same
+    /// way for project settings, shown as a modal card.</summary>
+    private Task<ProjectDialogResult?> ShowProjectDialogAsync(ProjectDialogRequest request)
+    {
+        ProjectDialogViewModel viewModel = new(
+            _shell.State,
+            request,
+            new RecentTemplateStore(),
+            _settings.DefaultProjectDirectory);
+        if (request.EditMode && _shell.CurrentProject is { } project)
+        {
+            // Prefill from State so calibration-updated geometry shows its live values.
+            viewModel.Family = project.Family;
+            viewModel.Name = project.Name;
+            if (project.Family == OpticalDiscFamily.Dvd)
+            {
+                viewModel.InnerRadiusText = _shell.State.DvdInnerRadius;
+                viewModel.OuterRadiusText = _shell.State.DvdOuterRadius;
+                viewModel.SectorsText = _shell.State.DvdTotalSectors;
+                viewModel.UsableSectorsText = _shell.State.DvdUsableSectors;
+                viewModel.PitchLinearText = _shell.State.DvdPitchLinear;
+                viewModel.PitchQuadraticText = _shell.State.DvdPitchQuadratic;
+                viewModel.PitchCubicText = _shell.State.DvdPitchCubic;
+            }
+            else if (project.Family == OpticalDiscFamily.BluRay)
+            {
+                viewModel.InnerRadiusText = _shell.State.BdInnerRadius;
+                viewModel.OuterRadiusText = _shell.State.BdOuterRadius;
+                viewModel.SectorsText = _shell.State.BdTotalSectors;
+                viewModel.UsableSectorsText = _shell.State.BdUsableSectors;
+                viewModel.PitchLinearText = _shell.State.BdPitchLinear;
+                viewModel.PitchQuadraticText = _shell.State.BdPitchQuadratic;
+                viewModel.PitchCubicText = _shell.State.BdPitchCubic;
+            }
+            else
+            {
+                viewModel.InnerRadiusText = _shell.State.CdInnerRadius;
+                viewModel.OuterRadiusText = _shell.State.CdOuterRadius;
+                viewModel.SectorsText = _shell.State.CdSectors;
+                viewModel.UsableSectorsText = _shell.State.CdUsableSectors;
+                viewModel.PitchLinearText = _shell.State.CdPitchLinear;
+                viewModel.PitchQuadraticText = _shell.State.CdPitchQuadratic;
+                viewModel.PitchCubicText = _shell.State.CdPitchCubic;
+            }
+        }
+
+        var access = new Pages.StudioDialogsAccess(PickDirectory, _dialogs.ConfirmAsync);
+        return Pages.ProjectDialog.ShowAsync(viewModel, _modal, access);
+    }
+
+    private string? PickDirectory(string initialDirectory)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = L.T("选择工程保存位置"),
+            InitialDirectory = initialDirectory,
+        };
+        return dialog.ShowDialog(FileDialogOwner()) == true ? dialog.FolderName : null;
+    }
+
+    private System.Windows.Window? _fileDialogOwner;
+
+    private System.Windows.Window FileDialogOwner()
+        => _fileDialogOwner ??= StudioDialogs.CreateFileDialogOwner(WinRT.Interop.WindowNative.GetWindowHandle(this));
 
     internal Task RunSmokeAsync(string directory) => Validation.NativeSmoke.RunAsync(this, directory);
 }

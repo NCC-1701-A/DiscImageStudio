@@ -50,6 +50,14 @@ internal static class NativeSmoke
                 "the WPF app's Lucide icons draw as WinUI paths");
             Require(Services.StudioDialogs.CreateFileDialogOwner(WinRT.Interop.WindowNative.GetWindowHandle(window)) is not null,
                 "the file dialogs get a WPF owner window");
+            Task creating = window.Shell.Home.NewProjectCommand.ExecuteAsync(null);
+            await WaitAsync(() => window.Modal.IsOpen, "New project opens the project dialog");
+            checks.Add("New project opens the project dialog");
+            await Task.Delay(400);
+            window.Modal.Close();
+            await WaitAsync(() => !window.Modal.IsOpen && creating.IsCompleted, "cancelling the project dialog closes it and creates nothing");
+            Require(window.Shell.CurrentProject is null, "cancelling the project dialog closes it and creates nothing");
+
             window.Shell.SelectWorkspace(Workspace.Calibration);
             Require(window.ShownWorkspace == Workspace.Calibration, "the shell's workspace change switches the page");
             window.Shell.SelectWorkspace(Workspace.Home);
