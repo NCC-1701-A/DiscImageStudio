@@ -62,6 +62,8 @@ internal static class NativeSmoke
             await WaitAsync(() => window.SettingsSurface.IsOpen && !window.SettingsSurface.IsTransitioning
                 && window.SettingsSurface.DisplayedProgress == 1, "settings open out of the gear and settle");
             checks.Add("settings open out of the gear and settle");
+            Require(window.SettingsPage is { Content: Microsoft.UI.Xaml.Controls.Border { Background: Microsoft.UI.Xaml.Media.AcrylicBrush or Microsoft.UI.Xaml.Media.SolidColorBrush } },
+                "settings sit on an acrylic (or solid) surface, not a transparent one");
             window.SettingsPage!.SelectCategory(3);
             await WaitAsync(() => window.SettingsPage.ViewModel.Cleanup.Items.Count > 0 && !window.SettingsPage.ViewModel.Cleanup.IsScanning,
                 "the cleanup category measures its items");

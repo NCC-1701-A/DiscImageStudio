@@ -60,7 +60,6 @@ internal sealed class SettingsPage : UserControl
         vm.Cleanup.Confirm = dialogs.ConfirmAsync;
         vm.Cleanup.PickDirectory = pickFolder;
 
-        Background = Ui.Brush("SolidBackgroundFillColorBaseBrush");
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -142,7 +141,12 @@ internal sealed class SettingsPage : UserControl
         footerGrid.Children.Add(save);
         footer.Child = footerGrid;
         root.Children.Add(footer);
-        Content = root;
+        // UserControl draws no Background of its own: the page sits on an in-app acrylic
+        // surface, so the page behind is blurred instead of showing through the text. With
+        // transparency effects off (or on battery saver) the brush falls back to a solid color.
+        Border surface = NativePalette.Themed("StudioSettingsBrush");
+        surface.Child = root;
+        Content = surface;
 
         KeyDown += (_, e) =>
         {
