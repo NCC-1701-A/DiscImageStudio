@@ -52,4 +52,14 @@
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
     <ProjectReference Include="../DiscImageStudio.App/DiscImageStudio.App.csproj" />
   </ItemGroup>
+  <!-- As in the WPF app: the DVD engine is hosted as a library; its standalone launcher is not shipped. -->
+  <Target Name="ExcludeHostedSolverLauncherFiles" BeforeTargets="_HandleFileConflictsForPublish">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+          Condition="'%(ResolvedFileToPublish.RelativePath)' == 'DvdImageSolver.exe'
+              Or '%(ResolvedFileToPublish.RelativePath)' == 'DvdImageSolver'
+              Or '%(ResolvedFileToPublish.RelativePath)' == 'DvdImageSolver.deps.json'
+              Or '%(ResolvedFileToPublish.RelativePath)' == 'DvdImageSolver.runtimeconfig.json'" />
+    </ItemGroup>
+  </Target>
 </Project>
