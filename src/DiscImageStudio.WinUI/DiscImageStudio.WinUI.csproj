@@ -12,6 +12,9 @@
     <UseWinUI>true</UseWinUI>
     <UseWPF>true</UseWPF>
     <WindowsPackageType>None</WindowsPackageType>
+    <!-- An unpackaged app gets resources.pri (which maps ms-appx:///Microsoft.UI.Xaml/...
+         to the WinUI framework resources) only from the MSIX build tooling. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
     <ProjectPriFileName>resources.pri</ProjectPriFileName>
     <ProjectPriIndexName>Application</ProjectPriIndexName>
     <AppxPrependPriInitialPath>false</AppxPrependPriInitialPath>
