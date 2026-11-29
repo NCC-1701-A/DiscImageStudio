@@ -58,6 +58,22 @@ internal static class NativeSmoke
             await WaitAsync(() => !window.Modal.IsOpen && creating.IsCompleted, "cancelling the project dialog closes it and creates nothing");
             Require(window.Shell.CurrentProject is null, "cancelling the project dialog closes it and creates nothing");
 
+            Task settings = window.OpenSettingsAsync();
+            await WaitAsync(() => window.SettingsSurface.IsOpen && !window.SettingsSurface.IsTransitioning
+                && window.SettingsSurface.DisplayedProgress == 1, "settings open out of the gear and settle");
+            checks.Add("settings open out of the gear and settle");
+            window.SettingsPage!.SelectCategory(3);
+            await WaitAsync(() => window.SettingsPage.ViewModel.Cleanup.Items.Count > 0 && !window.SettingsPage.ViewModel.Cleanup.IsScanning,
+                "the cleanup category measures its items");
+            checks.Add("the cleanup category measures its items");
+            window.SettingsPage.RequestClose();
+            await WaitAsync(() => settings.IsCompleted && !window.SettingsSurface.IsShown, "closing settings folds them back into the gear");
+            checks.Add("closing settings folds them back into the gear");
+
+            window.Shell.ShowToast("smoke", "toast", ToastKind.Info);
+            await WaitAsync(() => window.Toasts.Count > 0, "a shell toast shows in the window");
+            checks.Add("a shell toast shows in the window");
+
             window.Shell.SelectWorkspace(Workspace.Calibration);
             Require(window.ShownWorkspace == Workspace.Calibration, "the shell's workspace change switches the page");
             window.Shell.SelectWorkspace(Workspace.Home);

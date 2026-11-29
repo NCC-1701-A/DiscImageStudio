@@ -28,6 +28,19 @@ internal sealed class StudioWindow : Window
     private readonly StudioDialogs _dialogs;
     private readonly Motion.ModalLayer _modal = new();
     private Pages.HomePage? _homePage;
+    private readonly StackPanel _sidebar = new() { Width = 220, Padding = new Thickness(8, 8, 8, 8), Spacing = 2 };
+    private readonly Grid _contentRoot = new();
+    private readonly Button _settingsButton = new();
+    private readonly Border _settingsBackdrop = new();
+    private readonly Motion.ConnectedSurface _settingsSurface = new();
+    private Pages.SettingsPage? _settingsPage;
+    private readonly Pages.ToastHost _toasts;
+
+    internal Pages.ToastHost Toasts => _toasts;
+
+    internal Pages.SettingsPage? SettingsPage => _settingsPage;
+
+    internal Motion.ConnectedSurface SettingsSurface => _settingsSurface;
 
     internal Pages.HomePage? HomePage => _homePage;
 
@@ -46,26 +59,35 @@ internal sealed class StudioWindow : Window
         _shell.SaveConfirmationHandler = _dialogs.ThreeWayAsync;
         _shell.ShowProjectDialogAsyncHandler = ShowProjectDialogAsync;
 
-        var titleBar = new Grid { Height = 32, Padding = new Thickness(12, 0, 0, 0) };
-        titleBar.Children.Add(new TextBlock
+        // Title bar: the drag region, then the settings gear, then room for the caption
+        // buttons. The gear sits outside the element given to SetTitleBar so it takes clicks.
+        var titleRow = new Grid { Height = 32 };
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(138) });
+        var dragArea = new Grid { Padding = new Thickness(12, 0, 0, 0), Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+        dragArea.Children.Add(new TextBlock
         {
             Text = "Disc Image Studio",
             VerticalAlignment = VerticalAlignment.Center,
             Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
         });
-        SetTitleBar(titleBar);
+        titleRow.Children.Add(dragArea);
+        _settingsButton.Width = 46;
+        _settingsButton.Height = 32;
+        _settingsButton.Padding = new Thickness(0);
+        _settingsButton.CornerRadius = new CornerRadius(0);
+        _settingsButton.BorderThickness = new Thickness(0);
+        _settingsButton.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        _settingsButton.Content = Ui.Icon(MahApps.Metro.IconPacks.PackIconLucideKind.Settings, 16);
+        _settingsButton.Click += (_, _) => _ = OpenSettingsAsync();
+        Grid.SetColumn(_settingsButton, 1);
+        titleRow.Children.Add(_settingsButton);
+        SetTitleBar(dragArea);
 
-        var sidebar = new StackPanel { Width = 220, Padding = new Thickness(8, 8, 8, 8), Spacing = 2 };
-        sidebar.Children.Add(NavButton(L.T("Xaml.BackToHome"), Workspace.Home));
-        sidebar.Children.Add(Group(L.T("Xaml.GroupDiscMaking")));
-        sidebar.Children.Add(NavButton(L.T("Xaml.Design"), Workspace.Design));
-        sidebar.Children.Add(NavButton(L.T("Xaml.Export"), Workspace.Export));
-        sidebar.Children.Add(NavButton(L.T("Xaml.Burn"), Workspace.Burn));
-        sidebar.Children.Add(Group(L.T("Xaml.GroupCalibration")));
-        sidebar.Children.Add(NavButton(L.T("Xaml.Preview"), Workspace.Preview));
-        sidebar.Children.Add(NavButton(L.T("Xaml.Calibration"), Workspace.Calibration));
+        BuildSidebar();
         var pane = NativePalette.Gradient(pane: true);
-        pane.Child = sidebar;
+        pane.Child = _sidebar;
 
         _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -75,22 +97,86 @@ internal sealed class StudioWindow : Window
         Grid.SetRowSpan(background, 2);
         Grid.SetColumnSpan(background, 2);
         _root.Children.Add(background);
-        Grid.SetColumnSpan(titleBar, 2);
-        _root.Children.Add(titleBar);
-        Grid.SetRow(pane, 1);
-        _root.Children.Add(pane);
-        Grid.SetRow(_pageHost, 1);
+        Grid.SetColumnSpan(titleRow, 2);
+        _root.Children.Add(titleRow);
+        Grid.SetRow(_contentRoot, 1);
+        Grid.SetColumnSpan(_contentRoot, 2);
+        _contentRoot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _contentRoot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _contentRoot.Children.Add(pane);
         Grid.SetColumn(_pageHost, 1);
-        _root.Children.Add(_pageHost);
+        _contentRoot.Children.Add(_pageHost);
+        _root.Children.Add(_contentRoot);
+
+        // Settings: opens out of the title-bar gear and folds back into it over a dimmed
+        // backdrop that keeps the page it came from visible (WPF: 320 ms open, 240 ms close).
+        _settingsBackdrop.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x66, 0, 0, 0));
+        _settingsBackdrop.Visibility = Visibility.Collapsed;
+        _settingsBackdrop.Opacity = 0;
+        Grid.SetRow(_settingsBackdrop, 1);
+        Grid.SetColumnSpan(_settingsBackdrop, 2);
+        _root.Children.Add(_settingsBackdrop);
+        _settingsSurface.Backdrop = _settingsBackdrop;
+        _settingsSurface.OpenDuration = TimeSpan.FromMilliseconds(320);
+        _settingsSurface.CloseDuration = TimeSpan.FromMilliseconds(240);
+        Grid.SetRow(_settingsSurface, 1);
+        Grid.SetColumnSpan(_settingsSurface, 2);
+        _root.Children.Add(_settingsSurface);
+
+        _toasts = new Pages.ToastHost(_shell);
+        Grid.SetRowSpan(_toasts, 2);
+        Grid.SetColumnSpan(_toasts, 2);
+        _root.Children.Add(_toasts);
+
         Grid.SetRowSpan(_modal, 2);
         Grid.SetColumnSpan(_modal, 2);
         _root.Children.Add(_modal);
         Content = _root;
+        ApplyTheme(_settings.Theme);
 
         _shell.PropertyChanged += OnShellChanged;
+        L.LanguageChanged += OnLanguageChanged;
         ShowPage(_shell.CurrentWorkspace);
-        _root.Loaded += (_, _) => DesktopStartupLog.WindowLoaded();
+        _root.Loaded += (_, _) =>
+        {
+            DesktopStartupLog.WindowLoaded();
+            _shell.MarkWindowLoaded();
+        };
+        Closed += (_, _) => L.LanguageChanged -= OnLanguageChanged;
     }
+
+    private void BuildSidebar()
+    {
+        _nav.Clear();
+        _sidebar.Children.Clear();
+        _sidebar.Children.Add(NavButton(L.T("Xaml.BackToHome"), Workspace.Home));
+        _sidebar.Children.Add(Group(L.T("Xaml.GroupDiscMaking")));
+        _sidebar.Children.Add(NavButton(L.T("Xaml.Design"), Workspace.Design));
+        _sidebar.Children.Add(NavButton(L.T("Xaml.Export"), Workspace.Export));
+        _sidebar.Children.Add(NavButton(L.T("Xaml.Burn"), Workspace.Burn));
+        _sidebar.Children.Add(Group(L.T("Xaml.GroupCalibration")));
+        _sidebar.Children.Add(NavButton(L.T("Xaml.Preview"), Workspace.Preview));
+        _sidebar.Children.Add(NavButton(L.T("Xaml.Calibration"), Workspace.Calibration));
+    }
+
+    /// <summary>The UI is built in code, so a language switch rebuilds the chrome and the pages
+    /// (the WPF window re-reads its bindings); view-model text is refreshed by the shell.</summary>
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        _shell.Relocalize();
+        BuildSidebar();
+        _homePage = null;
+        _pageHost.Child = null;
+        ShowPage(_shell.CurrentWorkspace);
+    }
+
+    private void ApplyTheme(AppTheme theme)
+        => _root.RequestedTheme = theme switch
+        {
+            AppTheme.Dark => ElementTheme.Dark,
+            AppTheme.Light => ElementTheme.Light,
+            _ => ElementTheme.Default,
+        };
 
     private static TextBlock Group(string text) => new()
     {
@@ -212,6 +298,76 @@ internal sealed class StudioWindow : Window
 
     private System.Windows.Window FileDialogOwner()
         => _fileDialogOwner ??= StudioDialogs.CreateFileDialogOwner(WinRT.Interop.WindowNative.GetWindowHandle(this));
+
+    // ---- Settings (title bar gear) ----
+
+    /// <summary>The WPF OpenSettingsDialog: settings grow out of the gear and, whatever ends
+    /// the session (Save, Cancel, Back, Escape, a second gear click), fold back into it. A
+    /// successful Save applies theme, language and cache folder at once.</summary>
+    internal async Task OpenSettingsAsync()
+    {
+        if (_modal.IsOpen) return;
+        if (_settingsPage is { IsActiveSession: true } open)
+        {
+            open.RequestClose();
+            return;
+        }
+        var viewModel = new SettingsViewModel(_settings, _settingsStore) { IsBusyProvider = () => _shell.IsBusy };
+        PropertyChangedEventHandler busyHandler = (_, args) =>
+        {
+            if (args.PropertyName == nameof(ShellViewModel.IsBusy)) viewModel.RefreshBusyState();
+        };
+        _shell.PropertyChanged += busyHandler;
+        viewModel.RefreshBusyState();
+        var page = new Pages.SettingsPage(viewModel, _dialogs, PickFolder);
+        _settingsPage = page;
+        _settingsSurface.Content = page;
+        _settingsSurface.Open(() => _settingsButton);
+        _contentRoot.IsHitTestVisible = false;
+        page.Loaded += (_, _) => page.FocusFirst();
+        Pages.SettingsOutcome outcome;
+        try
+        {
+            outcome = await page.Completion;
+        }
+        finally
+        {
+            _shell.PropertyChanged -= busyHandler;
+        }
+        if (ReferenceEquals(_settingsPage, page))
+        {
+            _settingsSurface.Close();
+            _contentRoot.IsHitTestVisible = true;
+            _settingsButton.Focus(FocusState.Programmatic);
+        }
+        if (outcome is Pages.SettingsOutcome.Saved or Pages.SettingsOutcome.UpdateRequested && viewModel.SavedSettings is { } saved)
+            ApplySettings(saved);
+    }
+
+    private void ApplySettings(AppSettings settings)
+    {
+        bool languageChanged = _settings.Language != settings.Language;
+        _settings = settings;
+        ApplyTheme(settings.Theme);
+        if (languageChanged) L.SetLanguage(settings.Language);
+        string cacheDirectory = TempFiles.TryConfigureCacheDirectory(settings.CacheDirectory);
+        if (settings.CacheDirectory.Length > 0
+            && !string.Equals(cacheDirectory, settings.CacheDirectory, StringComparison.OrdinalIgnoreCase))
+        {
+            _shell.ShowToast(L.T("缓存位置不可用"), L.T("已改用默认缓存目录。"), ToastKind.Warning);
+        }
+        if (languageChanged) _shell.ShowToast(L.T("语言设置已保存"), L.T("界面文字已立即更新。"), ToastKind.Info);
+    }
+
+    private string? PickFolder(string title, string? initialDirectory)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = title, Multiselect = false };
+        string start = string.IsNullOrWhiteSpace(initialDirectory)
+            ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+            : initialDirectory;
+        if (Directory.Exists(start)) dialog.InitialDirectory = start;
+        return dialog.ShowDialog(FileDialogOwner()) == true ? dialog.FolderName : null;
+    }
 
     internal Task RunSmokeAsync(string directory) => Validation.NativeSmoke.RunAsync(this, directory);
 }
