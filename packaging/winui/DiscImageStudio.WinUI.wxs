@@ -1,8 +1,8 @@
 <!--
   Installer for the side-by-side WinUI product, built on Windows with WiX v5:
     wix build packaging/winui/DiscImageStudio.WinUI.wxs -ext WixToolset.UI.wixext
-        -d AppDir=out\app -d RuntimeInstaller=out\runtime\WindowsAppRuntimeInstall-x64.exe
-        -d EstimatedSizeKB=<installed size> -d Version=10.1.3 -d ProductCode={GUID}
+        -d AppDir=out\app
+        -d EstimatedSizeKB=<installed size> -d Version=10.1.6 -d ProductCode={GUID}
         -arch x64 -o DiscImageStudio-WinUI.msi
   It is shipped inside the setup window (packaging/winui/setup, the WPF installer's window),
   which passes INSTALLDIR and ADDLOCAL=Main[,DesktopShortcut] as the WPF one does; the build's
@@ -48,22 +48,9 @@
       <ComponentRef Id="DesktopShortcut" />
     </Feature>
 
-    <!-- The app is framework-dependent on the Windows App Runtime 2.7: the official Microsoft
-         redistributable is embedded and run silently (elevated, machine-wide) before the
-         install completes. It is idempotent, and it is left installed on uninstall because
-         other apps may share it. -->
-    <Binary Id="WindowsAppRuntimeInstaller" SourceFile="$(RuntimeInstaller)" />
-    <CustomAction Id="InstallWindowsAppRuntime" BinaryRef="WindowsAppRuntimeInstaller" ExeCommand="--quiet"
-                  Execute="deferred" Impersonate="no" Return="check" />
-    <!-- Run as SYSTEM, the installer provisions the runtime, which Windows registers for each
-         user only at their next sign-in. Run again as the person installing, it registers it
-         for them now, so the app starts right after setup. -->
-    <CustomAction Id="RegisterWindowsAppRuntimeForUser" BinaryRef="WindowsAppRuntimeInstaller" ExeCommand="--quiet"
-                  Execute="deferred" Impersonate="yes" Return="ignore" />
-    <InstallExecuteSequence>
-      <Custom Action="InstallWindowsAppRuntime" Before="InstallFinalize" Condition="NOT Installed AND NOT REMOVE" />
-      <Custom Action="RegisterWindowsAppRuntimeForUser" After="InstallWindowsAppRuntime" Condition="NOT Installed AND NOT REMOVE" />
-    </InstallExecuteSequence>
+    <!-- The app is framework-dependent on the Windows App Runtime 2.7, which is expected to be
+         on the machine already; the installer does not carry it. If it is missing, the app's
+         startup bootstrapper shows Windows' own prompt to get it. -->
 
     <ComponentGroup Id="AppFiles" Directory="INSTALLDIR">
       <Files Include="$(AppDir)\**" />

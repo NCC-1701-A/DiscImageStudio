@@ -64,7 +64,7 @@ jobs:
       - name: Build the uninstaller (keep or delete the shared user data)
         run: ./packaging/winui/build-launcher.ps1 -Kind Uninstall -Version ${{ steps.release.outputs.version }} -Output out/app/DiscImageStudio.WinUI.Uninstall.exe
 
-      - name: Fetch the Windows App Runtime 2.7.0 redistributable
+      - name: Put the Windows App Runtime 2.7 on the test machine (users are expected to have it; the installer no longer carries it)
         run: |
           New-Item -ItemType Directory -Force out/runtime | Out-Null
           $installer = 'out/runtime/WindowsAppRuntimeInstall-x64.exe'
@@ -73,6 +73,7 @@ jobs:
           "signature: $($signature.Status) $($signature.SignerCertificate.Subject)"
           if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'unexpected runtime installer signature' }
           "runtime installer: {0:N1} MB" -f ((Get-Item $installer).Length / 1MB)
+          & $installer --quiet; "runtime install exit: $LASTEXITCODE"
           "Registered for $env:USERNAME before install:"
           Get-AppxPackage | Where-Object { $_.Name -match 'WindowsAppRuntime|WinAppRuntime' } | ForEach-Object { "  $($_.PackageFullName)" }
           'Windows App Runtime packages before install (framework, main, singleton, DDLM):'
@@ -86,7 +87,7 @@ jobs:
           New-Item -ItemType Directory -Force out/msi | Out-Null
           $sizeKB = [int]((Get-ChildItem out/app -Recurse -File | Measure-Object Length -Sum).Sum / 1KB)
           wix build packaging/winui/DiscImageStudio.WinUI.wxs -ext WixToolset.UI.wixext -arch x64 `
-            -d "AppDir=$((Resolve-Path out/app).Path)" -d "RuntimeInstaller=$((Resolve-Path out/runtime/WindowsAppRuntimeInstall-x64.exe).Path)" -d EstimatedSizeKB=$sizeKB -d Version=$version -d "ProductCode=${{ steps.release.outputs.product }}" -o "out/msi/DiscImageStudio-WinUI-$version-x64.msi"
+            -d "AppDir=$((Resolve-Path out/app).Path)" -d EstimatedSizeKB=$sizeKB -d Version=$version -d "ProductCode=${{ steps.release.outputs.product }}" -o "out/msi/DiscImageStudio-WinUI-$version-x64.msi"
           if ($LASTEXITCODE) { throw 'wix build failed' }
           Get-ChildItem out/msi | Format-Table Name, Length
           $size = (Get-Item out/msi/*.msi).Length
