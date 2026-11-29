@@ -50,6 +50,8 @@
     <MakePriExeFullPath>$(MSBuildThisFileDirectory)../../packaging/winui/makepri-wine</MakePriExeFullPath>
   </PropertyGroup>
   <ItemGroup>
+    <Content Include="../DiscImageStudio.App/Assets/DiscImageStudio-256.png" Link="Assets/DiscImageStudio-256.png"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(ApplicationIcon)" Link="Assets/DiscImageStudio.ico"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />

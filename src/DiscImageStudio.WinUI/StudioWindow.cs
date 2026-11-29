@@ -24,6 +24,10 @@ internal sealed class StudioWindow : Window
     private readonly Border _pageHost = new();
     private readonly Dictionary<Workspace, Button> _nav = new();
     private AppSettings _settings;
+    private readonly StudioDialogs _dialogs;
+    private Pages.HomePage? _homePage;
+
+    internal Pages.HomePage? HomePage => _homePage;
 
     internal ShellViewModel Shell => _shell;
 
@@ -34,6 +38,12 @@ internal sealed class StudioWindow : Window
         Title = "Disc Image Studio";
         ExtendsContentIntoTitleBar = true;
         _shell = new ShellViewModel(System.Windows.Threading.Dispatcher.CurrentDispatcher, new WindowsImapiBurner());
+        _dialogs = new StudioDialogs(() => _root.XamlRoot);
+        System.Windows.Window? fileDialogOwner = null;
+        _shell.Dialogs = new FileDialogService(() => fileDialogOwner ??=
+            StudioDialogs.CreateFileDialogOwner(WinRT.Interop.WindowNative.GetWindowHandle(this)));
+        _shell.ConfirmHandler = _dialogs.ConfirmAsync;
+        _shell.SaveConfirmationHandler = _dialogs.ThreeWayAsync;
 
         var titleBar = new Grid { Height = 32, Padding = new Thickness(12, 0, 0, 0) };
         titleBar.Children.Add(new TextBlock
@@ -118,12 +128,18 @@ internal sealed class StudioWindow : Window
         ShownWorkspace = workspace;
         foreach ((Workspace key, Button button) in _nav)
             button.FontWeight = key == workspace ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
-        _pageHost.Child = new TextBlock
-        {
-            Text = workspace.ToString(),
-            Margin = new Thickness(32),
-            Style = (Style)Application.Current.Resources["TitleTextBlockStyle"],
-        };
+        UIElement page = workspace == Workspace.Home
+            ? _homePage ??= new Pages.HomePage(_shell.Home)
+            : new TextBlock
+            {
+                // Not ported yet: later 10.1.x deliveries replace these one by one.
+                Text = workspace.ToString(),
+                Margin = new Thickness(32),
+                Style = (Style)Application.Current.Resources["TitleTextBlockStyle"],
+            };
+        if (_pageHost.Child == page) return;
+        _pageHost.Child = page;
+        Motion.StudioMotion.Enter(page);
     }
 
     internal Task RunSmokeAsync(string directory) => Validation.NativeSmoke.RunAsync(this, directory);

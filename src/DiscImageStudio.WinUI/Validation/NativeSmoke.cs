@@ -42,6 +42,14 @@ internal static class NativeSmoke
             checks.Add("a WPF DispatcherTimer ticks inside the WinUI loop");
 
             Require(window.ShownWorkspace == Workspace.Home, "the app starts on Home");
+            await WaitAsync(() => window.HomePage is { IsLoaded: true }, "the Home page loads");
+            checks.Add("the Home page loads");
+            Require(window.HomePage!.TemplateCount == window.Shell.Home.Templates.Count && window.HomePage.TemplateCount > 0,
+                "Home shows every template card");
+            Require(Ui.Icon(MahApps.Metro.IconPacks.PackIconLucideKind.Disc3, 16) is Microsoft.UI.Xaml.Shapes.Path,
+                "the WPF app's Lucide icons draw as WinUI paths");
+            Require(Services.StudioDialogs.CreateFileDialogOwner(WinRT.Interop.WindowNative.GetWindowHandle(window)) is not null,
+                "the file dialogs get a WPF owner window");
             window.Shell.SelectWorkspace(Workspace.Calibration);
             Require(window.ShownWorkspace == Workspace.Calibration, "the shell's workspace change switches the page");
             window.Shell.SelectWorkspace(Workspace.Home);
