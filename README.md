@@ -31,10 +31,11 @@ Disc Image Studio 是一个多平台的光盘盘面图像生成与刻录工具�
 
 | 版本 | 界面 | 说明 | 下载 |
 | --- | --- | --- | --- |
-| **11.1.5**（推荐） | WPF | 11.1.4 已在 Windows 11 和刻录机上实刻验证；11.1.5 在它之上并入了上游 1.7.0，还没重新实刻 | [安装程序](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.5) |
+| **11.1.4**（稳定） | WPF | 已在 Windows 11 和刻录机上实刻验证；基于上游 1.6.0 之后的代码，没有下面“读回校验可选”和上游 1.7.0 的内容 | [安装程序](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.4) |
+| **11.1.5**（新） | WPF | 在 11.1.4 之上并入上游 1.7.0，读回校验改为可选；自动测试通过，还没重新实刻 | [安装程序](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.5) |
 | **10.1.15**（测试版） | WinUI 3 | 只重写了界面，功能与 11.1.5 相同；还没在真机上刻过盘。需要先装 [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)（x64） | [安装程序](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v10.1.15) |
 
-两个版本都只支持 Windows x64，可以同时安装，共用设置、工程和缓存（`%LOCALAPPDATA%\DiscImageStudio`）。
+WPF 版和 WinUI 版都只支持 Windows x64，可以同时安装，共用设置、工程和缓存（`%LOCALAPPDATA%\DiscImageStudio`）。
 
 ### 新增功能
 
