@@ -30,7 +30,7 @@ Disc Image Studio 是一个多平台的光盘盘面图像生成与刻录工具�
 | 版本 | 分支 | 界面 | 状态 |
 | --- | --- | --- | --- |
 | **11.1.4** | [`main`](https://github.com/NCC-1701-A/DiscImageStudio/tree/main) | WPF（Windows 10 风格重写） | 已在 Windows 11 + 刻录机上实刻验证 |
-| **10.1.13** | [`winui`](https://github.com/NCC-1701-A/DiscImageStudio/tree/winui) | WinUI 3，只重写界面，功能与 11.1.4 相同 | 测试版，可与 11.1.4 同时安装 |
+| **10.1.13** | [`winui/10.1`](https://github.com/NCC-1701-A/DiscImageStudio/tree/winui/10.1) | WinUI 3，只重写界面，功能与 11.1.4 相同 | 测试版，可与 11.1.4 同时安装 |
 
 下载安装程序：[Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases)。两个版本共用设置、工程和缓存（`%LOCALAPPDATA%\DiscImageStudio`）。
 

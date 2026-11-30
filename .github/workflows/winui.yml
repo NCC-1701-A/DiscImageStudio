@@ -5,9 +5,9 @@ name: WinUI
 # must load and the shared WPF view models must work inside the WinUI loop) and uninstalls it.
 on:
   push:
-    branches: [winui, 'winui/**']
+    branches: ['winui/**']
   pull_request:
-    branches: [winui]
+    branches: ['winui/**']
   workflow_dispatch:
 
 permissions:

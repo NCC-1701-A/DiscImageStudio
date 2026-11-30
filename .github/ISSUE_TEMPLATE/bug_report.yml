@@ -8,7 +8,7 @@ body:
       label: 版本线 / Edition
       options:
         - WPF 版 11.x（main）
-        - WinUI 版 10.1.x（winui）
+        - WinUI 版 10.1.x（winui/10.1）
     validations:
       required: true
   - type: input
