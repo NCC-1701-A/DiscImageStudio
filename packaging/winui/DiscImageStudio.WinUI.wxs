@@ -2,7 +2,7 @@
   Installer for the side-by-side WinUI product, built on Windows with WiX v5:
     wix build packaging/winui/DiscImageStudio.WinUI.wxs -ext WixToolset.UI.wixext
         -d AppDir=out\app
-        -d EstimatedSizeKB=<installed size> -d Version=10.1.7 -d ProductCode={GUID}
+        -d EstimatedSizeKB=<installed size> -d Version=10.1.8 -d ProductCode={GUID}
         -arch x64 -o DiscImageStudio-WinUI.msi
   It is shipped inside the setup window (packaging/winui/setup, the WPF installer's window),
   which passes INSTALLDIR and ADDLOCAL=Main[,DesktopShortcut] as the WPF one does; the build's

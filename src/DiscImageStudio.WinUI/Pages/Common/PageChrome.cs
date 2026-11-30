@@ -478,4 +478,173 @@ internal static class PageChrome
             if (!ReferenceEquals(chosen, selected())) select(chosen);
         };
     }
+
+    /// <summary>The WPF MonitorCard: header band (icon, title, right-aligned subtitle, action
+    /// slot), the body, and a footer status band that hides while the status is empty.</summary>
+    internal static Border MonitorCard(out TextBlock title, out TextBlock subtitle, out TextBlock status, out Border statusBand,
+        UIElement body, UIElement? actions = null, PackIconLucideKind? icon = null)
+    {
+        var grid = new Grid();
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var head = new Grid { Margin = new Thickness(14, 0, 10, 0) };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        if (icon is { } kind) left.Children.Add(Ui.Icon(kind, 15, Ui.Brush("TextFillColorSecondaryBrush")));
+        title = new TextBlock { FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        left.Children.Add(title);
+        head.Children.Add(left);
+        subtitle = new TextBlock
+        {
+            FontSize = 13,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(12, 0, 12, 0),
+            Foreground = Ui.Brush("TextFillColorSecondaryBrush"),
+        };
+        Grid.SetColumn(subtitle, 1);
+        head.Children.Add(subtitle);
+        if (actions is FrameworkElement slot)
+        {
+            slot.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(slot, 2);
+            head.Children.Add(slot);
+        }
+        grid.Children.Add(Band(head, top: false, new Thickness(0, 10, 0, 10)));
+        Grid.SetRow((FrameworkElement)body, 1);
+        grid.Children.Add(body);
+        status = new TextBlock { FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Ui.Brush("TextFillColorSecondaryBrush") };
+        statusBand = Band(status, top: true, new Thickness(12, 6, 12, 6));
+        Grid.SetRow(statusBand, 2);
+        grid.Children.Add(statusBand);
+        Border card = Card(grid, 0);
+        return card;
+    }
+
+    /// <summary>The WPF card header/footer band: the secondary surface with a divider edge.</summary>
+    internal static Border Band(UIElement child, bool top, Thickness padding) => new()
+    {
+        Padding = padding,
+        Background = Ui.Brush("SubtleFillColorSecondaryBrush"),
+        BorderBrush = Ui.Brush("DividerStrokeColorDefaultBrush"),
+        BorderThickness = top ? new Thickness(0, 1, 0, 0) : new Thickness(0, 0, 0, 1),
+        Child = child,
+    };
+
+    /// <summary>The WPF EmptyStateCard: icon tile, optional title, description, and the one
+    /// action that fills the gap (hidden while there is nowhere to go).</summary>
+    internal static StackPanel EmptyState(PackIconLucideKind icon, out TextBlock title, out TextBlock description, out Button action)
+    {
+        var panel = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 380 };
+        panel.Children.Add(new Border
+        {
+            Width = 64,
+            Height = 64,
+            CornerRadius = new CornerRadius(4),
+            BorderThickness = new Thickness(1),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Background = Ui.Brush("SubtleFillColorSecondaryBrush"),
+            BorderBrush = Ui.Brush("DividerStrokeColorDefaultBrush"),
+            Child = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = Ui.Icon(icon, 28, Ui.Brush("TextFillColorTertiaryBrush")) },
+        });
+        title = new TextBlock { FontWeight = Microsoft.UI.Text.FontWeights.Medium, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0), Visibility = Visibility.Collapsed };
+        panel.Children.Add(title);
+        description = Hint(string.Empty);
+        description.TextAlignment = TextAlignment.Center;
+        description.HorizontalAlignment = HorizontalAlignment.Center;
+        description.Margin = new Thickness(0, 6, 0, 0);
+        panel.Children.Add(description);
+        action = new Button { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
+        panel.Children.Add(action);
+        return panel;
+    }
+
+    /// <summary>The WPF GeometrySummary: ruler icon, title and the edit jump, optional details
+    /// and note lines below.</summary>
+    internal static Border GeometrySummary(string? title, System.Windows.Input.ICommand? edit, out TextBlock details, out TextBlock note, string? editLabel = null)
+    {
+        var grid = new Grid();
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var head = new Grid();
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        FrameworkElement ruler = Ui.Icon(PackIconLucideKind.Ruler, 15, Ui.Brush("TextFillColorSecondaryBrush"));
+        ruler.VerticalAlignment = VerticalAlignment.Center;
+        left.Children.Add(ruler);
+        TextBlock titleText = FieldLabel(string.IsNullOrWhiteSpace(title) ? L.T("盘片几何") : title, 0);
+        titleText.VerticalAlignment = VerticalAlignment.Center;
+        titleText.TextTrimming = TextTrimming.CharacterEllipsis;
+        left.Children.Add(titleText);
+        head.Children.Add(left);
+        if (edit is not null)
+        {
+            Button button = CommandButton(string.IsNullOrWhiteSpace(editLabel) ? L.T("编辑…") : editLabel, edit);
+            button.Margin = new Thickness(12, 0, 0, 0);
+            button.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(button, 1);
+            head.Children.Add(button);
+        }
+        grid.Children.Add(head);
+        details = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0), Visibility = Visibility.Collapsed };
+        Grid.SetRow(details, 1);
+        grid.Children.Add(details);
+        note = Hint(string.Empty);
+        note.FontSize = 12;
+        note.Margin = new Thickness(0, 4, 0, 0);
+        note.Visibility = Visibility.Collapsed;
+        Grid.SetRow(note, 2);
+        grid.Children.Add(note);
+        return new Border
+        {
+            Padding = new Thickness(12, 10, 12, 10),
+            CornerRadius = new CornerRadius(4),
+            BorderThickness = new Thickness(1),
+            Background = Ui.Brush("SubtleFillColorSecondaryBrush"),
+            BorderBrush = Ui.Brush("DividerStrokeColorDefaultBrush"),
+            Child = grid,
+        };
+    }
+
+    /// <summary>A two-way text field with its label above it (the WPF FieldLabel + TextBox pair).</summary>
+    internal static StackPanel LabeledBox(Binder bind, string label, INotifyPropertyChanged source, string property, Func<string> get, Action<string> set)
+    {
+        var panel = new StackPanel();
+        panel.Children.Add(FieldLabel(label));
+        TextBox box = bind.TwoWay(new TextBox(), source, property, get, set);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, label);
+        panel.Children.Add(box);
+        return panel;
+    }
+
+    /// <summary>A row of equal columns with a gap, for side-by-side fields.</summary>
+    internal static Grid Columns(double gap, params UIElement[] cells)
+    {
+        var grid = new Grid { ColumnSpacing = gap };
+        for (int i = 0; i < cells.Length; i++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            Grid.SetColumn((FrameworkElement)cells[i], i);
+            grid.Children.Add(cells[i]);
+        }
+        return grid;
+    }
+
+    /// <summary>The WPF SegmentedControl: two exclusive options, the second one bound.</summary>
+    internal static Grid Segmented(Binder bind, string first, string second, INotifyPropertyChanged source, Func<bool> get, Action<bool> set, params string[] properties)
+    {
+        var a = new Microsoft.UI.Xaml.Controls.Primitives.ToggleButton { Content = first, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var b = new Microsoft.UI.Xaml.Controls.Primitives.ToggleButton { Content = second, HorizontalAlignment = HorizontalAlignment.Stretch };
+        void Paint() { a.IsChecked = !get(); b.IsChecked = get(); }
+        a.Click += (_, _) => { set(false); Paint(); };
+        b.Click += (_, _) => { set(true); Paint(); };
+        bind.On(source, Paint, properties);
+        return Columns(4, a, b);
+    }
 }

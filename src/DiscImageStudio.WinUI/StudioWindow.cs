@@ -37,6 +37,9 @@ internal sealed class StudioWindow : Window
     private readonly Pages.ToastHost _toasts;
     private readonly Pages.JobDock _dock;
     private Pages.ExportPage? _exportPage;
+    private Pages.PreviewPage? _previewPage;
+
+    internal Pages.PreviewPage? PreviewPage => _previewPage;
     private Pages.BurnPage? _burnPage;
     private Pages.BurnPage? _calibrationBurnPage;
 
@@ -187,6 +190,7 @@ internal sealed class StudioWindow : Window
         _homePage = null;
         _designPage = null;
         _exportPage = null;
+        _previewPage = null;
         _burnPage = null;
         _calibrationBurnPage = null;
         _pageHost.Child = null;
@@ -254,6 +258,8 @@ internal sealed class StudioWindow : Window
             ? _homePage ??= new Pages.HomePage(_shell.Home)
             : workspace == Workspace.Design
             ? _designPage ??= new Pages.Design.DesignPage(_shell.Design)
+            : workspace == Workspace.Preview
+            ? _previewPage ??= new Pages.PreviewPage(_shell.LivePreview)
             : workspace == Workspace.Export
             ? _exportPage ??= new Pages.ExportPage(_shell.Export)
             : workspace == Workspace.Burn

@@ -78,6 +78,14 @@ internal static class NativeSmoke
 
             await DesignChecksAsync(window, directory, checks);
 
+            window.Shell.SelectWorkspace(Workspace.Preview);
+            await WaitAsync(() => window.PreviewPage is { IsLoaded: true } page && page.RefreshButton.IsLoaded, "the preview page loads with its refresh footer");
+            checks.Add("the preview page loads with its refresh footer");
+            window.Shell.LivePreview.IsReadbackPreview = true;
+            await WaitAsync(() => window.Shell.LivePreview.IsReadbackPreview, "the preview input switches to read-back");
+            checks.Add("the preview input switches to read-back");
+            window.Shell.LivePreview.IsReadbackPreview = false;
+
             window.Shell.SelectWorkspace(Workspace.Export);
             await WaitAsync(() => window.ExportPage is { IsLoaded: true }, "the export page loads");
             checks.Add("the export page loads");
