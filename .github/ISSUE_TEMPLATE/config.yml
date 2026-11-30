@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全问题 / Security vulnerability
+    url: https://github.com/NCC-1701-A/DiscImageStudio/security/advisories/new
+    about: 请私密报告，不要公开发 Issue。Report privately, not as a public issue.
+  - name: 上游项目 / Upstream project
+    url: https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/issues
+    about: 与本分支新增功能无关、上游 1.x 也有的问题，可以直接报告给上游。

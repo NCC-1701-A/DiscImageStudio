@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+本分支（NCC-1701-A/DiscImageStudio）的版本从 10.0.1 开始；1.6.0 及更早的记录来自上游。WinUI 版（10.1.x）的记录在 `winui` 分支。
+
+This fork's versions start at 10.0.1; entries for 1.6.0 and earlier come from upstream. The WinUI edition (10.1.x) is recorded on the `winui` branch.
+
+## [11.1.4] - 2026-11-28
 
 ### 中文
 
@@ -35,6 +39,92 @@
 - Filled about 990 missing Traditional Chinese, Japanese, Spanish, Turkish and Czech translations in seven localization catalogs (calibration validation errors, project validation messages, calibration fit diagnostics, usable sectors, calibration popups, workflows, calibration media); those languages no longer fall back to English on the affected pages.
 
 - DVD compatibility (experimental) now uses WriteSafe from #188 with three selectable levels. Enabling the option defaults to level 1. DVD export, streaming burns and new calibration targets use the selection, while existing targets and images retain their original recipe. Stronger settings can reduce dark-area contrast or leave a brightness change at the zone boundaries.
+
+## [11.1.3] - 2026-11-24
+
+### 中文
+
+- CD Extra 的刻录确认、断点续写和“光驱无法写入 CD-TEXT”提示都改用应用内的确认卡片。
+- 安装程序里的安装位置可以直接点击打开。
+
+### English
+
+- CD Extra burn, resume and "recorder cannot write CD-TEXT" prompts use the in-app confirmation card.
+- The install path in the setup window can be clicked to open it.
+
+## [11.1.2] - 2026-11-24
+
+### 中文
+
+- 安装程序可以选择安装位置（“更改…”）。选驱动器根目录时装到 `<盘符>\Disc Image Studio`；升级时沿用上次的位置。
+
+### English
+
+- The setup window can change the install folder. A drive root installs to `<drive>\Disc Image Studio`; upgrades keep the previous location.
+
+## [11.1.1] - 2026-11-24
+
+### 中文
+
+- 去掉 DeepL 翻译（效果不理想）。改为：先用文件标签，再手动修改，再联网查找官方英文或罗马字名称。
+- 逐个字段标出非拉丁字母内容，准备刻录包前用确认卡片列出；说明整张盘会改用 MS-JIS 编码以及哪些字符无法表示。
+- 快捷方式使用自己的图标。
+
+### English
+
+- Removed DeepL translation (results were poor). The order is now: file tags, then hand edits, then an online lookup of official English or romanized names.
+- Non-Latin text is flagged per field and listed in a confirmation before the package is prepared, explaining the switch of the whole disc to MS-JIS and naming characters it cannot encode.
+- Shortcuts carry their own icon.
+
+## [11.1.0] - 2026-11-24
+
+### 中文
+
+- CD Extra 窗口有了自己的 CD-TEXT 曲目表：默认取窗口里音乐的标签，可改用设计页的信息（按文件对应），切换前会询问。
+- 联网查找专辑信息：先 MusicBrainz（拉丁字母版曲目表和艺术家英文名），再 Apple 音乐香港 / 日本 / 美国区。只在点击查找并确认后联网，结果只改本窗口，不写回设计页。
+
+### English
+
+- The CD Extra window has its own CD-TEXT track table: by default the tags of its music, or the design page's info (matched by file); switching asks first.
+- Online album lookup: MusicBrainz first (Latin track lists and English artist names), then Apple Music Hong Kong / Japan / US. It only goes online after you click and confirm, and only changes this window, never the design page.
+
+## [11.0.0] - 2026-11-23
+
+### 中文
+
+- 设计页可以直接加入 MP3、FLAC、M4A、AAC、WMA 音乐：后台转换成 CD 格式并缓存，列表和工程保留原文件路径；源文件改动后重新转换。
+- 卸载程序按类别列出可删除的数据。
+
+### English
+
+- The design page accepts MP3, FLAC, M4A, AAC and WMA music, converted to CD audio in the background and cached; the list and project keep the original paths, and changed sources are converted again.
+- The uninstaller lists removable data by category.
+
+## [10.0.1.8] - 2026-11-23
+
+### 中文
+
+- WPF 界面按 Windows 10 风格重写（侧边栏、卡片、动画），功能不变。
+- 新增 CD-TEXT：CD Extra 和纯图案音频 CD 可写入专辑名、艺术家和逐曲曲名，用 Session-at-Once 写入并读回校验；光驱不支持时先询问，再退回原来的写法。设计页显示 CD Extra 的曲目区间。
+
+### English
+
+- The WPF UI is rewritten in Windows 10 style (sidebar, cards, motion); features unchanged.
+- CD-TEXT: CD Extra and picture-only audio CDs can carry album, artist and per-track titles, written Session-at-Once and read back to verify; a recorder without support is asked about first and falls back to the previous write mode. The design page shows the CD Extra track ranges.
+
+## [10.0.1] - 2026-11-21
+
+### 中文
+
+- 合并上游 PR #287 的 CD Extra 双区段刻录。
+- 图案区段刻录中断后可以接着写，并完整读回校验；刻录中断开的光驱会重新连接。
+- 新的安装程序和卸载程序（Setup.exe）。
+
+### English
+
+- Two-session CD Extra recording from upstream PR #287.
+- An interrupted picture session can be resumed and is fully read back; a recorder that disconnects mid-burn is reconnected.
+- New installer and uninstaller (Setup.exe).
 
 ## [1.6.0] - 2026-11-15
 

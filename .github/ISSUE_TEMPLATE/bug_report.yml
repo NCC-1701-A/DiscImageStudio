@@ -1,0 +1,52 @@
+name: 问题报告 / Bug report
+description: 程序出错、刻录失败或行为与说明不符 / Something is broken
+labels: [bug]
+body:
+  - type: dropdown
+    id: edition
+    attributes:
+      label: 版本线 / Edition
+      options:
+        - WPF 版 11.x（main）
+        - WinUI 版 10.1.x（winui）
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本号 / Version
+      description: 设置 → 关于 中显示的版本号，例如 11.1.4
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows 版本 / Windows version
+      placeholder: Windows 11 24H2
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      placeholder: |
+        1. 新建 CD 工程
+        2. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望与实际 / Expected vs actual
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: 刻录相关信息 / Recorder and media
+      description: 刻录相关问题请填写：刻录机型号与固件、盘片品牌和型号、写入速度、是否 CD Extra / CD-TEXT
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志与截图 / Logs and screenshots
+      description: 任务日志可在底部任务栏展开后复制；CD Extra 日志在 %LOCALAPPDATA%\DiscImageStudio\CDExtra\Logs。请先去掉不想公开的路径或名字。
