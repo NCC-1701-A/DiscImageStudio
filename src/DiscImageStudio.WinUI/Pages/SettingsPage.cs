@@ -294,7 +294,7 @@ internal sealed class SettingsPage : UserControl
         theme.Children.Add(new TextBlock { Text = L.T("Settings.Theme"), Margin = new Thickness(0, 0, 0, 8) });
         // The WPF SegmentedControl, three cells: the thumb slides to the chosen theme.
         string[] labels = [L.T("Settings.Dark"), L.T("Settings.Light"), L.T("Settings.System")];
-        var segments = new Common.SegmentedControl(labels, () => _vm.ThemeIndex, index => _vm.ThemeIndex = index) { MaxWidth = 330, HorizontalAlignment = HorizontalAlignment.Left };
+        var segments = new Common.SegmentedControl(labels, () => _vm.ThemeIndex, index => _vm.ThemeIndex = index) { Width = 330, HorizontalAlignment = HorizontalAlignment.Left };
         _bind.On(_vm, segments.Refresh, nameof(SettingsViewModel.ThemeIndex));
         theme.Children.Add(segments);
         panel.Children.Add(Section(L.T("Settings.Appearance"), PackIconLucideKind.Palette, theme, 20));

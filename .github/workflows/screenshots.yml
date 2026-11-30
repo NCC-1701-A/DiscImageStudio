@@ -3,13 +3,15 @@ name: Screenshots
 # README screenshots of both editions on a real Windows desktop. The WinUI build runs its
 # --ui-tour: it creates a sample CD Extra project (generated picture, generated WAV tracks,
 # Latin CD-TEXT), visits every page and saves a PNG of its window for each. The WPF build then
-# renders the same project with its ui-snapshot command. Runs when the tour or this file changes;
+# renders the same project with its ui-snapshot command. Runs when the tour, a WinUI page or this
+# file changes;
 # the PNGs are an artifact.
 on:
   push:
     branches: ['winui/**']
     paths:
       - src/DiscImageStudio.WinUI/Validation/ScreenshotTour.cs
+      - src/DiscImageStudio.WinUI/Pages/**
       - .github/workflows/screenshots.yml
   workflow_dispatch:
 
