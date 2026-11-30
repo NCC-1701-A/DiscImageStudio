@@ -1,8 +1,26 @@
 # Changelog
 
-本分支（NCC-1701-A/DiscImageStudio）的版本从 10.0.1 开始；1.6.0 及更早的记录来自上游。WinUI 版（10.1.x）的记录在 `winui` 分支。
+本分支（NCC-1701-A/DiscImageStudio）的版本从 10.0.1 开始；1.6.0 及更早的记录来自上游。WinUI 版（10.1.x）的记录见下方 WinUI 一节。
 
-This fork's versions start at 10.0.1; entries for 1.6.0 and earlier come from upstream. The WinUI edition (10.1.x) is recorded on the `winui` branch.
+This fork's versions start at 10.0.1; entries for 1.6.0 and earlier come from upstream. The WinUI edition (10.1.x) has its own section below.
+
+## WinUI [10.1.13] - 2026-11-30
+
+WinUI 3 版：在 11.1.4 的基础上只重写界面，功能、设置、工程和缓存与 11.1.4 共用，可以和 11.1.4 同时安装（名称为“Disc Image Studio (WinUI)”）。需要先安装 Windows App Runtime 2.7（x64），安装程序不再自带。
+
+The WinUI 3 edition: 11.1.4 with only the UI rewritten. Features, settings, projects and caches are shared with 11.1.4, and it installs side by side as "Disc Image Studio (WinUI)". Requires the Windows App Runtime 2.7 (x64), which the installer no longer bundles.
+
+### 中文
+
+- 所有页面都已移植：主页、设计、导出、刻录、预览、标定、设置（含清理）、新建工程对话框、CD Extra 窗口、联网查找专辑信息和历史日志，以及侧边栏（保存键、工程头、光驱卡片）。
+- 保留原版所有“从哪来到哪去”的动画：设置从标题栏齿轮展开、光驱详情从光驱卡片展开、弹出卡片上浮出现、下沉消失、保存后绕工程头一圈的描边等。
+- 10.1.13：打开工程时侧边栏滑出改由系统合成层播放，不再卡顿；确认窗口改回原版卡片（打开时焦点在“取消”上，危险操作用红色按钮）；二选一 / 三选一开关恢复滑动选中块；按钮在不能用时变灰；最近工程卡片加载时显示描边转圈；通知从右侧滑入滑出；标题栏显示工程名；问号提示、预设卡片和弹窗内可以用键盘操作；关窗和注销时提示未保存的工程。
+
+### English
+
+- Every page is ported: Home, Design, Export, Burn, Preview, Calibration, Settings (with Clean up), the project dialog, the CD Extra window with album lookup and history log, and the sidebar (Save, project header, drive card).
+- All origin-anchored motion from the WPF app is kept: settings grow out of the title-bar gear, drive details out of the drive card, cards rise in and sink out, the save trail runs around the project header.
+- 10.1.13: the sidebar slide runs on the compositor, so opening a project no longer stutters it; confirmations are the WPF card again (Cancel focused, red button for destructive actions); two- and three-option switches have their sliding thumb back; buttons grey out when their action is unavailable; recent-project cards show a looping trail while loading; toasts slide in and out from the right; the title bar shows the project name; help hints, preset cards and modals are keyboard reachable; closing the window or signing out asks about an unsaved project.
 
 ## [11.1.4] - 2026-11-28
 
