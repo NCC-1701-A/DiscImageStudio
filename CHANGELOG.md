@@ -9,12 +9,14 @@ This fork's versions start at 10.0.1; entries for 1.6.0 and earlier come from up
 ### 中文
 
 - CD Extra 刻录包工具的入口从导出页挪到了刻录页（「写入内容」下面），与 11.1.6 相同。
+- 设计页的音乐不再为了预览而转换成 WAV：音轨数就是导入的文件数，长度直接从原文件读出；只有刻录或导出时才转换（与 11.1.6 相同）。
 - CD Extra 窗口打开变快：整张设计图的 8192 像素渲染推迟到「准备刻录包」时才做，与 11.1.6 相同。
 - CD Extra 窗口补上「刻录完成后弹出光盘」选项（与 11.1.6 相同）。10.1.15 只在刻录页有这个选项。
 
 ### English
 
 - The entry to the CD Extra package tool moves from the export page to the burn page (below "Content to write"), as 11.1.6.
+- Design-page music is no longer converted to WAV for the preview; lengths are read from the files, and conversion happens only when burning or exporting (as 11.1.6).
 - The CD Extra card opens quickly: the 8192 px design composite is rendered when a package is prepared, not before the card appears (as 11.1.6).
 - The CD Extra window gains the "Eject disc after burning" option (as 11.1.6); 10.1.15 had it on the burn page only.
 
