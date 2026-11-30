@@ -4,6 +4,18 @@
 
 This fork's versions start at 10.0.1; entries for 1.6.0 and earlier come from upstream. The WinUI edition (10.1.x) has its own section below.
 
+## WinUI [10.1.17] - 2026-11-30
+
+### 中文
+
+- 修复：10.1.16 的安装包漏掉了「设计页音乐不再转换成 WAV」这项改动（合并时没有带进去），设计页仍然显示“正在转换为 CD 音频…”并在缓存里生成 WAV。这一版真正包含它：设计页只读取长度，显示“正在读取长度…”，不写 WAV。
+- 设计页音乐卡片的说明文字改为与新行为一致。
+
+### English
+
+- Fix: the 10.1.16 installer was built without the "design-page music is not converted to WAV" change (the merge had not been applied), so the design page still converted and cached WAV copies. This build contains it: the design page only reads the length.
+- The music card's hint on the design page describes the new behaviour.
+
 ## WinUI [10.1.16] - 2026-11-30
 
 ### 中文
