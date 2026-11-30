@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using DiscImageStudio.Localization;
 using DiscImageStudio.ViewModels;
+using DiscImageStudio.WinUI.Pages.Common;
 using MahApps.Metro.IconPacks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -39,21 +40,24 @@ internal sealed class HomePage : UserControl
         TextBlock subtitle = Ui.Label(L.T("Xaml.CreateAndBurnVisibleArtworkOnOpticalDiscs"), "BodyTextBlockStyle", Ui.Brush("TextFillColorSecondaryBrush"));
         subtitle.Margin = new Thickness(0, 4, 0, 0);
         heroText.Children.Add(subtitle);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 20, 0, 0) };
+        // A wrap panel, as WPF: the three buttons wrap at narrow widths instead of clipping.
+        var actions = new WrapPanel { Margin = new Thickness(0, 20, 0, 0) };
         var newProject = new Button { Style = Ui.ButtonStyle("AccentButtonStyle"), Padding = new Thickness(16, 6, 16, 6), Content = Ui.IconText(PackIconLucideKind.Plus, L.T("Xaml.NewProject"), Ui.Brush("TextOnAccentFillColorPrimaryBrush")) };
-        newProject.Click += (_, _) => _ = _home.NewProjectCommand.ExecuteAsync(null);
+        PageChrome.Follow(newProject, _home.NewProjectCommand);
         var openProject = new Button { Padding = new Thickness(16, 6, 16, 6), Content = Ui.IconText(PackIconLucideKind.FolderOpen, L.T("Xaml.OpenProject"), Ui.Brush("AccentTextFillColorPrimaryBrush")) };
-        openProject.Click += (_, _) => _ = _home.OpenProjectCommand.ExecuteAsync(null);
+        PageChrome.Follow(openProject, _home.OpenProjectCommand);
         StackPanel continueContent = Ui.IconText(PackIconLucideKind.ArrowLeft, L.T("Xaml.BackToProject"), Ui.Brush("AccentTextFillColorPrimaryBrush"));
         _continueName.Foreground = Ui.Brush("TextFillColorTertiaryBrush");
         continueContent.Children.Add(_continueName);
         _continue.Padding = new Thickness(14, 6, 14, 6);
         _continue.Content = continueContent;
         ToolTipService.SetToolTip(_continue, L.T("Xaml.ReturnToTheOpenProjectAndContinueInDesign"));
-        _continue.Click += (_, _) => _home.ContinueProjectCommand.Execute(null);
-        actions.Children.Add(newProject);
-        actions.Children.Add(openProject);
-        actions.Children.Add(_continue);
+        PageChrome.Follow(_continue, _home.ContinueProjectCommand);
+        foreach (Button action in new[] { newProject, openProject, _continue })
+        {
+            action.Margin = new Thickness(0, 0, 8, 8);
+            actions.Children.Add(action);
+        }
         heroText.Children.Add(actions);
         heroGrid.Children.Add(heroText);
         hero.Child = heroGrid;
@@ -72,7 +76,7 @@ internal sealed class HomePage : UserControl
         recentTitle.VerticalAlignment = VerticalAlignment.Center;
         recentHeader.Children.Add(recentTitle);
         var clear = new Button { Content = L.T("Xaml.Clear"), Padding = new Thickness(14, 4, 14, 4), Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(0) };
-        clear.Click += (_, _) => _ = _home.ClearRecentsCommand.ExecuteAsync(null);
+        PageChrome.Follow(clear, _home.ClearRecentsCommand);
         Grid.SetColumn(clear, 1);
         recentHeader.Children.Add(clear);
         _recentSection.Children.Add(recentHeader);
@@ -148,7 +152,8 @@ internal sealed class HomePage : UserControl
                 sprout.VerticalAlignment = VerticalAlignment.Top;
                 sprout.Margin = new Thickness(0, 3, 1, 0);
                 sprout.IsHitTestVisible = true;
-                ToolTipService.SetToolTip(sprout, tile.ContributorToolTip);
+                // Shown below the icon, as the WPF tooltip.
+                ToolTipService.SetToolTip(sprout, new ToolTip { Content = tile.ContributorToolTip, Placement = Microsoft.UI.Xaml.Controls.Primitives.PlacementMode.Bottom });
                 body.Children.Add(sprout);
             }
             var card = new Button
@@ -163,7 +168,10 @@ internal sealed class HomePage : UserControl
                 VerticalAlignment = VerticalAlignment.Stretch,
             };
             ToolTipService.SetToolTip(card, tile.ToolTipText);
-            card.Click += (_, _) => _ = _home.TemplateCommand.ExecuteAsync(tile);
+            // WPF TileButton: an accent border on hover.
+            card.Resources["ButtonBorderBrushPointerOver"] = Ui.Brush("AccentFillColorDefaultBrush");
+            card.Resources["ButtonBorderBrushPressed"] = Ui.Brush("AccentFillColorDefaultBrush");
+            PageChrome.Follow(card, _home.TemplateCommand, tile);
             _templates.Children.Add(card);
         }
     }

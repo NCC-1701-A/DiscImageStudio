@@ -141,8 +141,15 @@ internal sealed class BurnPage : UserControl
             () => vm.Speeds, () => vm.SelectedSpeed, s => vm.SelectedSpeed = s, s => s.DisplayName);
         _bind.On(vm, () => speeds.IsEnabled = vm.IsSpeedComboEnabled, nameof(BurnViewModel.IsSpeedComboEnabled));
         speedRow.Children.Add(speeds);
-        Button readDisc = PageChrome.CommandButton(Ui.IconText(PackIconLucideKind.Disc, L.T("Xaml.ReadDisc")), vm.RefreshSpeedsCommand);
-        _bind.On(vm, () => readDisc.IsEnabled = vm.IsSpeedRefreshEnabled && vm.RefreshSpeedsCommand.CanExecute(null), nameof(BurnViewModel.IsSpeedRefreshEnabled));
+        // Enabled only while the command can run and the drive allows a speed read (WPF
+        // binds both); a plain button, so the command's own CanExecute cannot override it.
+        var readDisc = new Button { Content = Ui.IconText(PackIconLucideKind.Disc, L.T("Xaml.ReadDisc")) };
+        readDisc.Click += (_, _) => { if (vm.IsSpeedRefreshEnabled && vm.RefreshSpeedsCommand.CanExecute(null)) vm.RefreshSpeedsCommand.Execute(null); };
+        void UpdateReadDisc() => readDisc.IsEnabled = vm.IsSpeedRefreshEnabled && vm.RefreshSpeedsCommand.CanExecute(null);
+        System.EventHandler readDiscChanged = (_, _) => UpdateReadDisc();
+        readDisc.Loaded += (_, _) => { vm.RefreshSpeedsCommand.CanExecuteChanged -= readDiscChanged; vm.RefreshSpeedsCommand.CanExecuteChanged += readDiscChanged; UpdateReadDisc(); };
+        readDisc.Unloaded += (_, _) => vm.RefreshSpeedsCommand.CanExecuteChanged -= readDiscChanged;
+        _bind.On(vm, UpdateReadDisc, nameof(BurnViewModel.IsSpeedRefreshEnabled));
         Grid.SetColumn(readDisc, 1);
         speedRow.Children.Add(readDisc);
         body.Children.Add(speedRow);
@@ -225,7 +232,7 @@ internal sealed class BurnPage : UserControl
         {
             Text = L.T("Xaml.StreamingRequiresBlankMediaInterruptionsPowerLossOrInsufficient"),
             TextWrapping = TextWrapping.Wrap,
-            Foreground = Ui.Brush("TextFillColorPrimaryBrush"),
+            Foreground = Ui.Brush("SystemFillColorCautionBrush"),
         });
         CheckBox confirm = PageChrome.Check(_bind, L.T("Xaml.IHaveInsertedTheCorrectBlankDisc"), vm, nameof(BurnViewModel.ConfirmChecked),
             () => vm.ConfirmChecked, v => vm.ConfirmChecked = v);

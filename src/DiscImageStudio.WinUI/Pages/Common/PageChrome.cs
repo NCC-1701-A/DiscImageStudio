@@ -86,35 +86,89 @@ internal static class PageChrome
     }
 
     /// <summary>The WPF HelpHint: a 20px "?" whose soft accent ring and glyph light up on
-    /// hover (eased like the WPF code-side animation); the sentence is its tooltip.</summary>
-    internal static Grid HelpHint(string text)
+    /// hover or keyboard focus, both eased over Motion.Fast (the glyph cross-fades from the
+    /// secondary to the primary colour). It is a tab stop with a hand cursor; the sentence is
+    /// its tooltip, shown after 150 ms on hover and at once when the hint takes keyboard focus.</summary>
+    internal static ContentControl HelpHint(string text)
     {
         var circle = new Border { CornerRadius = new CornerRadius(10), Background = Ui.Brush("AccentFillColorTertiaryBrush"), Opacity = 0 };
-        var glyph = new TextBlock
+        TextBlock Glyph(string brush) => new()
         {
             Text = "?",
             FontSize = 14,
+            TextAlignment = TextAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = Ui.Brush("TextFillColorSecondaryBrush"),
+            Foreground = Ui.Brush(brush),
+            IsHitTestVisible = false,
         };
-        var root = new Grid { Width = 20, Height = 20, Background = Transparent, VerticalAlignment = VerticalAlignment.Center };
-        root.Children.Add(circle);
-        root.Children.Add(glyph);
-        ToolTipService.SetToolTip(root, text);
+        TextBlock idle = Glyph("TextFillColorSecondaryBrush");
+        TextBlock lit = Glyph("TextFillColorPrimaryBrush");
+        lit.Opacity = 0;
+        var grid = new Grid { Width = 20, Height = 20, Background = Transparent };
+        grid.Children.Add(circle);
+        grid.Children.Add(idle);
+        grid.Children.Add(lit);
+        var root = new HandContent
+        {
+            Content = grid,
+            IsTabStop = true,
+            UseSystemFocusVisuals = true,
+            VerticalAlignment = VerticalAlignment.Center,
+            CornerRadius = new CornerRadius(10),
+        };
+        var tip = new ToolTip { Content = text };
+        ToolTipService.SetToolTip(root, tip);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(root, text);
-        var hover = new FrameClock(0, value => circle.Opacity = value * 0.35);
-        root.PointerEntered += (_, _) =>
+        var hover = new FrameClock(0, value =>
         {
-            hover.Run(1, StudioTiming.Fast, StudioTiming.EaseOut);
-            glyph.Foreground = Ui.Brush("TextFillColorPrimaryBrush");
-        };
-        root.PointerExited += (_, _) =>
+            circle.Opacity = value * 0.35;
+            lit.Opacity = value;
+            idle.Opacity = 1 - value;
+        });
+        bool pointer = false, focused = false;
+        void Update() => hover.Run(pointer || focused ? 1 : 0, StudioTiming.Fast, StudioTiming.EaseOut);
+        root.PointerEntered += (_, _) => { pointer = true; Update(); };
+        root.PointerExited += (_, _) => { pointer = false; Update(); };
+        root.GotFocus += (_, _) =>
         {
-            hover.Run(0, StudioTiming.Fast, StudioTiming.EaseOut);
-            glyph.Foreground = Ui.Brush("TextFillColorSecondaryBrush");
+            focused = root.FocusState == FocusState.Keyboard;
+            Update();
+            if (focused) tip.IsOpen = true;
         };
+        root.LostFocus += (_, _) => { focused = false; tip.IsOpen = false; Update(); };
         return root;
+    }
+
+    /// <summary>WPF ExpanderAutoScroll: once an expander has opened and its body is measured,
+    /// the nearest scroll viewer brings the header to the top (4 px above it), so content
+    /// that opened below the fold is actually seen.</summary>
+    internal static T AutoScroll<T>(T expander) where T : Expander
+    {
+        expander.Expanding += (_, _) =>
+        {
+            void OnLayout(object? sender, object e)
+            {
+                expander.LayoutUpdated -= OnLayout;
+                expander.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                {
+                    if (!expander.IsExpanded) return;
+                    DependencyObject? node = VisualTreeHelper.GetParent(expander);
+                    while (node is not null and not ScrollViewer) node = VisualTreeHelper.GetParent(node);
+                    if (node is not ScrollViewer scroller || scroller.ScrollableHeight <= 0) return;
+                    double top = expander.TransformToVisual(scroller).TransformPoint(new Windows.Foundation.Point(0, 0)).Y + scroller.VerticalOffset;
+                    scroller.ChangeView(null, Math.Max(0, top - 4), null, !StudioTiming.Enabled);
+                });
+            }
+            expander.LayoutUpdated += OnLayout;
+        };
+        return expander;
+    }
+
+    /// <summary>A content control that shows the hand cursor (WPF Cursor="Hand").</summary>
+    internal sealed class HandContent : ContentControl
+    {
+        internal HandContent() => ProtectedCursor = Microsoft.UI.Input.InputSystemCursor.Create(Microsoft.UI.Input.InputSystemCursorShape.Hand);
     }
 
     /// <summary>The WPF StageBar: design → export → burn | preview → calibration. The dot and
@@ -197,7 +251,7 @@ internal static class PageChrome
             }, badgeProperties);
         if (!string.IsNullOrWhiteSpace(hint))
         {
-            Grid spot = HelpHint(hint);
+            FrameworkElement spot = HelpHint(hint);
             spot.Margin = new Thickness(10, 0, 0, 7);
             spot.VerticalAlignment = VerticalAlignment.Bottom;
             titleRow.Children.Add(spot);
@@ -308,6 +362,13 @@ internal static class PageChrome
     {
         var button = new Button { Content = content };
         if (style is not null) button.Style = Ui.ButtonStyle(style);
+        return Follow(button, command, parameter);
+    }
+
+    /// <summary>Wires an existing button to a command as WPF Button.Command does: the click
+    /// runs it only when it can, and the button is enabled exactly while it can.</summary>
+    internal static Button Follow(Button button, System.Windows.Input.ICommand command, object? parameter = null)
+    {
         button.Click += (_, _) => { if (command.CanExecute(parameter)) command.Execute(parameter); };
         button.IsEnabled = command.CanExecute(parameter);
         EventHandler changed = (_, _) => button.IsEnabled = command.CanExecute(parameter);
@@ -639,15 +700,11 @@ internal static class PageChrome
     }
 
     /// <summary>The WPF SegmentedControl: two exclusive options, the second one bound.</summary>
-    internal static Grid Segmented(Binder bind, string first, string second, INotifyPropertyChanged source, Func<bool> get, Action<bool> set, params string[] properties)
+    internal static SegmentedControl Segmented(Binder bind, string first, string second, INotifyPropertyChanged source, Func<bool> get, Action<bool> set, params string[] properties)
     {
-        var a = new Microsoft.UI.Xaml.Controls.Primitives.ToggleButton { Content = first, HorizontalAlignment = HorizontalAlignment.Stretch };
-        var b = new Microsoft.UI.Xaml.Controls.Primitives.ToggleButton { Content = second, HorizontalAlignment = HorizontalAlignment.Stretch };
-        void Paint() { a.IsChecked = !get(); b.IsChecked = get(); }
-        a.Click += (_, _) => { set(false); Paint(); };
-        b.Click += (_, _) => { set(true); Paint(); };
-        bind.On(source, Paint, properties);
-        return Columns(4, a, b);
+        var control = new SegmentedControl([first, second], () => get() ? 1 : 0, index => set(index == 1));
+        bind.On(source, control.Refresh, properties);
+        return control;
     }
 
     /// <summary>The WPF BurnMilestoneStrip: written, finalized and verified as three facts.</summary>

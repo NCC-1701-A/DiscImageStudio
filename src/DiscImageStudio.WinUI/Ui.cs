@@ -17,6 +17,9 @@ internal static class Ui
 {
     internal static Brush Brush(string key) => (Brush)Application.Current.Resources[key];
 
+    /// <summary>The colour of a theme brush (for colour animations).</summary>
+    internal static Windows.UI.Color Color(string key) => Brush(key) is SolidColorBrush solid ? solid.Color : Microsoft.UI.Colors.Transparent;
+
     internal static Style Text(string key) => (Style)Application.Current.Resources[key];
 
     internal static Style ButtonStyle(string key) => (Style)Application.Current.Resources[key];

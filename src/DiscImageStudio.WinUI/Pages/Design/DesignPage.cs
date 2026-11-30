@@ -114,6 +114,7 @@ internal sealed class DesignPage : UserControl
         _workScroll.SizeChanged += (_, _) => UpdateResponsiveLayout();
         _lowerLeft.SizeChanged += (_, _) => UpdateResponsiveLayout();
         PreviewKeyDown += OnPageKeyDown;
+        DragEnter += OnDragEnter;
         DragOver += OnDragOver;
         Drop += OnDrop;
         Loaded += (_, _) => Attach();
@@ -331,6 +332,7 @@ internal sealed class DesignPage : UserControl
             var delete = new MenuFlyoutItem { Text = L.T("Xaml.DeleteLayer") };
             delete.Click += (_, _) => { if (_vm.RemoveSelectedCommand.CanExecute(null)) _vm.RemoveSelectedCommand.Execute(null); };
             menu.Items.Add(delete);
+            menu.Opening += (_, _) => delete.IsEnabled = _vm.RemoveSelectedCommand.CanExecute(null);
             root.ContextFlyout = menu;
             // The menu acts on the selection, so the row it opens on is selected first.
             root.ContextRequested += (_, _) => _vm.SelectedLayer = layer;
@@ -581,7 +583,7 @@ internal sealed class DesignPage : UserControl
         _bind.On(state, () => ToolTipService.SetToolTip(box, string.IsNullOrEmpty(directory()) ? null : directory()), directoryName);
         row.Children.Add(box);
         var browse = new Button { Content = L.T("Xaml.Browse") };
-        browse.Click += (_, _) => { if (_vm.BrowseDataCommand.CanExecute(null)) _vm.BrowseDataCommand.Execute(null); };
+        Common.PageChrome.Follow(browse, _vm.BrowseDataCommand);
         Grid.SetColumn(browse, 1);
         row.Children.Add(browse);
         panel.Children.Add(row);
@@ -612,54 +614,10 @@ internal sealed class DesignPage : UserControl
     }
 
     /// <summary>The WPF SegmentedControl: two exclusive options, the second one bound.</summary>
-    private Grid Segmented(string first, string second, System.ComponentModel.INotifyPropertyChanged source, string property, Func<bool> get, Action<bool> set)
-    {
-        var grid = new Grid { ColumnSpacing = 4 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var a = new ToggleButton { Content = first, HorizontalAlignment = HorizontalAlignment.Stretch };
-        var b = new ToggleButton { Content = second, HorizontalAlignment = HorizontalAlignment.Stretch };
-        Grid.SetColumn(b, 1);
-        a.Click += (_, _) => set(false);
-        b.Click += (_, _) => set(true);
-        _bind.On(source, () => { a.IsChecked = !get(); b.IsChecked = get(); }, property);
-        grid.Children.Add(a);
-        grid.Children.Add(b);
-        return grid;
-    }
+    private FrameworkElement Segmented(string first, string second, System.ComponentModel.INotifyPropertyChanged source, string property, Func<bool> get, Action<bool> set)
+        => Common.PageChrome.Segmented(_bind, first, second, source, get, set, property);
 
-    /// <summary>The WPF HelpHint: a 20px "?" whose soft accent ring and glyph light up on hover;
-    /// the hint sentence is its tooltip.</summary>
-    private static Grid HelpHint(string text)
-    {
-        var circle = new Border { CornerRadius = new CornerRadius(10), Background = Ui.Brush("AccentFillColorTertiaryBrush"), Opacity = 0 };
-        var glyph = new TextBlock
-        {
-            Text = "?",
-            FontSize = 14,
-            TextAlignment = TextAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            Foreground = Ui.Brush("TextFillColorSecondaryBrush"),
-        };
-        var root = new Grid { Width = 20, Height = 20, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), VerticalAlignment = VerticalAlignment.Center };
-        root.Children.Add(circle);
-        root.Children.Add(glyph);
-        ToolTipService.SetToolTip(root, text);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(root, text);
-        var hover = new FrameClock(0, value => circle.Opacity = value * 0.35);
-        root.PointerEntered += (_, _) =>
-        {
-            hover.Run(1, StudioTiming.Fast, StudioTiming.EaseOut);
-            glyph.Foreground = Ui.Brush("TextFillColorPrimaryBrush");
-        };
-        root.PointerExited += (_, _) =>
-        {
-            hover.Run(0, StudioTiming.Fast, StudioTiming.EaseOut);
-            glyph.Foreground = Ui.Brush("TextFillColorSecondaryBrush");
-        };
-        return root;
-    }
+    private static FrameworkElement HelpHint(string text) => Common.PageChrome.HelpHint(text);
 
     // ---- Canvas card ----
 
@@ -834,7 +792,10 @@ internal sealed class DesignPage : UserControl
             e.Handled = true;
             return;
         }
-        if (FocusManager.GetFocusedElement(XamlRoot) is TextBox or Slider or RadioButton or ComboBox) return;
+        object? focused = FocusManager.GetFocusedElement(XamlRoot);
+        if (focused is TextBox or Slider or RadioButton or ComboBox or ToggleButton or Common.SegmentedControl) return;
+        // The music list keeps Delete and the arrows for its own tracks (WPF DesignView guard).
+        if (focused is DependencyObject element && IsInside<RowList>(element)) return;
         switch (e.Key)
         {
             case VirtualKey.Left or VirtualKey.Right or VirtualKey.Up or VirtualKey.Down when _vm.SelectedLayer is { } layer:
@@ -857,6 +818,33 @@ internal sealed class DesignPage : UserControl
         }
     }
 
+    private static bool IsInside<T>(DependencyObject element) where T : DependencyObject
+    {
+        for (DependencyObject? node = element; node is not null; node = VisualTreeHelper.GetParent(node))
+            if (node is T) return true;
+        return false;
+    }
+
+    // Hover checks extensions only (WPF): read once per drag on DragEnter, then reused.
+    private bool _dropUseful;
+
+    private async void OnDragEnter(object sender, DragEventArgs e)
+    {
+        _dropUseful = false;
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        var deferral = e.GetDeferral();
+        try
+        {
+            IReadOnlyList<IStorageItem> items = await e.DataView.GetStorageItemsAsync();
+            string[] paths = items.Select(item => item.Path).Where(path => !string.IsNullOrEmpty(path)).ToArray();
+            _dropUseful = (CanAcceptImages && paths.Any(DesignComposer.IsSupportedImagePath))
+                || (CanAcceptMusic && paths.Any(CdMusicSources.IsMusicPath));
+            e.AcceptedOperation = _dropUseful ? DataPackageOperation.Copy : DataPackageOperation.None;
+        }
+        catch { _dropUseful = false; }
+        finally { deferral.Complete(); }
+    }
+
     private bool CanAcceptImages => _vm.ImportImagesCommand.CanExecute(null);
 
     private bool CanAcceptMusic => _vm.IsCd && _vm.Music.AddMusicCommand.CanExecute(null);
@@ -864,7 +852,7 @@ internal sealed class DesignPage : UserControl
     private void OnDragOver(object sender, DragEventArgs e)
     {
         e.AcceptedOperation = DataPackageOperation.None;
-        if (e.DataView.Contains(StandardDataFormats.StorageItems) && (CanAcceptImages || CanAcceptMusic))
+        if (_dropUseful && e.DataView.Contains(StandardDataFormats.StorageItems) && (CanAcceptImages || CanAcceptMusic))
             e.AcceptedOperation = DataPackageOperation.Copy;
         e.Handled = true;
     }

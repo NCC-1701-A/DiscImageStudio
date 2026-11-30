@@ -55,21 +55,8 @@ internal static class DesignSideCards
     }
 
     /// <summary>The WPF SegmentedControl: two exclusive options, the second one bound.</summary>
-    internal static Grid Segmented(Binder bind, string first, string second, INotifyPropertyChanged source, string property, Func<bool> get, Action<bool> set)
-    {
-        var grid = new Grid { ColumnSpacing = 4 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var a = new ToggleButton { Content = first, HorizontalAlignment = HorizontalAlignment.Stretch };
-        var b = new ToggleButton { Content = second, HorizontalAlignment = HorizontalAlignment.Stretch };
-        Grid.SetColumn(b, 1);
-        a.Click += (_, _) => { set(false); a.IsChecked = !get(); b.IsChecked = get(); };
-        b.Click += (_, _) => { set(true); a.IsChecked = !get(); b.IsChecked = get(); };
-        bind.On(source, () => { a.IsChecked = !get(); b.IsChecked = get(); }, property);
-        grid.Children.Add(a);
-        grid.Children.Add(b);
-        return grid;
-    }
+    internal static FrameworkElement Segmented(Binder bind, string first, string second, INotifyPropertyChanged source, string property, Func<bool> get, Action<bool> set)
+        => Common.PageChrome.Segmented(bind, first, second, source, get, set, property);
 
     internal static void Show(UIElement element, bool visible) => element.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
 

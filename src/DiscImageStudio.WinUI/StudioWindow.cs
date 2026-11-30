@@ -43,7 +43,9 @@ internal sealed class StudioWindow : Window
     private readonly Pages.Shell.DriveInfoCard _driveCard;
     private readonly Motion.ConnectedSurface _driveDetailsSurface = new();
     private readonly Border _driveDetailsDismiss = new() { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), Visibility = Visibility.Collapsed };
-    private Motion.FrameClock? _sidebarClock;
+    private Grid _work = null!;
+    private readonly System.Diagnostics.Stopwatch _sidebarWatch = new();
+    private double _sidebarFrom, _sidebarTo, _sidebarDurationMs;
     private bool? _sidebarOpen;
     private int _sidebarVersion;
     private readonly Grid _contentRoot = new();
@@ -86,11 +88,14 @@ internal sealed class StudioWindow : Window
         Title = "Disc Image Studio";
         ExtendsContentIntoTitleBar = true;
         _shell = new ShellViewModel(System.Windows.Threading.Dispatcher.CurrentDispatcher, new WindowsImapiBurner());
-        _dialogs = new StudioDialogs(() => _root.XamlRoot);
+        _dialogs = new StudioDialogs();
         _shell.Dialogs = new FileDialogService(FileDialogOwner);
         _shell.ConfirmHandler = _dialogs.ConfirmAsync;
         _shell.SaveConfirmationHandler = _dialogs.ThreeWayAsync;
         _shell.ShowProjectDialogAsyncHandler = ShowProjectDialogAsync;
+        PlaceWindow();
+        AppWindow.Closing += OnAppWindowClosing;
+        _messageHook = new WindowMessageHook(WinRT.Interop.WindowNative.GetWindowHandle(this), 0x5715, OnWindowMessage);
 
         // Title bar: the drag region, then the settings gear, then room for the caption
         // buttons. The gear sits outside the element given to SetTitleBar so it takes clicks.
@@ -99,12 +104,40 @@ internal sealed class StudioWindow : Window
         titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(138) });
         var dragArea = new Grid { Padding = new Thickness(12, 0, 0, 0), Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
-        dragArea.Children.Add(new TextBlock
+        // WPF TitleBar: the app icon, the app name, then the muted project title (name and
+        // unsaved dot), trimmed with its full text as a tooltip, hidden without a project.
+        var titleLine = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        titleLine.Children.Add(new Image
+        {
+            Width = 16,
+            Height = 16,
+            Margin = new Thickness(0, 0, 8, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "DiscImageStudio-256.png"))),
+        });
+        titleLine.Children.Add(new TextBlock
         {
             Text = "Disc Image Studio",
             VerticalAlignment = VerticalAlignment.Center,
             Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
         });
+        var projectTitle = new TextBlock
+        {
+            Margin = new Thickness(10, 0, 0, 0),
+            MaxWidth = 420,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Foreground = Ui.Brush("TextFillColorTertiaryBrush"),
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+        };
+        new Binder().On(_shell, () =>
+        {
+            projectTitle.Text = _shell.ProjectTitleDisplay;
+            projectTitle.Visibility = string.IsNullOrEmpty(_shell.ProjectTitleDisplay) ? Visibility.Collapsed : Visibility.Visible;
+            ToolTipService.SetToolTip(projectTitle, string.IsNullOrEmpty(_shell.ProjectTitleDisplay) ? null : _shell.ProjectTitleDisplay);
+        }, nameof(ShellViewModel.ProjectTitleDisplay));
+        titleLine.Children.Add(projectTitle);
+        dragArea.Children.Add(titleLine);
         titleRow.Children.Add(dragArea);
         _settingsButton.Width = 46;
         _settingsButton.Height = 32;
@@ -113,6 +146,9 @@ internal sealed class StudioWindow : Window
         _settingsButton.BorderThickness = new Thickness(0);
         _settingsButton.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         _settingsButton.Content = Ui.Icon(MahApps.Metro.IconPacks.PackIconLucideKind.Settings, 16);
+        ToolTipService.SetToolTip(_settingsButton, L.T("Xaml.OpenSettingsShortcut"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_settingsButton, L.T("Xaml.OpenSettingsShortcut"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAcceleratorKey(_settingsButton, "Ctrl+,");
         _settingsButton.Click += (_, _) => _ = OpenSettingsAsync();
         Grid.SetColumn(_settingsButton, 1);
         titleRow.Children.Add(_settingsButton);
@@ -128,8 +164,8 @@ internal sealed class StudioWindow : Window
         pane.Width = SidebarWidth;
         pane.Visibility = Visibility.Collapsed;
         pane.Child = _sidebarGrid;
-        // ClipToBounds: the content keeps its full width and slides under the edge.
-        pane.SizeChanged += (_, e) => pane.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, e.NewSize.Width, e.NewSize.Height) };
+        pane.HorizontalAlignment = HorizontalAlignment.Left;
+        Canvas.SetZIndex(pane, 1);
 
         _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -143,18 +179,16 @@ internal sealed class StudioWindow : Window
         _root.Children.Add(titleRow);
         Grid.SetRow(_contentRoot, 1);
         Grid.SetColumnSpan(_contentRoot, 2);
-        _contentRoot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _contentRoot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _contentRoot.Children.Add(pane);
         // Page host + the job dock: jobs report in the chrome instead of switching pages.
         var work = new Grid();
+        _work = work;
         work.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         work.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         work.Children.Add(_pageHost);
         _dock = new Pages.JobDock(_shell);
         Grid.SetRow(_dock, 1);
         work.Children.Add(_dock);
-        Grid.SetColumn(work, 1);
         _contentRoot.Children.Add(work);
         _root.Children.Add(_contentRoot);
 
@@ -201,6 +235,18 @@ internal sealed class StudioWindow : Window
         Grid.SetRowSpan(_modal, 2);
         Grid.SetColumnSpan(_modal, 2);
         _root.Children.Add(_modal);
+        // Confirmations sit above everything, in-window cards included (WPF BurnConfirmModal).
+        Grid.SetRowSpan((FrameworkElement)_dialogs.Layer, 2);
+        Grid.SetColumnSpan((FrameworkElement)_dialogs.Layer, 2);
+        _root.Children.Add(_dialogs.Layer);
+        // WPF stacking: drive details 14/15, toasts 20, settings 24/25, then the modal cards.
+        Canvas.SetZIndex(_driveDetailsDismiss, 14);
+        Canvas.SetZIndex(_driveDetailsSurface, 15);
+        Canvas.SetZIndex(_toasts, 20);
+        Canvas.SetZIndex(_settingsBackdrop, 24);
+        Canvas.SetZIndex(_settingsSurface, 25);
+        Canvas.SetZIndex(_modal, 30);
+        Canvas.SetZIndex(_dialogs.Layer, 40);
         Content = _root;
         ApplyTheme(_settings.Theme);
 
@@ -223,6 +269,8 @@ internal sealed class StudioWindow : Window
         Closed += (_, _) =>
         {
             L.LanguageChanged -= OnLanguageChanged;
+            _messageHook?.Dispose();
+            _dialogs.CancelPending();
             _shell.Drive.OnWindowClosed();
             _shell.LivePreview.OnWindowClosed();
             _shell.Design.OnWindowClosed();
@@ -369,35 +417,87 @@ internal sealed class StudioWindow : Window
     }
 
     /// <summary>The project sidebar slides in from the window edge when a project opens and back
-    /// out when returning home. Its width runs from the width on screen, so a quick
-    /// home → project → home reverses smoothly (260 ms in, 200 ms out, scaled by the distance
-    /// left, at least 90 ms).</summary>
+    /// out when returning home, pushing the page column with it (WPF: 260 ms in, 200 ms out,
+    /// scaled by the distance left, at least 90 ms; a reversal starts from the position on
+    /// screen). The layout changes once, at the start; the slide itself is a composition
+    /// animation of the sidebar's and the page column's translation, so it keeps its frame rate
+    /// while the UI thread is busy loading the project that opened it.</summary>
     private void SetSidebarOpen(bool open)
     {
         if (_sidebarOpen == open) return;
         bool first = _sidebarOpen is null;
         _sidebarOpen = open;
         int version = ++_sidebarVersion;
-        double from = _sidebarBorder.Visibility == Visibility.Visible ? _sidebarBorder.ActualWidth : 0;
-        double to = open ? SidebarWidth : 0;
-        _sidebarClock ??= new Motion.FrameClock(from, v => _sidebarBorder.Width = v);
-        if (open) _sidebarBorder.Visibility = Visibility.Visible;
-        if (first || !Motion.StudioTiming.Enabled || _root.XamlRoot is null || Math.Abs(from - to) < 0.5)
+        double from = SidebarProgress();
+        double to = open ? 1 : 0;
+        _sidebarBorder.Visibility = Visibility.Visible;
+        _work.Margin = new Thickness(open ? SidebarWidth : 0, 0, 0, 0);
+        if (first || !Motion.StudioTiming.Enabled || Math.Abs(from - to) < 0.002)
         {
-            _sidebarClock.Snap(to);
+            _sidebarWatch.Reset();
+            _sidebarFrom = _sidebarTo = to;
+            Slide(_sidebarBorder, null, -SidebarWidth * (1 - to), 0, null);
+            Slide(_work, null, 0, 0, null);
             _sidebarBorder.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
             return;
         }
-        _sidebarClock.Snap(from);
-        double distance = Math.Abs(to - from) / SidebarWidth;
-        _sidebarClock.Run(to, TimeSpan.FromMilliseconds(Math.Max(90, (open ? 260 : 200) * distance)),
-            open ? Motion.StudioTiming.EaseOut : Motion.StudioTiming.EaseIn, () =>
-            {
-                if (version == _sidebarVersion && !open) _sidebarBorder.Visibility = Visibility.Collapsed;
-            });
+        double duration = Math.Max(90, (open ? 260 : 200) * Math.Abs(to - from));
+        _sidebarFrom = from;
+        _sidebarTo = to;
+        _sidebarDurationMs = duration;
+        _sidebarWatch.Restart();
+        var compositor = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(_sidebarBorder).Compositor;
+        // Motion.EaseOut (cubic) in, Motion.EaseIn (quadratic) out.
+        var ease = open
+            ? compositor.CreateCubicBezierEasingFunction(new System.Numerics.Vector2(0.33f, 1f), new System.Numerics.Vector2(0.68f, 1f))
+            : compositor.CreateCubicBezierEasingFunction(new System.Numerics.Vector2(0.11f, 0f), new System.Numerics.Vector2(0.5f, 0f));
+        // The page column's layout position is already final; its translation starts where
+        // the sidebar's right edge is on screen and settles at zero.
+        double layoutLeft = open ? SidebarWidth : 0;
+        Slide(_sidebarBorder, compositor, -SidebarWidth * (1 - from), -SidebarWidth * (1 - to), ease, duration);
+        Slide(_work, compositor, SidebarWidth * from - layoutLeft, SidebarWidth * to - layoutLeft, ease, duration);
+        var done = DispatcherQueue.CreateTimer();
+        done.Interval = TimeSpan.FromMilliseconds(duration + 20);
+        done.IsRepeating = false;
+        done.Tick += (_, _) =>
+        {
+            if (version != _sidebarVersion) return;
+            _sidebarWatch.Reset();
+            _sidebarFrom = _sidebarTo;
+            if (!open) _sidebarBorder.Visibility = Visibility.Collapsed;
+        };
+        done.Start();
     }
 
-    internal bool SidebarShown => _sidebarBorder.Visibility == Visibility.Visible && _sidebarBorder.ActualWidth >= SidebarWidth - 0.5;
+    /// <summary>0 = closed, 1 = open, as on screen now (an approximation of the composition
+    /// curve, used only to start a reversal from where the sidebar is).</summary>
+    private double SidebarProgress()
+    {
+        if (!_sidebarWatch.IsRunning) return _sidebarTo;
+        double t = Math.Clamp(_sidebarWatch.Elapsed.TotalMilliseconds / _sidebarDurationMs, 0, 1);
+        double eased = _sidebarTo > _sidebarFrom ? Motion.StudioTiming.EaseOut(t) : Motion.StudioTiming.EaseIn(t);
+        return Motion.StudioTiming.Lerp(_sidebarFrom, _sidebarTo, eased);
+    }
+
+    private static void Slide(UIElement element, Microsoft.UI.Composition.Compositor? compositor, double from, double to,
+        Microsoft.UI.Composition.CompositionEasingFunction? ease, double durationMs = 0)
+    {
+        Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+        var visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(element);
+        if (compositor is null || ease is null)
+        {
+            visual.StopAnimation("Translation");
+            visual.Properties.InsertVector3("Translation", new System.Numerics.Vector3((float)to, 0, 0));
+            return;
+        }
+        var animation = compositor.CreateVector3KeyFrameAnimation();
+        animation.InsertKeyFrame(0f, new System.Numerics.Vector3((float)from, 0, 0));
+        animation.InsertKeyFrame(1f, new System.Numerics.Vector3((float)to, 0, 0), ease);
+        animation.Duration = TimeSpan.FromMilliseconds(durationMs);
+        visual.StartAnimation("Translation", animation);
+    }
+
+    internal bool SidebarShown => _sidebarOpen == true && !_sidebarWatch.IsRunning && _sidebarBorder.Visibility == Visibility.Visible && _work.Margin.Left == SidebarWidth;
 
     internal Pages.Shell.SideNavItem SaveItem => _navSave;
 
@@ -456,11 +556,18 @@ internal sealed class StudioWindow : Window
         bool controlOnly = control && !shift && !alt;
         Windows.System.VirtualKey key = e.Key;
         const Windows.System.VirtualKey Comma = (Windows.System.VirtualKey)188;
+        // A confirmation owns the keyboard; its own layer handles Escape and Tab.
+        if (_dialogs.IsOpen) return;
         if (_settingsPage is { IsActiveSession: true } settings)
         {
-            // Settings own the keyboard: Ctrl+, leaves it (Escape is the page's own); workspace
+            // Settings own the keyboard: Escape and Ctrl+, leave it wherever focus is; workspace
             // shortcuts must not act on the page hidden underneath.
-            if (key == Comma && controlOnly)
+            if (key == Windows.System.VirtualKey.Escape && !_modal.IsOpen)
+            {
+                e.Handled = true;
+                settings.RequestClose();
+            }
+            else if (key == Comma && controlOnly)
             {
                 e.Handled = true;
                 settings.RequestClose();
@@ -546,7 +653,7 @@ internal sealed class StudioWindow : Window
             : workspace == Workspace.CalibrationBurn
             ? _calibrationBurnPage ??= new Pages.BurnPage(_shell.CalibrationBurn, _shell)
             : workspace == Workspace.Calibration
-            ? _calibrationPage ??= new Pages.Calibration.CalibrationPage(_shell.Calibration, _shell)
+            ? _calibrationPage ??= new Pages.Calibration.CalibrationPage(_shell.Calibration, _shell, SaveAsPresetCommand)
             : new TextBlock
             {
                 // Not ported yet: later 10.1.x deliveries replace these one by one.
@@ -556,10 +663,21 @@ internal sealed class StudioWindow : Window
             };
         if (_pageHost.Child == page) return;
         _pageHost.Child = page;
+        ResetPageScroll(page);
         Motion.StudioMotion.Enter(page);
     }
 
+    /// <summary>WPF ResetPageScroll: a page shown again starts at its top-left.</summary>
+    private static void ResetPageScroll(DependencyObject root)
+    {
+        if (root is ScrollViewer scroller) scroller.ChangeView(0, 0, null, true);
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int index = 0; index < count; index++) ResetPageScroll(VisualTreeHelper.GetChild(root, index));
+    }
+
     internal Motion.ModalLayer Modal => _modal;
+
+    internal StudioDialogs Dialogs => _dialogs;
 
     /// <summary>The WPF MainWindow.ShowProjectDialog: the same view model, prefilled the same
     /// way for project settings, shown as a modal card.</summary>
@@ -649,6 +767,9 @@ internal sealed class StudioWindow : Window
         var page = new Pages.SettingsPage(viewModel, _dialogs, PickFolder);
         _settingsPage = page;
         _settingsSurface.Content = page;
+        // The drive details fold away first. Tab stays inside the page (its TabFocusNavigation
+        // is Cycle), so the page behind is out of reach by keyboard as well as by pointer.
+        _shell.Drive.IsDetailsOpen = false;
         _settingsSurface.Open(() => _settingsButton);
         _contentRoot.IsHitTestVisible = false;
         page.Loaded += (_, _) => page.FocusFirst();
@@ -733,9 +854,161 @@ internal sealed class StudioWindow : Window
             parameters.Validate();
             string? composite = _shell.Export.HasLayers ? await _shell.Design.EnsureExportCompositeAsync() : null;
             await Pages.CdExtra.CdExtraCard.ShowAsync(composite, parameters, state.Tone, state.CdText, state.CdTrackTexts,
-                _modal, FileDialogOwner, _dialogs.ConfirmAsync, WinRT.Interop.WindowNative.GetWindowHandle(this));
+                _modal, FileDialogOwner, _dialogs, WinRT.Interop.WindowNative.GetWindowHandle(this));
         }
         catch (Exception e) { _shell.ShowValidationError(e); }
+    }
+
+    // ---- Calibration: save as preset (WPF PresetSaveWindow) ----
+
+    private CommunityToolkit.Mvvm.Input.AsyncRelayCommand? _saveAsPreset;
+
+    /// <summary>The calibration page's "保存为预设": the view model's own command, whose name
+    /// prompt (a synchronous WPF dialog) is answered by the preset card. The first run only
+    /// reaches the prompt when the setup parses, exactly as before the WPF dialog opened; the
+    /// second run saves under the confirmed name.</summary>
+    internal CommunityToolkit.Mvvm.Input.AsyncRelayCommand SaveAsPresetCommand
+    {
+        get
+        {
+            if (_saveAsPreset is null)
+            {
+                CommunityToolkit.Mvvm.Input.RelayCommand inner = _shell.Calibration.SaveAsPresetCommand;
+                _saveAsPreset = new CommunityToolkit.Mvvm.Input.AsyncRelayCommand(SaveAsPresetAsync, () => inner.CanExecute(null));
+                inner.CanExecuteChanged += (_, _) => _saveAsPreset.NotifyCanExecuteChanged();
+            }
+            return _saveAsPreset;
+        }
+    }
+
+    private async Task SaveAsPresetAsync()
+    {
+        if (_modal.IsOpen) return;
+        CalibrationViewModel calibration = _shell.Calibration;
+        bool asked = false;
+        calibration.ShowPresetSaveDialog = () => { asked = true; return null; };
+        try { calibration.SaveAsPresetCommand.Execute(null); }
+        finally { calibration.ShowPresetSaveDialog = null; }
+        if (!asked) return;
+        string? name = await Pages.PresetSaveCard.ShowAsync(_modal);
+        if (name is null) return;
+        calibration.ShowPresetSaveDialog = () => new PresetSaveResult(name);
+        try { calibration.SaveAsPresetCommand.Execute(null); }
+        finally { calibration.ShowPresetSaveDialog = null; }
+    }
+
+    // ---- Window frame, closing and faults (WPF MainWindow / WindowWorkArea / AppHost) ----
+
+    private const double PreferredWidth = 1180, PreferredHeight = 720, MinimumWidth = 720, MinimumHeight = 560;
+    private readonly WindowMessageHook? _messageHook;
+    private bool _closeApproved;
+    private bool _isCloseFlowRunning;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern bool ShutdownBlockReasonCreate(IntPtr hwnd, string reason);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ShutdownBlockReasonDestroy(IntPtr hwnd);
+
+    private double DpiScale
+    {
+        get
+        {
+            uint dpi = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
+            return dpi == 0 ? 1 : dpi / 96.0;
+        }
+    }
+
+    /// <summary>The WPF window's 1180 × 720 at the centre of the screen, clamped to the work area.</summary>
+    private void PlaceWindow()
+    {
+        double scale = DpiScale;
+        var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(AppWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Primary).WorkArea;
+        int width = (int)Math.Min(area.Width, Math.Round(PreferredWidth * scale));
+        int height = (int)Math.Min(area.Height, Math.Round(PreferredHeight * scale));
+        AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(area.X + (area.Width - width) / 2, area.Y + (area.Height - height) / 2, width, height));
+    }
+
+    private IntPtr? OnWindowMessage(uint message, IntPtr wParam, IntPtr lParam)
+    {
+        const uint WmGetMinMaxInfo = 0x0024, WmQueryEndSession = 0x0011;
+        if (message == WmGetMinMaxInfo && lParam != IntPtr.Zero)
+        {
+            // MinWidth 720 / MinHeight 560 (DIPs) as the WPF window; ptMinTrackSize is at 24.
+            double scale = DpiScale;
+            System.Runtime.InteropServices.Marshal.WriteInt32(lParam, 24, (int)Math.Ceiling(MinimumWidth * scale));
+            System.Runtime.InteropServices.Marshal.WriteInt32(lParam, 28, (int)Math.Ceiling(MinimumHeight * scale));
+            return null;
+        }
+        if (message == WmQueryEndSession && _shell.IsProjectOpen && _shell.IsDirty && !_isCloseFlowRunning && !_closeApproved)
+        {
+            // Windows shutdown and logoff do not raise Closing, so the same unsaved-changes gate
+            // runs here: the session end is refused while the save card resolves; saving or
+            // discarding then closes the window normally.
+            IntPtr hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+            ShutdownBlockReasonCreate(hwnd, L.T("有未保存的工程"));
+            DispatcherQueue.TryEnqueue(async () =>
+            {
+                try { await RunCloseFlowAsync(); }
+                finally { ShutdownBlockReasonDestroy(hwnd); }
+            });
+            return IntPtr.Zero;
+        }
+        return null;
+    }
+
+    /// <summary>The WPF MainWindow_Closing: open settings leave first (with their own unsaved
+    /// prompt); a dirty project asks save / discard / cancel before the window may close.</summary>
+    private void OnAppWindowClosing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
+    {
+        if (_closeApproved) return;
+        if (_settingsPage is { IsActiveSession: true } settings)
+        {
+            args.Cancel = true;
+            settings.RequestClose();
+            return;
+        }
+        if (!_shell.IsProjectOpen || !_shell.IsDirty) return;
+        // Veto first, synchronously; the save card is awaited afterwards.
+        args.Cancel = true;
+        if (_isCloseFlowRunning) return;
+        _ = RunCloseFlowAsync();
+    }
+
+    private async Task RunCloseFlowAsync()
+    {
+        if (_isCloseFlowRunning) return;
+        _isCloseFlowRunning = true;
+        try
+        {
+            CancelEventArgs decision = new();
+            try { await _shell.HandleWindowClosingAsync(decision); }
+            catch (InvalidOperationException)
+            {
+                // Another modal already owns the dialog surface; keep the window open.
+                return;
+            }
+            // Cancelled by the user, or the save failed and nothing may be lost.
+            if (decision.Cancel) return;
+        }
+        finally
+        {
+            _isCloseFlowRunning = false;
+        }
+        _closeApproved = true;
+        Close();
+    }
+
+    /// <summary>The WPF last-resort fault report: details land in the job log and an error
+    /// toast, so a fault neither disappears silently nor ends the process.</summary>
+    internal void ReportUnhandledFault(Exception exception)
+    {
+        _shell.AppendLog($"[{DateTime.Now:HH:mm:ss}] " + L.T("发生未处理的异常：") + L.Error(exception) + "\n"
+            + exception.StackTrace + "\n");
+        _shell.ShowToast(L.T("发生内部错误"), L.Error(exception), ToastKind.Error);
     }
 
     internal Task RunSmokeAsync(string directory) => Validation.NativeSmoke.RunAsync(this, directory);

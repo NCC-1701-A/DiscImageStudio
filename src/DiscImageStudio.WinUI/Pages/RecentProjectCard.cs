@@ -33,7 +33,9 @@ internal sealed class RecentProjectCard : Grid
     private readonly FrameClock _cardClock, _discClock, _pathClock;
     private readonly Border _pathViewport = new();
     private readonly TextBlock _path;
-    private readonly ProgressBar _loading = new() { IsIndeterminate = true, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(8, 0, 8, 2), Visibility = Visibility.Collapsed };
+    // The wait: the save trail looping around the sleeve, only once the open takes 120 ms.
+    private readonly Shell.ProjectSaveTrail _loading = new(Ui.Brush("TextFillColorTertiaryBrush")) { CornerRadiusValue = 6, Visibility = Visibility.Collapsed };
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _loadingDelay;
     private DateTime? _lastSpin;
     private bool _hovered;
     private int _hoverGeneration;
@@ -106,6 +108,30 @@ internal sealed class RecentProjectCard : Grid
         _pathViewport.Margin = new Thickness(5, 0, 0, 0);
         _pathViewport.Child = line;
         _pathViewport.SizeChanged += (_, e) => _pathViewport.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, e.NewSize.Width, e.NewSize.Height) };
+        // A 14 px fade where the clipped path leaves the viewport, instead of an ellipsis.
+        var fadeColor = ((SolidColorBrush)Ui.Brush("SolidBackgroundFillColorBaseBrush")).Color;
+        var pathFade = new Border
+        {
+            Width = 14,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            IsHitTestVisible = false,
+            Background = new LinearGradientBrush
+            {
+                StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(1, 0),
+                GradientStops =
+                {
+                    new GradientStop { Color = Windows.UI.Color.FromArgb(0, fadeColor.R, fadeColor.G, fadeColor.B), Offset = 0 },
+                    new GradientStop { Color = fadeColor, Offset = 1 },
+                },
+            },
+        };
+        var viewportHost = new Grid();
+        _pathViewport.Child = null;
+        viewportHost.Children.Add(line);
+        viewportHost.Children.Add(pathFade);
+        _pathViewport.Child = viewportHost;
+        _path.SizeChanged += (_, _) => pathFade.Visibility = _path.ActualWidth > _pathViewport.ActualWidth + 1 ? Visibility.Visible : Visibility.Collapsed;
+        _pathViewport.SizeChanged += (_, _) => pathFade.Visibility = _path.ActualWidth > _pathViewport.ActualWidth + 1 ? Visibility.Visible : Visibility.Collapsed;
         SetColumn(_pathViewport, 2);
         meta.Children.Add(_pathViewport);
         text.Children.Add(meta);
@@ -120,7 +146,8 @@ internal sealed class RecentProjectCard : Grid
         var remove = new MenuFlyoutItem { Text = L.T("Xaml.RemoveFromList") };
         remove.Click += (_, _) => _home.RemoveRecentCommand.Execute(_tile);
         var delete = new MenuFlyoutItem { Text = L.T("删除工程") };
-        delete.Click += (_, _) => _ = _home.DeleteRecentCommand.ExecuteAsync(_tile);
+        delete.Click += (_, _) => { if (_home.DeleteRecentCommand.CanExecute(_tile)) _ = _home.DeleteRecentCommand.ExecuteAsync(_tile); };
+        menu.Opening += (_, _) => delete.IsEnabled = _home.DeleteRecentCommand.CanExecute(_tile);
         menu.Items.Add(remove);
         menu.Items.Add(delete);
         ContextFlyout = menu;
@@ -138,11 +165,15 @@ internal sealed class RecentProjectCard : Grid
         Loaded += (_, _) =>
         {
             tile.PropertyChanged += OnTileChanged;
+            _home.OpenRecentCommand.CanExecuteChanged += OnCanOpenChanged;
             ShowLoading();
+            UpdateEnabledLook();
         };
         Unloaded += (_, _) =>
         {
             tile.PropertyChanged -= OnTileChanged;
+            _home.OpenRecentCommand.CanExecuteChanged -= OnCanOpenChanged;
+            _loadingDelay?.Stop();
             Hover(false);
         };
     }
@@ -163,10 +194,50 @@ internal sealed class RecentProjectCard : Grid
         if (e.PropertyName == nameof(RecentProjectTile.IsLoading)) ShowLoading();
     }
 
-    private void ShowLoading() => _loading.Visibility = _tile.IsLoading ? Visibility.Visible : Visibility.Collapsed;
+    private void OnCanOpenChanged(object? sender, EventArgs e) => UpdateEnabledLook();
+
+    private bool CanOpen => _home.OpenRecentCommand.CanExecute(_tile);
+
+    /// <summary>WPF template: a card that cannot open drops to 40 % opacity, except the loading
+    /// tile, whose wait stroke must stay readable.</summary>
+    private void UpdateEnabledLook()
+    {
+        Opacity = CanOpen || _tile.IsLoading ? 1 : 0.4;
+        if (!CanOpen && _hovered) Hover(false);
+    }
+
+    /// <summary>A fast open must not flash a half-drawn arc, so the wait only shows after 120 ms;
+    /// ending it lets the lap in progress finish and fade.</summary>
+    private void ShowLoading()
+    {
+        UpdateEnabledLook();
+        if (_tile.IsLoading)
+        {
+            _loading.Visibility = Visibility.Visible;
+            _loadingDelay ??= CreateLoadingDelay();
+            _loadingDelay.Stop();
+            _loadingDelay.Start();
+        }
+        else
+        {
+            _loadingDelay?.Stop();
+            _loading.StopLoop();
+        }
+    }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer CreateLoadingDelay()
+    {
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(120);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) => { if (_tile.IsLoading) _loading.Play(loop: true); };
+        return timer;
+    }
 
     private void Hover(bool on)
     {
+        // A card that cannot open does not answer the pointer (WPF OnMouseEnter).
+        if (on && !CanOpen) return;
         if (_hovered == on) return;
         _hovered = on;
         _hoverGeneration++;

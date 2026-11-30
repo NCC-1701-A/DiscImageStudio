@@ -59,6 +59,7 @@ internal sealed class CdExtraCard : UserControl
 
     private readonly Func<System.Windows.Window> _owner;
     private readonly Func<string, string, string, Task<bool>> _confirm;
+    private readonly Services.StudioDialogs _dialogs;
     private readonly ModalLayer _layer;
     private readonly ModalLayer _overlay = new();
     private readonly Binder _bind = new();
@@ -100,13 +101,14 @@ internal sealed class CdExtraCard : UserControl
 
     private CdExtraCard(string? artwork, CdDiscParameters geometry, ToneProfile tone, ProjectCdText? projectCdText,
         IReadOnlyDictionary<string, CdTextTrack>? projectTrackTexts, Func<System.Windows.Window> owner,
-        Func<string, string, string, Task<bool>> confirm, ModalLayer layer)
+        Services.StudioDialogs dialogs, ModalLayer layer)
     {
         _artwork = artwork;
         _geometry = geometry;
         _tone = tone;
         _owner = owner;
-        _confirm = confirm;
+        _dialogs = dialogs;
+        _confirm = dialogs.ConfirmAsync;
         _layer = layer;
         // The window keeps its own CD-TEXT, off until ticked here: it starts from this window's
         // music tags, or from the design page when that is chosen, and never writes back.
@@ -165,9 +167,9 @@ internal sealed class CdExtraCard : UserControl
     /// over the window and the task completes when it has closed.</summary>
     internal static Task ShowAsync(string? artwork, CdDiscParameters geometry, ToneProfile tone, ProjectCdText? projectCdText,
         IReadOnlyDictionary<string, CdTextTrack>? projectTrackTexts, ModalLayer layer, Func<System.Windows.Window> owner,
-        Func<string, string, string, Task<bool>> confirm, IntPtr mainWindow)
+        Services.StudioDialogs dialogs, IntPtr mainWindow)
     {
-        var card = new CdExtraCard(artwork, geometry, tone, projectCdText, projectTrackTexts, owner, confirm, layer);
+        var card = new CdExtraCard(artwork, geometry, tone, projectCdText, projectTrackTexts, owner, dialogs, layer);
         card._deviceHook = DeviceChangeHook.Attach(mainWindow, card.OnDeviceChange);
         // Escape asks the card: a running task keeps it open, like the WPF Closing handler.
         layer.EscapePressed = () =>
@@ -915,9 +917,9 @@ internal sealed class CdExtraCard : UserControl
         IReadOnlyList<string> lines = _text.IssueLines();
         if (lines.Count == 0) return true;
         string list = string.Join("\n", lines.Take(8)) + (lines.Count > 8 ? $"\n……共 {lines.Count} 项" : string.Empty);
-        return await _confirm("检查 CD-TEXT",
+        return await _dialogs.PrimaryAsync("检查 CD-TEXT",
             $"以下文字不是纯拉丁字母，整张盘的 CD-TEXT 将用日文 MS-JIS 编码，Windows 媒体播放器、VLC 等可能显示乱码：\n\n{list}\n\n可先用“在线查找专辑信息”换成官方英文或罗马字名称，或直接修改标出的字段。",
-            "仍然准备");
+            "仍然准备", PackIconLucideKind.TriangleAlert);
     }
 
     private void ShowNotice(string? text)
@@ -932,7 +934,7 @@ internal sealed class CdExtraCard : UserControl
         if (_text.Rows.Count == 0) { Append("请先添加音乐，再查找专辑信息。"); return; }
         bool applied = false;
         AlbumLookupCard? lookup = null;
-        lookup = new AlbumLookupCard(_text, _confirm, result =>
+        lookup = new AlbumLookupCard(_text, (title, message, label) => _dialogs.PrimaryAsync(title, message, label, PackIconLucideKind.Globe), result =>
         {
             applied = result;
             lookup?.Cancel();
@@ -1074,7 +1076,7 @@ internal sealed class CdExtraCard : UserControl
     {
         if (_operation is not null || SelectedDevice is not { } device) return;
         string? path = new FileDialogService(_owner).PickCdExtraCheckpoint(_directory);
-        if (path is null || !await _confirm("图案断点续写与校验",
+        if (path is null || !await _dialogs.PrimaryAsync("图案断点续写与校验",
             $"{device.DisplayName}\n{path}\n\n确认原盘与已写数据后续写缺失部分。已封盘时只读校验。", "开始")) return;
         await RunAsync("图案断点续写与校验", async (token, status) =>
         {

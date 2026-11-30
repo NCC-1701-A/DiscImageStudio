@@ -113,9 +113,23 @@ internal sealed class StudioApplication : Application, Microsoft.UI.Xaml.Markup.
     {
         UnhandledException += (_, args) =>
         {
-            Program.ExitCode = Program.ReportFailure(args.Exception);
             args.Handled = true;
+            // As the WPF AppHost: once the window is up, a fault is reported in the job log and a
+            // toast and the app keeps running. Startup faults and smoke runs still end the process.
+            if (_window is StudioWindow window && Program.SmokeDirectory is null)
+            {
+                ReportFault(window, args.Exception);
+                return;
+            }
+            Program.ExitCode = Program.ReportFailure(args.Exception);
             Exit();
+        };
+        System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            if (_window is not StudioWindow window || Program.SmokeDirectory is not null) return;
+            args.SetObserved();
+            // Raised on a finalizer thread; the log and toast live on the UI thread.
+            window.DispatcherQueue.TryEnqueue(() => ReportFault(window, args.Exception));
         };
     }
 
@@ -126,6 +140,15 @@ internal sealed class StudioApplication : Application, Microsoft.UI.Xaml.Markup.
         {
             Program.ExitCode = Program.ReportFailure(error);
             Exit();
+        }
+    }
+
+    private static void ReportFault(StudioWindow window, Exception exception)
+    {
+        try { window.ReportUnhandledFault(exception); }
+        catch
+        {
+            // The reporter itself must never throw out of an exception handler.
         }
     }
 
@@ -140,6 +163,12 @@ internal sealed class StudioApplication : Application, Microsoft.UI.Xaml.Markup.
         NativePalette.Install(Resources);
         DesktopStartupLog.Stage("Create the WPF application object for the shared view models");
         Wpf = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
+        Wpf.DispatcherUnhandledException += (_, args) =>
+        {
+            if (_window is not StudioWindow window || Program.SmokeDirectory is not null) return;
+            args.Handled = true;
+            ReportFault(window, args.Exception);
+        };
         AppSettingsStore store = Program.SmokeDirectory is { } isolated
             ? new AppSettingsStore(Path.Combine(isolated, "settings.json")) : new();
         AppSettings settings = store.Load();

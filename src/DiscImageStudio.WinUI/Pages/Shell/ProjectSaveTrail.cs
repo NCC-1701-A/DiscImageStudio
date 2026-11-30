@@ -37,18 +37,19 @@ internal sealed class ProjectSaveTrail : Grid
     };
     private bool _rendering;
     private bool _playPending;
+    private bool _loop;
     private double _totalLength;
     private Size _builtSize;
 
-    internal ProjectSaveTrail()
+    internal ProjectSaveTrail(Brush? stroke = null)
     {
         IsHitTestVisible = false;
-        _stroke.Stroke = Ui.Brush("SystemFillColorSuccessBrush");
+        _stroke.Stroke = stroke ?? Ui.Brush("SystemFillColorSuccessBrush");
         Children.Add(_stroke);
         SizeChanged += (_, _) =>
         {
             _builtSize = default;
-            if (_playPending) Play();
+            if (_playPending) Play(_loop);
         };
         Unloaded += (_, _) => Stop();
     }
@@ -60,9 +61,12 @@ internal sealed class ProjectSaveTrail : Grid
     /// <summary>True while a lap is drawing (smoke check).</summary>
     internal bool IsPlaying => _rendering;
 
-    /// <summary>Runs the lap once; a second call while running restarts it.</summary>
-    internal void Play()
+    /// <summary>Runs the lap once; a second call while running restarts it. With
+    /// <paramref name="loop"/> the lap repeats seamlessly until <see cref="StopLoop"/>, which
+    /// turns the same stroke into a waiting signal instead of an acknowledgement.</summary>
+    internal void Play(bool loop = false)
     {
+        _loop = loop;
         if (ActualWidth <= 0 || ActualHeight <= 0)
         {
             _playPending = true;
@@ -78,8 +82,13 @@ internal sealed class ProjectSaveTrail : Grid
         }
     }
 
+    /// <summary>Ends a looping lap: the current lap keeps running and fades out on its own
+    /// schedule, so ending a wait never blinks the stroke away mid-corner.</summary>
+    internal void StopLoop() => _loop = false;
+
     private void Stop()
     {
+        _loop = false;
         if (_rendering)
         {
             CompositionTarget.Rendering -= OnRendering;
@@ -94,30 +103,39 @@ internal sealed class ProjectSaveTrail : Grid
         double progress = _clock.Elapsed.TotalMilliseconds / LapDurationMs;
         if (progress >= 1)
         {
-            Stop();
-            return;
+            if (!_loop)
+            {
+                Stop();
+                return;
+            }
+            // Restarting continues the head across the seam; the tail is carried over the wrap.
+            _clock.Restart();
+            progress = 0;
         }
         EnsurePath();
         if (_totalLength <= 0 || _path.Count < 2) return;
-        _stroke.Opacity = Fade(progress);
+        // A looping lap is a wait, not a confirmation: it does not fade at the seam.
+        _stroke.Opacity = _loop ? 1 : Fade(progress);
         double head = EaseProgress(progress) * _totalLength;
-        double tail = Math.Max(0, head - TrailLengthAt(progress, TrailLength));
-        if (head - tail < 0.5)
-        {
-            _stroke.Data = null;
-            return;
-        }
-        // The segment follows the sampled path, so it stays on the rounded rectangle while
-        // the head turns a corner.
+        double tail = head - TrailLengthAt(progress, TrailLength);
+        var geometry = new PathGeometry();
+        if (_loop && tail < 0) AddSegment(geometry, tail + _totalLength, _totalLength);
+        AddSegment(geometry, Math.Max(0, tail), head);
+        _stroke.Data = geometry.Figures.Count > 0 ? geometry : null;
+    }
+
+    /// <summary>The segment follows the sampled path, so it stays on the rounded rectangle while
+    /// the head turns a corner.</summary>
+    private void AddSegment(PathGeometry geometry, double tail, double head)
+    {
+        if (head - tail < 0.5) return;
         var figure = new PathFigure { StartPoint = PointAt(tail), IsClosed = false, IsFilled = false };
         int found = _distances.BinarySearch(tail);
         int first = found >= 0 ? found + 1 : ~found;
         for (int index = first; index < _distances.Count && _distances[index] < head; index++)
             figure.Segments.Add(new LineSegment { Point = _path[index] });
         figure.Segments.Add(new LineSegment { Point = PointAt(head) });
-        var geometry = new PathGeometry();
         geometry.Figures.Add(figure);
-        _stroke.Data = geometry;
     }
 
     private static double Fade(double progress)

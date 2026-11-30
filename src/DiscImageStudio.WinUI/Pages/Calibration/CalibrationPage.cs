@@ -42,7 +42,7 @@ internal sealed class CalibrationPage : UserControl
     private readonly StepCard _stepOne, _stepTwo, _stepThree;
     private bool _narrowLayout = true;
 
-    internal CalibrationPage(CalibrationViewModel vm, ShellViewModel shell)
+    internal CalibrationPage(CalibrationViewModel vm, ShellViewModel shell, System.Windows.Input.ICommand? saveAsPreset = null)
     {
         _vm = vm;
         _shell = shell;
@@ -52,13 +52,15 @@ internal sealed class CalibrationPage : UserControl
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        actions.Children.Add(PageChrome.CommandButton(L.T("Xaml.SaveAsPreset"), vm.SaveAsPresetCommand));
+        actions.Children.Add(PageChrome.CommandButton(L.T("Xaml.SaveAsPreset"), saveAsPreset ?? vm.SaveAsPresetCommand));
         BackButton = PageChrome.CommandButton(L.T("Standalone.Back"), vm.ReturnFromCalibrationCommand);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(BackButton, "CalibrationBack");
         actions.Children.Add(BackButton);
         Header = PageChrome.PageHeader(_bind, L.T("Xaml.Calibration"), L.T("Xaml.UseDiscImageStudioSBuiltInAlgorithmsTo"),
             shell.NavigateCommand, () => Workspace.Calibration, () => shell.IsProjectMode, actions);
         root.Children.Add(Header);
+        // The stage rail follows project mode, as on the burn page.
+        _bind.On(shell, () => PageChrome.RefreshStages(Header), nameof(ShellViewModel.IsProjectMode));
 
         UIElement phases = Phases();
         Grid.SetRow((FrameworkElement)phases, 1);
@@ -532,7 +534,7 @@ internal sealed class CalibrationPage : UserControl
         Text = text,
         FontSize = 12,
         TextWrapping = TextWrapping.Wrap,
-        Foreground = Ui.Brush("TextFillColorSecondaryBrush"),
+        Foreground = Ui.Brush("TextFillColorPrimaryBrush"),
     };
 
     private StackPanel LegendEntry(uint dark, uint light, string text)
@@ -613,7 +615,9 @@ internal sealed class CalibrationPage : UserControl
         ComboBox recorder = Combo(() => _vm.CapacityRecorders, d => d.DisplayName, () => _vm.SelectedCapacityRecorder, d => _vm.SelectedCapacityRecorder = d, L.T("Xaml.Recorder"));
         recorder.Margin = new Thickness(0, 4, 0, 4);
         setup.Children.Add(Gate(recorder, () => _vm.HasRecorderChoice));
-        setup.Children.Add(LiveText(() => _vm.CapacityStatus, hint: true, bottom: 0));
+        TextBlock capacityStatus = LiveText(() => _vm.CapacityStatus, hint: true, bottom: 0);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(capacityStatus, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        setup.Children.Add(capacityStatus);
 
         var encoding = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
         encoding.Children.Add(Gate(Check(L.T("CalibrationMedia.CdInterleave"), () => p.CdInterleave, v => p.CdInterleave = v), () => _vm.IsCdSetup));
@@ -630,14 +634,14 @@ internal sealed class CalibrationPage : UserControl
         encoding.Children.Add(PageChrome.FieldLabel(L.T("Xaml.CubicTerm")));
         encoding.Children.Add(Box(() => _vm.SetupPitchCubic, v => _vm.SetupPitchCubic = v, L.T("Xaml.CubicTerm")));
         encoding.Children.Add(Gate(Check(L.T("Xaml.Invert3T6TMapping"), () => p.BdInvertMapping, v => p.BdInvertMapping = v), () => _vm.IsBluRaySetup));
-        setup.Children.Add(new Expander
+        setup.Children.Add(PageChrome.AutoScroll(new Expander
         {
             Header = L.T("CalibrationMedia.Encoding"),
             Content = encoding,
             Margin = new Thickness(0, 4, 0, 10),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-        });
+        }));
 
         // The setup fields are read-only while a job runs.
         var busyGate = new ContentControl
@@ -675,7 +679,7 @@ internal sealed class CalibrationPage : UserControl
         WrapPanel generate = Row(PageChrome.CommandButton(L.T("Xaml.GenerateImageTrack"), _vm.GenerateImageCommand), png);
         generate.Margin = new Thickness(0, 0, 0, 12);
         panel.Children.Add(generate);
-        panel.Children.Add(new Expander
+        panel.Children.Add(PageChrome.AutoScroll(new Expander
         {
             Header = L.T("Xaml.CalibrationSessionAdvanced"),
             Content = Row(PageChrome.CommandButton(L.T("Xaml.SaveCalibrationSession"), _vm.SaveSessionCommand),
@@ -683,7 +687,7 @@ internal sealed class CalibrationPage : UserControl
             IsExpanded = false,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-        });
+        }));
         return panel;
     }
 
@@ -770,7 +774,9 @@ internal sealed class CalibrationPage : UserControl
         WrapPanel row = Row(read, PageChrome.CommandButton(L.T("Xaml.CancelCalculation"), _vm.CancelCommand));
         row.Margin = new Thickness(0, 0, 0, 8);
         panel.Children.Add(row);
-        panel.Children.Add(LiveText(() => _vm.ClockReadSummary));
+        TextBlock clockSummary = LiveText(() => _vm.ClockReadSummary);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(clockSummary, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        panel.Children.Add(clockSummary);
         panel.Children.Add(Command(L.T("Xaml.UseVerifiedRadii"), _vm.ApplyClockCommand));
         return panel;
     }
@@ -829,8 +835,11 @@ internal sealed class CalibrationPage : UserControl
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
-        Live(() => rangeExpander.Header = _vm.SearchRangeHeader);
-        panel.Children.Add(rangeExpander);
+        // WPF: the header is the small muted label, not a heading.
+        var rangeHeader = new TextBlock { FontSize = 12, Foreground = Ui.Brush("TextFillColorTertiaryBrush") };
+        rangeExpander.Header = rangeHeader;
+        Live(() => rangeHeader.Text = _vm.SearchRangeHeader);
+        panel.Children.Add(PageChrome.AutoScroll(rangeExpander));
 
         WrapPanel solve = Row(PageChrome.CommandButton(L.T("Xaml.SolveParameters"), _vm.SolveCommand, style: "AccentButtonStyle"),
             PageChrome.CommandButton(L.T("Xaml.CancelCalculation"), _vm.CancelCommand));

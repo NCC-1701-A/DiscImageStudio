@@ -55,6 +55,20 @@ internal static class NativeSmoke
                 "Lucide icons are flipped upright as the WPF PackIconLucide does (warning triangle apex on top)");
             Require(Services.StudioDialogs.CreateFileDialogOwner(WinRT.Interop.WindowNative.GetWindowHandle(window)) is not null,
                 "the file dialogs get a WPF owner window");
+            // The confirmation card: Cancel holds focus (Enter refuses), Escape refuses, and
+            // the card answers only after its exit motion.
+            Task<bool> asking = window.Dialogs.ConfirmAsync("smoke", "smoke", "OK");
+            await WaitAsync(() => window.Dialogs.IsOpen, "a confirmation opens as the in-window card");
+            checks.Add("a confirmation opens as the in-window card");
+            await Task.Delay(300);
+            Require(Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(window.Content.XamlRoot) is Microsoft.UI.Xaml.Controls.Button { Content: string cancelText }
+                && cancelText == DiscImageStudio.Localization.L.T("Xaml.Cancel"),
+                "the confirmation focuses Cancel, so Enter refuses");
+            window.Dialogs.CancelPending();
+            Require(asking.IsCompleted && !asking.Result && !window.Dialogs.IsOpen, "closing the confirmation refuses");
+            var segmentValue = 0;
+            var segment = new Pages.Common.SegmentedControl(["a", "b"], () => segmentValue, v => segmentValue = v);
+            Require(segment.Height == 32, "the segmented control keeps the WPF control height");
             Task creating = window.Shell.Home.NewProjectCommand.ExecuteAsync(null);
             await WaitAsync(() => window.Modal.IsOpen, "New project opens the project dialog");
             checks.Add("New project opens the project dialog");

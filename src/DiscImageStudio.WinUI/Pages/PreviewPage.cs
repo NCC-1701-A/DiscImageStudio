@@ -43,7 +43,7 @@ internal sealed class PreviewPage : UserControl
         var left = new Grid();
         left.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         left.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        Grid mode = PageChrome.Segmented(_bind, L.T("Xaml.DesignProjection"), L.T("Xaml.OutputReadback"), vm,
+        FrameworkElement mode = PageChrome.Segmented(_bind, L.T("Xaml.DesignProjection"), L.T("Xaml.OutputReadback"), vm,
             () => vm.IsReadbackPreview, v => vm.IsReadbackPreview = v,
             nameof(LivePreviewViewModel.IsReadbackPreview), nameof(LivePreviewViewModel.IsCalibrationPreview));
         mode.Margin = new Thickness(0, 0, 0, 16);
@@ -124,14 +124,14 @@ internal sealed class PreviewPage : UserControl
         TextBlock qualityHint = PageChrome.Hint(L.T("Xaml.LargerSizesShowMoreDetailButTakeLongerTo"));
         qualityHint.Margin = new Thickness(0, 0, 0, 8);
         advanced.Children.Add(qualityHint);
-        panel.Children.Add(new Expander
+        panel.Children.Add(PageChrome.AutoScroll(new Expander
         {
             Header = L.T("Xaml.MeasurementsAndQualityAdvanced"),
             Content = advanced,
             IsExpanded = false,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-        });
+        }));
         return panel;
     }
 

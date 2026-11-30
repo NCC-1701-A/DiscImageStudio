@@ -23,6 +23,8 @@ internal sealed class ModalLayer : Grid
     internal ModalLayer()
     {
         Visibility = Visibility.Collapsed;
+        // Tab stays inside the card: the WPF dialog was its own modal window.
+        TabFocusNavigation = Microsoft.UI.Xaml.Input.KeyboardNavigationMode.Cycle;
         Children.Add(_backdrop);
         KeyDown += (_, e) =>
         {
@@ -84,6 +86,9 @@ internal sealed class ModalLayer : Grid
         if (_card is not { } card || _exiting) return;
         _exiting = true;
         card.IsHitTestVisible = false;
+        // Keys typed during the exit no longer reach the card (WPF TransitionWindow).
+        card.IsTabStop = false;
+        if (card.Child is Control control) control.IsEnabled = false;
         var shift = card.RenderTransform as TranslateTransform ?? new TranslateTransform();
         card.RenderTransform = shift;
         new FrameClock(shift.Y, v => shift.Y = v).Run(Travel, StudioTiming.Exit, StudioTiming.EaseIn);

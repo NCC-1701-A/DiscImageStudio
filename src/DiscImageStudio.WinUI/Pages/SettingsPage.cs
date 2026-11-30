@@ -34,7 +34,7 @@ internal sealed class SettingsPage : UserControl
     private readonly StudioDialogs _dialogs;
     private readonly Func<string, string?, string?> _pickFolder;
     private readonly Binder _bind = new();
-    private readonly Button[] _nav = new Button[4];
+    private readonly Shell.SideNavItem[] _nav = new Shell.SideNavItem[4];
     private readonly UIElement[] _panels = new UIElement[4];
     private readonly ScrollViewer _scroller = new() { HorizontalScrollMode = ScrollMode.Disabled };
     private readonly StackPanel _column = new();
@@ -93,16 +93,9 @@ internal sealed class SettingsPage : UserControl
         foreach (int index in new[] { 0, 1, 3, 2 })
         {
             int category = index;
-            var item = new Button
-            {
-                Content = Ui.IconText(categories[index].Icon, categories[index].Label),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Left,
-                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderThickness = new Thickness(3, 0, 0, 0),
-                Padding = new Thickness(12, 8, 12, 8),
-            };
-            item.Click += (_, _) => SelectCategory(category);
+            // The sidebar's own item: eased hover/active colours and the 3 px accent bar.
+            var item = new Shell.SideNavItem(categories[index].Icon, categories[index].Label) { HorizontalAlignment = HorizontalAlignment.Stretch };
+            item.Activated += () => SelectCategory(category);
             _nav[index] = item;
             nav.Children.Add(item);
         }
@@ -147,6 +140,8 @@ internal sealed class SettingsPage : UserControl
         Border surface = NativePalette.Themed("StudioSettingsBrush");
         surface.Child = root;
         Content = surface;
+        // Tab cycles inside the settings page (WPF TabNavigation=Cycle).
+        TabFocusNavigation = Microsoft.UI.Xaml.Input.KeyboardNavigationMode.Cycle;
 
         KeyDown += (_, e) =>
         {
@@ -223,7 +218,7 @@ internal sealed class SettingsPage : UserControl
     /// is the WPF installer, so the WinUI build reports a newer version but does not install it.</summary>
     private async Task<bool> ConfirmUpdateAsync(string version)
     {
-        await _dialogs.ConfirmAsync(
+        await _dialogs.PrimaryAsync(
             L.T("应用更新"),
             L.F($"发现新版本 {version}。WinUI 版暂不支持自动安装更新，请从 GitHub 下载。"),
             L.T("确定"));
@@ -244,8 +239,7 @@ internal sealed class SettingsPage : UserControl
         for (int i = 0; i < _nav.Length; i++)
         {
             bool active = i == index;
-            _nav[i].BorderBrush = active ? Ui.Brush("AccentFillColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            _nav[i].Background = active ? Ui.Brush("SubtleFillColorSecondaryBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            _nav[i].IsActive = active;
             _panels[i].Visibility = active ? Visibility.Visible : Visibility.Collapsed;
         }
         if (index == CleanupCategory && _category != index) _ = _vm.Cleanup.RefreshAsync();
@@ -298,17 +292,10 @@ internal sealed class SettingsPage : UserControl
         StackPanel panel = PanelHead(L.T("Settings.General"), L.T("Settings.AppearanceAndLanguagePreferences"));
         var theme = new StackPanel();
         theme.Children.Add(new TextBlock { Text = L.T("Settings.Theme"), Margin = new Thickness(0, 0, 0, 8) });
-        var segments = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        // The WPF SegmentedControl, three cells: the thumb slides to the chosen theme.
         string[] labels = [L.T("Settings.Dark"), L.T("Settings.Light"), L.T("Settings.System")];
-        var buttons = new Microsoft.UI.Xaml.Controls.Primitives.ToggleButton[labels.Length];
-        for (int i = 0; i < labels.Length; i++)
-        {
-            int index = i;
-            buttons[i] = new Microsoft.UI.Xaml.Controls.Primitives.ToggleButton { Content = labels[i], MinWidth = 88 };
-            buttons[i].Click += (_, _) => _vm.ThemeIndex = index;
-            segments.Children.Add(buttons[i]);
-        }
-        _bind.On(_vm, () => { for (int i = 0; i < buttons.Length; i++) buttons[i].IsChecked = i == _vm.ThemeIndex; }, nameof(SettingsViewModel.ThemeIndex));
+        var segments = new Common.SegmentedControl(labels, () => _vm.ThemeIndex, index => _vm.ThemeIndex = index) { MaxWidth = 330, HorizontalAlignment = HorizontalAlignment.Left };
+        _bind.On(_vm, segments.Refresh, nameof(SettingsViewModel.ThemeIndex));
         theme.Children.Add(segments);
         panel.Children.Add(Section(L.T("Settings.Appearance"), PackIconLucideKind.Palette, theme, 20));
 
@@ -402,9 +389,9 @@ internal sealed class SettingsPage : UserControl
         packages.Children.Add(none);
         var packageActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 12, 0, 0) };
         var selectAll = new Button { Content = L.T("全选") };
-        selectAll.Click += (_, _) => cleanup.SelectAllPackagesCommand.Execute(null);
+        Common.PageChrome.Follow(selectAll, cleanup.SelectAllPackagesCommand);
         var find = new Button { Content = L.T("查找刻录包…") };
-        find.Click += (_, _) => cleanup.FindPackagesCommand.Execute(null);
+        Common.PageChrome.Follow(find, cleanup.FindPackagesCommand);
         packageActions.Children.Add(selectAll);
         packageActions.Children.Add(find);
         packages.Children.Add(packageActions);
@@ -546,7 +533,7 @@ internal sealed class SettingsPage : UserControl
         head.Children.Add(name);
         var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         var check = new Button { Content = Ui.IconText(PackIconLucideKind.FileDown, L.T("Xaml.CheckForUpdates")), Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(0) };
-        check.Click += (_, _) => { if (_vm.CheckForUpdatesCommand.CanExecute(null)) _vm.CheckForUpdatesCommand.Execute(null); };
+        Common.PageChrome.Follow(check, _vm.CheckForUpdatesCommand);
         var github = new Button { Content = Ui.IconText(PackIconLucideKind.Github, L.T("Xaml.GitHub")), Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(0) };
         ToolTipService.SetToolTip(github, _vm.RepositoryUrl);
         github.Click += (_, _) => _vm.OpenRepositoryCommand.Execute(null);

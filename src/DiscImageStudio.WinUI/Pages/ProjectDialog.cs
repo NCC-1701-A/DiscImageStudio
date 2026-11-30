@@ -26,7 +26,8 @@ internal sealed class ProjectDialog : UserControl
     private readonly ModalLayer _layer;
     private readonly List<(TextBox Box, string Property, Func<string> Get, Action<string> Set)> _fields = new();
     private readonly StackPanel _tabs = new() { Orientation = Orientation.Horizontal };
-    private readonly VariableSizedWrapGrid _cards = new() { Orientation = Orientation.Horizontal, ItemWidth = 158, ItemHeight = 132 };
+    // Sized to content (WPF WrapPanel), so a card whose detail wraps is never clipped.
+    private readonly Common.WrapPanel _cards = new();
     private readonly TextBlock _empty = new() { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 24, 0, 0) };
     private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) };
     private readonly TextBlock _saveHint = new() { Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap, FontSize = 12 };
@@ -73,7 +74,8 @@ internal sealed class ProjectDialog : UserControl
         var cancel = new Button { Content = L.T("Xaml.Cancel"), MinWidth = 120 };
         cancel.Click += (_, _) => _layer.Close();
         var confirm = new Button { Content = vm.ConfirmLabel, MinWidth = 120, Style = Ui.ButtonStyle("AccentButtonStyle") };
-        confirm.Click += (_, _) => vm.ConfirmCommand.Execute(null);
+        // Enabled only while the name is non-blank (WPF Command=ConfirmCommand).
+        Common.PageChrome.Follow(confirm, vm.ConfirmCommand);
         actions.Children.Add(cancel);
         actions.Children.Add(confirm);
         root.Children.Add(actions);
@@ -134,10 +136,15 @@ internal sealed class ProjectDialog : UserControl
                 tab.Click += (_, _) => _vm.TemplateCategoryIndex = index;
                 _tabs.Children.Add(tab);
             }
+            // One tab stop for the tab row, arrows between tabs (WPF TabNavigation=Once).
+            _tabs.TabFocusNavigation = Microsoft.UI.Xaml.Input.KeyboardNavigationMode.Once;
+            _tabs.XYFocusKeyboardNavigation = Microsoft.UI.Xaml.Input.XYFocusKeyboardNavigationMode.Enabled;
             column.Children.Add(_tabs);
         }
         var cards = new Grid();
         Grid.SetRow(cards, 1);
+        _cards.XYFocusKeyboardNavigation = Microsoft.UI.Xaml.Input.XYFocusKeyboardNavigationMode.Enabled;
+        _cards.TabFocusNavigation = Microsoft.UI.Xaml.Input.KeyboardNavigationMode.Once;
         cards.Children.Add(new ScrollViewer { Content = _cards, Padding = new Thickness(0, 4, 0, 0) });
         cards.Children.Add(_empty);
         column.Children.Add(cards);
@@ -272,7 +279,7 @@ internal sealed class ProjectDialog : UserControl
                 sprout.VerticalAlignment = VerticalAlignment.Top;
                 sprout.Margin = new Thickness(0, -3, 0, 0);
                 sprout.IsHitTestVisible = true;
-                ToolTipService.SetToolTip(sprout, tile.ContributorToolTip);
+                ToolTipService.SetToolTip(sprout, new ToolTip { Content = tile.ContributorToolTip, Placement = Microsoft.UI.Xaml.Controls.Primitives.PlacementMode.Bottom });
                 top.Children.Add(sprout);
             }
             if (tile.IsUserPreset)
@@ -299,21 +306,34 @@ internal sealed class ProjectDialog : UserControl
                 BorderThickness = new Thickness(1),
                 Child = stack,
             };
-            ToolTipService.SetToolTip(card, tile.Title);
-            card.Tapped += (_, _) => _vm.SelectedTemplate = tile;
-            card.PointerEntered += (_, _) => Paint(card, tile, hovered: true);
-            card.PointerExited += (_, _) => Paint(card, tile, hovered: false);
+            // Keyboard reach (WPF ListBox): each card is a focus stop; arrows move between
+            // cards and the focused card becomes the selection; hand cursor on hover.
+            var host = new Common.PageChrome.HandContent
+            {
+                Content = card,
+                IsTabStop = true,
+                UseSystemFocusVisuals = true,
+                Margin = card.Margin,
+                CornerRadius = card.CornerRadius,
+            };
+            card.Margin = new Thickness(0);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(host, tile.Title);
+            ToolTipService.SetToolTip(host, tile.Title);
+            host.Tapped += (_, _) => _vm.SelectedTemplate = tile;
+            host.GotFocus += (_, _) => { if (host.FocusState == FocusState.Keyboard) _vm.SelectedTemplate = tile; };
+            host.PointerEntered += (_, _) => Paint(card, tile, hovered: true);
+            host.PointerExited += (_, _) => Paint(card, tile, hovered: false);
             if (tile.IsUserPreset)
             {
                 var menu = new MenuFlyout();
                 var delete = new MenuFlyoutItem { Text = L.T("Xaml.DeletePreset") };
                 delete.Click += (_, _) => _vm.DeletePresetCommand.Execute(tile);
                 menu.Items.Add(delete);
-                card.ContextFlyout = menu;
+                host.ContextFlyout = menu;
             }
             _cardBorders[tile] = card;
             Paint(card, tile, hovered: false);
-            _cards.Children.Add(card);
+            _cards.Children.Add(host);
         }
     }
 
