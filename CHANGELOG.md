@@ -4,6 +4,16 @@
 
 This fork's versions start at 10.0.1; entries for 1.6.0 and earlier come from upstream. The WinUI edition (10.1.x) has its own section below.
 
+## WinUI [10.1.16] - 2026-11-30
+
+### 中文
+
+- CD Extra 窗口补上「刻录完成后弹出光盘」选项（与 11.1.6 相同）。10.1.15 只在刻录页有这个选项。
+
+### English
+
+- The CD Extra window gains the "Eject disc after burning" option (as 11.1.6); 10.1.15 had it on the burn page only.
+
 ## WinUI [10.1.15] - 2026-11-30
 
 ### 中文

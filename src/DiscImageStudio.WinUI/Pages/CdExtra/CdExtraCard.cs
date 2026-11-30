@@ -97,6 +97,7 @@ internal sealed class CdExtraCard : UserControl
     private readonly Button _burn = new() { Content = "刻录此包…", IsEnabled = false };
     // Off by default: the pass reads the whole picture track again after the disc is closed.
     private readonly CheckBox _verifyPicture = new() { Content = "刻录后读回校验图案（较慢）", Margin = new Thickness(0, 8, 0, 0) };
+    private readonly CheckBox _eject = new() { Content = "刻录完成后弹出光盘" };
     private readonly TextBlock _log = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, FontFamily = new FontFamily("Cascadia Mono, Consolas") };
     private readonly ScrollViewer _logScroll = new() { Height = 102, Margin = new Thickness(0, 10, 0, 0), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     private bool _scrollQueued;
@@ -541,6 +542,8 @@ internal sealed class CdExtraCard : UserControl
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_verifyPicture, "刻录后读回校验图案（较慢）");
         ToolTipService.SetToolTip(_verifyPicture, "封盘后把整条图案轨再读一遍，和源图逐字节比较。不勾选可以省下这段时间，也少磨损光驱。");
         panel.Children.Add(_verifyPicture);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_eject, "刻录完成后弹出光盘");
+        panel.Children.Add(_eject);
         panel.Children.Add(_resumePicture);
         panel.Children.Add(_checkMedia);
         return panel;
@@ -1025,6 +1028,7 @@ internal sealed class CdExtraCard : UserControl
             + "需要空白 CD-R。开始后取消或断电可能使盘片报废。是否开始？", "开始刻录")) return;
         string directory = _directory;
         bool verifyPicture = _verifyPicture.IsChecked == true;
+        bool eject = _eject.IsChecked == true;
         await RunAsync("刻录 CD Extra", async (token, status) =>
         {
             _refreshMediaAfterTask = true;
@@ -1051,7 +1055,7 @@ internal sealed class CdExtraCard : UserControl
                         "改用 2 秒继续"),
                 };
             }
-            request = request with { VerifyPicture = verifyPicture };
+            request = request with { VerifyPicture = verifyPicture, EjectOnSuccess = eject };
             string? lastPhase = null;
             _milestones.Begin(testWrite: request.TestWrite, cdText: request.CdText is not null);
             var deviceProgress = new Progress<OpticalBurnProgress>(value =>
