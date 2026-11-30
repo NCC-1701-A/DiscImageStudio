@@ -26,7 +26,7 @@ internal static class ScreenshotTour
         {
             Directory.CreateDirectory(directory);
             await WaitAsync(() => window.HomePage is { IsLoaded: true }, "home loads");
-            window.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(0, 0, 1366, 768));
+            window.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(0, 0, 1024, 768));
             await Task.Delay(1500);
 
             string media = Path.Combine(directory, "media");
@@ -40,7 +40,7 @@ internal static class ScreenshotTour
             var request = new ProjectDialogRequest(false, OpticalDiscFamily.CompactDisc, null);
             var dialog = new ProjectDialogViewModel(window.Shell.State, request, new RecentTemplateStore(), Path.Combine(directory, "projects"))
             {
-                Name = "Sample Album",
+                Name = "示例专辑",
             };
             dialog.ConfirmCommand.Execute(null);
             ProjectDialogResult result = dialog.Result ?? throw new InvalidOperationException("sample project dialog: " + dialog.ErrorMessage);
