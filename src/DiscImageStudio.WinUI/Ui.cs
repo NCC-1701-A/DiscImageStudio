@@ -36,7 +36,7 @@ internal static class Ui
         if (!IconData.TryGetValue(kind, out string? data))
         {
             PackIconDataFactory<PackIconLucideKind>.DataIndex.Value.TryGetValue(kind, out data);
-            IconData[kind] = data ??= string.Empty;
+            IconData[kind] = data = FlipVertically(data ?? string.Empty);
         }
         if (data.Length == 0) return new Border { Width = size, Height = size };
         var path = (Path)XamlReader.Load(
@@ -47,6 +47,20 @@ internal static class Ui
         path.Height = size;
         path.IsHitTestVisible = false;
         return path;
+    }
+
+    /// <summary>The Lucide pack stores its paths in font coordinates (y up); the WPF
+    /// PackIconLucide flips them with ScaleY = -1. The data uses only absolute M, C and L
+    /// commands, so every second number is a y coordinate: negating it flips the icon the same
+    /// way, in the geometry itself, so callers stay free to rotate the returned path.</summary>
+    internal static string FlipVertically(string data)
+    {
+        int index = 0;
+        return System.Text.RegularExpressions.Regex.Replace(data, @"-?(?:\d+\.?\d*|\.\d+)", match =>
+        {
+            if (index++ % 2 == 0) return match.Value;
+            return match.Value.StartsWith('-') ? match.Value[1..] : "-" + match.Value;
+        });
     }
 
     /// <summary>An icon followed by text, the content of the WPF app's icon buttons.</summary>

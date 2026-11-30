@@ -48,6 +48,10 @@ internal static class NativeSmoke
                 "Home shows every template card");
             Require(Ui.Icon(MahApps.Metro.IconPacks.PackIconLucideKind.Disc3, 16) is Microsoft.UI.Xaml.Shapes.Path,
                 "the WPF app's Lucide icons draw as WinUI paths");
+            Require(Ui.FlipVertically("M1 2C3 4 5 -6 7 8L9 10") == "M1 -2C3 -4 5 6 7 -8L9 -10"
+                && Ui.Icon(MahApps.Metro.IconPacks.PackIconLucideKind.TriangleAlert, 24) is Microsoft.UI.Xaml.Shapes.Path { Data: { } triangle }
+                && Math.Abs(triangle.Bounds.Top + 916.6) < 1,
+                "Lucide icons are flipped upright as the WPF PackIconLucide does (warning triangle apex on top)");
             Require(Services.StudioDialogs.CreateFileDialogOwner(WinRT.Interop.WindowNative.GetWindowHandle(window)) is not null,
                 "the file dialogs get a WPF owner window");
             Task creating = window.Shell.Home.NewProjectCommand.ExecuteAsync(null);
