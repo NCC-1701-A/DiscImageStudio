@@ -44,7 +44,7 @@ Disc Image Studio 是一个多平台的光盘盘面图像生成与刻录工具�
 - **设置 → 清理**：查看并删除缓存、日志、刻录断点和刻录包。
 - **安装程序**：带安装界面的 Setup.exe，可选安装位置；卸载程序可选择是否删除数据，并会列出刻录包。
 
-**你正在看的是 `winui` 分支（10.1.x）。** 构建：`dotnet build src/DiscImageStudio.WinUI/DiscImageStudio.WinUI.csproj -c Release`（需要 Windows 和 .NET 10 SDK）；运行需要 [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)（x64）。安装程序由 `.github/workflows/winui.yml` 在 GitHub Actions 上构建，并自动安装、启动检查、卸载一遍。
+**你正在看的是 `winui/10.1` 分支（10.1.x）。** 构建：`dotnet build src/DiscImageStudio.WinUI/DiscImageStudio.WinUI.csproj -c Release`（需要 Windows 和 .NET 10 SDK）；运行需要 [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)（x64）。安装程序由 `.github/workflows/winui.yml` 在 GitHub Actions 上构建，并自动安装、启动检查、卸载一遍。
 
 注意：应用内的「检查更新」读取的是上游仓库的发布，不会提示本分支的新版本，请关注本仓库的 Releases。
 

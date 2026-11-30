@@ -44,7 +44,7 @@ Main additions over upstream:
 - **Settings → Clean up**: see and delete caches, logs, interrupted burns and burn packages.
 - **Installer**: a Setup.exe with its own window and a choice of folder; the uninstaller can keep or delete data and lists burn packages.
 
-**You are on the `winui` branch (10.1.x).** Build with `dotnet build src/DiscImageStudio.WinUI/DiscImageStudio.WinUI.csproj -c Release` (Windows and the .NET 10 SDK); running it needs the [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads) (x64). The installer is built by `.github/workflows/winui.yml` on GitHub Actions, which also installs it, runs a start-up check and uninstalls it.
+**You are on the `winui/10.1` branch (10.1.x).** Build with `dotnet build src/DiscImageStudio.WinUI/DiscImageStudio.WinUI.csproj -c Release` (Windows and the .NET 10 SDK); running it needs the [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads) (x64). The installer is built by `.github/workflows/winui.yml` on GitHub Actions, which also installs it, runs a start-up check and uninstalls it.
 
 Note: the in-app "Check for updates" reads upstream's releases, so it will not announce new versions of this fork; watch this repository's Releases instead.
 
