@@ -33,7 +33,7 @@ This is a fork of [JiaFeiMiao-K-Cat/DiscImageStudio](https://github.com/JiaFeiMi
 | --- | --- | --- | --- |
 | **11.1.4** (stable) | WPF | Burn-tested on Windows 11 with a real recorder; based on upstream after 1.6.0, without the optional readback below and without upstream 1.7.0 | [Installer](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.4) |
 | **11.1.6** (new) | WPF | 11.1.4 plus upstream 1.7.0, the optional readback, the CD Extra tool on the burn page and music previews without WAV copies; passes the automated tests, not burn-tested again yet | [Installer](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.6) |
-| **10.1.16** (preview) | WinUI 3 | Only the UI is rewritten; features match 11.1.6. Not yet used to burn a real disc. Install [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads) (x64) first | [Installer](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v10.1.16) |
+| **10.1.17** (preview) | WinUI 3 | Only the UI is rewritten; features match 11.1.6. Not yet used to burn a real disc. Install [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads) (x64) first | [Installer](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v10.1.17) |
 
 The WPF and WinUI editions are Windows x64 only, install side by side, and share settings, projects and caches (`%LOCALAPPDATA%\DiscImageStudio`).
 
@@ -65,7 +65,7 @@ A CD Extra burned on Windows 11 with a real recorder: Windows Media Player reads
 
 Both editions open the same sample CD Extra project. The screenshots are taken automatically on a GitHub Actions Windows machine whose screen is only 1024×768, so the pages use their narrow-window layout. The UI is shown in Chinese.
 
-| Page | 11.1.6 (WPF) | 10.1.16 (WinUI) |
+| Page | 11.1.6 (WPF) | 10.1.17 (WinUI) |
 | --- | --- | --- |
 | Design | ![Design · WPF](docs/images/fork/wpf-design.png) | ![Design · WinUI](docs/images/fork/winui-design.png) |
 | Burn | ![Burn · WPF](docs/images/fork/wpf-burn.png) | ![Burn · WinUI](docs/images/fork/winui-burn.png) |
@@ -73,7 +73,7 @@ Both editions open the same sample CD Extra project. The screenshots are taken a
 <details>
 <summary>More pages: Home, Preview, Export, Settings, the CD Extra window</summary>
 
-| Page | 11.1.6 (WPF) | 10.1.16 (WinUI) |
+| Page | 11.1.6 (WPF) | 10.1.17 (WinUI) |
 | --- | --- | --- |
 | Home | ![Home · WPF](docs/images/fork/wpf-home.png) | ![Home · WinUI](docs/images/fork/winui-home.png) |
 | Preview | ![Preview · WPF](docs/images/fork/wpf-preview.png) | ![Preview · WinUI](docs/images/fork/winui-preview.png) |
