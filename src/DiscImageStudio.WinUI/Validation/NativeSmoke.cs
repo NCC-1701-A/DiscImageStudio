@@ -65,7 +65,8 @@ internal static class NativeSmoke
                 && cancelText == DiscImageStudio.Localization.L.T("Xaml.Cancel"),
                 "the confirmation focuses Cancel, so Enter refuses");
             window.Dialogs.CancelPending();
-            Require(asking.IsCompleted && !asking.Result && !window.Dialogs.IsOpen, "closing the confirmation refuses");
+            await WaitAsync(() => asking.IsCompleted, "closing the confirmation refuses");
+            Require(!asking.Result && !window.Dialogs.IsOpen, "closing the confirmation refuses");
             var segmentValue = 0;
             var segment = new Pages.Common.SegmentedControl(["a", "b"], () => segmentValue, v => segmentValue = v);
             Require(segment.Height == 32, "the segmented control keeps the WPF control height");
