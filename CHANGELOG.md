@@ -4,6 +4,16 @@
 
 This fork's versions start at 10.0.1; entries for 1.6.0 and earlier come from upstream. The WinUI edition (10.1.x) is recorded on the `winui/10.1` branch.
 
+## [11.1.6] - 2026-11-30
+
+### 中文
+
+- CD Extra 窗口补上「刻录完成后弹出光盘」选项。11.1.5 只在主窗口的刻录页有这个选项，在 CD Extra 窗口里刻录包时无法选择。模拟写入和失败的刻录不会弹出。
+
+### English
+
+- The CD Extra window gains the "Eject disc after burning" option. In 11.1.5 only the main window's burn page had it, so a package burned from the CD Extra window could not use it. Nothing is ejected after a test write or a failed burn.
+
 ## [11.1.5] - 2026-11-30
 
 ### 中文

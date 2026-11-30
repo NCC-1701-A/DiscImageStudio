@@ -472,6 +472,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
             + "需要空白 CD-R。开始后取消或断电可能使盘片报废。是否开始？", "开始刻录")) return;
         string directory = _directory;
         bool verifyPicture = VerifyPictureCheck.IsChecked == true;
+        bool eject = EjectCheck.IsChecked == true;
         await RunAsync("刻录 CD Extra", async (token, status) =>
         {
             _refreshMediaAfterTask = true;
@@ -499,7 +500,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
                         "改用 2 秒继续")).Task.Unwrap().GetAwaiter().GetResult(),
                 };
             }
-            request = request with { VerifyPicture = verifyPicture };
+            request = request with { VerifyPicture = verifyPicture, EjectOnSuccess = eject };
             string? lastPhase = null;
             _milestones.Begin(testWrite: request.TestWrite, cdText: request.CdText is not null);
             var deviceProgress = new Progress<OpticalBurnProgress>(value =>
