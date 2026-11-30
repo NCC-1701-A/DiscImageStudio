@@ -48,6 +48,16 @@ The WinUI 3 edition: 11.1.4 with only the UI rewritten. Features, settings, proj
 - All origin-anchored motion from the WPF app is kept: settings grow out of the title-bar gear, drive details out of the drive card, cards rise in and sink out, the save trail runs around the project header.
 - 10.1.13: the sidebar slide runs on the compositor, so opening a project no longer stutters it; confirmations are the WPF card again (Cancel focused, red button for destructive actions); two- and three-option switches have their sliding thumb back; buttons grey out when their action is unavailable; recent-project cards show a looping trail while loading; toasts slide in and out from the right; the title bar shows the project name; help hints, preset cards and modals are keyboard reachable; closing the window or signing out asks about an unsaved project.
 
+## [11.1.6] - 2026-11-30
+
+### 中文
+
+- CD Extra 窗口补上「刻录完成后弹出光盘」选项。11.1.5 只在主窗口的刻录页有这个选项，在 CD Extra 窗口里刻录包时无法选择。模拟写入和失败的刻录不会弹出。
+
+### English
+
+- The CD Extra window gains the "Eject disc after burning" option. In 11.1.5 only the main window's burn page had it, so a package burned from the CD Extra window could not use it. Nothing is ejected after a test write or a failed burn.
+
 ## [11.1.5] - 2026-11-30
 
 ### 中文
