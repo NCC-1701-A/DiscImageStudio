@@ -12,6 +12,7 @@ on:
     paths:
       - src/DiscImageStudio.WinUI/Validation/ScreenshotTour.cs
       - src/DiscImageStudio.WinUI/Pages/**
+      - src/DiscImageStudio.App/Views/**
       - .github/workflows/screenshots.yml
   workflow_dispatch:
 
@@ -55,33 +56,43 @@ jobs:
           Add-Type -AssemblyName System.Windows.Forms
           "primary screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
 
+      # Two passes: dark Chinese (the README screenshots) and light English (a second look at
+      # every page for text that does not fit or colours that only work in one theme).
       - name: WinUI tour
         run: |
-          $tour = Join-Path $PWD 'out/shots/winui'
-          New-Item -ItemType Directory -Force $tour | Out-Null
-          # The tour's isolated settings: Chinese UI, dark theme (as the WPF snapshots below).
-          '{ "schemaVersion": 1, "theme": "dark", "language": "zh-CN" }' | Set-Content (Join-Path $tour 'settings.json') -Encoding utf8
-          $run = Start-Process (Resolve-Path out/app/DiscImageStudio.WinUI.exe) -ArgumentList '--ui-tour', "`"$tour`"" -PassThru
-          if (-not $run.WaitForExit(600000)) { $run.Kill(); throw 'the tour did not finish' }
-          Get-Content (Join-Path $tour 'tour.json')
-          $result = Get-Content (Join-Path $tour 'tour.json') -Raw | ConvertFrom-Json
-          if ($result.result -ne 'passed') { throw "tour failed: $($result.error)" }
+          foreach ($variant in @(@{ name = 'winui'; theme = 'dark'; language = 'zh-CN' }, @{ name = 'winui-light-en'; theme = 'light'; language = 'en' })) {
+            $tour = Join-Path $PWD "out/shots/$($variant.name)"
+            New-Item -ItemType Directory -Force $tour | Out-Null
+            "{ `"schemaVersion`": 1, `"theme`": `"$($variant.theme)`", `"language`": `"$($variant.language)`" }" | Set-Content (Join-Path $tour 'settings.json') -Encoding utf8
+            $run = Start-Process (Resolve-Path out/app/DiscImageStudio.WinUI.exe) -ArgumentList '--ui-tour', "`"$tour`"" -PassThru
+            if (-not $run.WaitForExit(600000)) { $run.Kill(); throw "the $($variant.name) tour did not finish" }
+            Get-Content (Join-Path $tour 'tour.json')
+            $result = Get-Content (Join-Path $tour 'tour.json') -Raw | ConvertFrom-Json
+            if ($result.result -ne 'passed') { throw "$($variant.name) tour failed: $($result.error)" }
+          }
 
       - name: WPF snapshots of the same project
         run: |
-          $project = Get-Content out/shots/winui/project.txt -Raw
-          $project = $project.Trim()
-          $wpf = Join-Path $PWD 'out/shots/wpf'
-          New-Item -ItemType Directory -Force $wpf | Out-Null
+          $project = (Get-Content out/shots/winui/project.txt -Raw).Trim()
           $pages = [ordered]@{ home = 0; design = 1; preview = 2; export = 3; burn = 4; calibration = 5 }
-          foreach ($page in $pages.GetEnumerator()) {
+          foreach ($variant in @(@{ name = 'wpf'; theme = 'dark'; language = 'zh-CN' }, @{ name = 'wpf-light-en'; theme = 'light'; language = 'en' })) {
+            $wpf = Join-Path $PWD "out/shots/$($variant.name)"
+            New-Item -ItemType Directory -Force $wpf | Out-Null
+            $common = @('--width', '1024', '--height', '768', '--theme', $variant.theme, '--language', $variant.language)
+            foreach ($page in $pages.GetEnumerator()) {
+              dotnet run --project src/DiscImageStudio.App -c Release --no-build -- ui-snapshot `
+                --output (Join-Path $wpf "$($page.Key).png") --tab $page.Value --project $project @common
+              if ($LASTEXITCODE) { throw "ui-snapshot $($page.Key) failed" }
+            }
             dotnet run --project src/DiscImageStudio.App -c Release --no-build -- ui-snapshot `
-              --output (Join-Path $wpf "$($page.Key).png") --tab $page.Value --project $project --width 1024 --height 768 --theme dark --language zh-CN
-            if ($LASTEXITCODE) { throw "ui-snapshot $($page.Key) failed" }
+              --output (Join-Path $wpf 'burn-drive.png') --tab 4 --project $project --drive-fixture cd @common
+            if ($LASTEXITCODE) { throw 'ui-snapshot burn-drive failed' }
+            foreach ($view in 'general', 'storage', 'cleanup', 'about') {
+              dotnet run --project src/DiscImageStudio.App -c Release --no-build -- ui-snapshot `
+                --output (Join-Path $wpf "settings-$view.png") --settings-dialog --settings-view $view @common
+              if ($LASTEXITCODE) { throw "ui-snapshot settings $view failed" }
+            }
           }
-          dotnet run --project src/DiscImageStudio.App -c Release --no-build -- ui-snapshot `
-            --output (Join-Path $wpf 'settings.png') --settings-dialog --width 1024 --height 768 --theme dark --language zh-CN
-          if ($LASTEXITCODE) { throw 'ui-snapshot settings failed' }
           Get-ChildItem out/shots -Recurse -Filter *.png | Format-Table FullName, Length
 
       - uses: actions/upload-artifact@v4

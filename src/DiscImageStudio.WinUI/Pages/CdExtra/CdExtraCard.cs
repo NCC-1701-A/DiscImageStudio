@@ -95,6 +95,8 @@ internal sealed class CdExtraCard : UserControl
     private readonly ProgressBar _progress = new() { Maximum = 100, Margin = new Thickness(0, 6, 0, 0) };
     private readonly Button _cancel = new() { Content = "取消任务", IsEnabled = false, Margin = new Thickness(6, 0, 6, 0) };
     private readonly Button _burn = new() { Content = "刻录此包…", IsEnabled = false };
+    // Off by default: the pass reads the whole picture track again after the disc is closed.
+    private readonly CheckBox _verifyPicture = new() { Content = "刻录后读回校验图案（较慢）", Margin = new Thickness(0, 8, 0, 0) };
     private readonly TextBlock _log = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, FontFamily = new FontFamily("Cascadia Mono, Consolas") };
     private readonly ScrollViewer _logScroll = new() { Height = 102, Margin = new Thickness(0, 10, 0, 0), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     private bool _scrollQueued;
@@ -536,6 +538,9 @@ internal sealed class CdExtraCard : UserControl
         _speedHint.TextWrapping = TextWrapping.Wrap;
         _speedHint.Margin = new Thickness(0, 8, 0, 0);
         panel.Children.Add(_speedHint);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_verifyPicture, "刻录后读回校验图案（较慢）");
+        ToolTipService.SetToolTip(_verifyPicture, "封盘后把整条图案轨再读一遍，和源图逐字节比较。不勾选可以省下这段时间，也少磨损光驱。");
+        panel.Children.Add(_verifyPicture);
         panel.Children.Add(_resumePicture);
         panel.Children.Add(_checkMedia);
         return panel;
@@ -1019,6 +1024,7 @@ internal sealed class CdExtraCard : UserControl
             $"即将写入 {device.DisplayName}：\n{_package.Tracks.Count} 首音乐＋外圈图案数据，最后封盘。\n\n"
             + "需要空白 CD-R。开始后取消或断电可能使盘片报废。是否开始？", "开始刻录")) return;
         string directory = _directory;
+        bool verifyPicture = _verifyPicture.IsChecked == true;
         await RunAsync("刻录 CD Extra", async (token, status) =>
         {
             _refreshMediaAfterTask = true;
@@ -1045,6 +1051,7 @@ internal sealed class CdExtraCard : UserControl
                         "改用 2 秒继续"),
                 };
             }
+            request = request with { VerifyPicture = verifyPicture };
             string? lastPhase = null;
             _milestones.Begin(testWrite: request.TestWrite, cdText: request.CdText is not null);
             var deviceProgress = new Progress<OpticalBurnProgress>(value =>
@@ -1065,8 +1072,16 @@ internal sealed class CdExtraCard : UserControl
                 _milestones.Fail(e.Message, cancelled: e is OperationCanceledException);
                 throw;
             }
-            _milestones.Succeed(L.F($"图案轨 {result.VerifiedPictureSectors:N0} 个扇区读回一致"));
-            Append($"已封盘，图案轨 {result.VerifiedPictureSectors:N0} 个扇区全部读回校验通过。");
+            if (result.VerifiedPictureSectors > 0)
+            {
+                _milestones.Succeed(L.F($"图案轨 {result.VerifiedPictureSectors:N0} 个扇区读回一致"));
+                Append($"已封盘，图案轨 {result.VerifiedPictureSectors:N0} 个扇区全部读回校验通过。");
+            }
+            else
+            {
+                _milestones.Succeed();
+                Append("已封盘；本次没有读回校验图案。");
+            }
             if (package.CdText is { } expected)
                 Append(CdTextReadback.Report(_milestones, expected.ToAlbum(), result.CdText));
         });

@@ -97,6 +97,11 @@ internal sealed class BurnPage : UserControl
             () => vm.CdExtraTestWrite, v => vm.CdExtraTestWrite = v);
         _bind.On(vm, () => testWrite.IsEnabled = vm.IsSetupEnabled, nameof(BurnViewModel.IsSetupEnabled));
         extra.Children.Add(testWrite);
+        CheckBox verifyPicture = PageChrome.Check(_bind, L.T("Xaml.CdExtraVerifyPicture"), vm, nameof(BurnViewModel.CdExtraVerifyPicture),
+            () => vm.CdExtraVerifyPicture, v => vm.CdExtraVerifyPicture = v);
+        verifyPicture.Margin = new Thickness(0, 8, 0, 0);
+        _bind.On(vm, () => verifyPicture.IsEnabled = vm.IsSetupEnabled, nameof(BurnViewModel.IsSetupEnabled));
+        extra.Children.Add(verifyPicture);
         Button resume = PageChrome.CommandButton(L.T("Xaml.CdExtraResumePicture"), vm.ResumePictureCommand);
         resume.HorizontalAlignment = HorizontalAlignment.Left;
         resume.Margin = new Thickness(0, 8, 0, 0);

@@ -10,11 +10,13 @@ This fork's versions start at 10.0.1; entries for 1.6.0 and earlier come from up
 
 - 主程序更新到上游 1.7.0（与 11.1.5 相同）：CD-RW 快速擦除、刻录完成后弹出光盘、无备用区 BD-RE、可覆写盘片的速度查询和新的盘片预设。本分支已有的功能全部保留。
 - 刻录页新增「刻录完成后弹出光盘」选项和蓝光盘片提示，文字与 11.1.5 一致。
+- CD Extra 刻录后的图案读回校验改为可选，默认不做（与 11.1.5 相同）：刻录页和 CD Extra 窗口各有一个「刻录后读回校验图案（较慢）」选项。
 
 ### English
 
 - The app is updated to upstream 1.7.0 (as 11.1.5): quick erase for CD-RW, eject after burning, no-spare BD-RE, write speeds for rewritable media and the new presets. Everything this fork added is kept.
 - The burn page gains "Eject disc after burning" and the Blu-ray media note, worded as in 11.1.5.
+- Reading the picture back after a CD Extra burn is optional and off by default (as 11.1.5): one option on the burn page and one in the CD Extra window.
 
 ## WinUI [10.1.14] - 2026-11-30
 
