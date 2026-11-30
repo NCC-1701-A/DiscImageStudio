@@ -39,12 +39,12 @@ internal sealed class ExportPage : UserControl
 
         // CD Extra burn package tool.
         var extra = new StackPanel();
-        extra.Children.Add(PageChrome.Hint(L.T("将音乐和当前图案保存为刻录包，或打开已有的 10.0.1 刻录包。")));
-        Button openExtra = PageChrome.CommandButton(L.T("打开刻录包工具…"), openCdExtra ?? vm.OpenCdExtraCommand, style: "AccentButtonStyle");
+        extra.Children.Add(PageChrome.Hint(L.T("Xaml.CdExtraPackagesHint")));
+        Button openExtra = PageChrome.CommandButton(L.T("Xaml.OpenCdExtraPackageTool"), openCdExtra ?? vm.OpenCdExtraCommand, style: "AccentButtonStyle");
         openExtra.HorizontalAlignment = HorizontalAlignment.Left;
         openExtra.Margin = new Thickness(0, 12, 0, 0);
         extra.Children.Add(openExtra);
-        Border extraCard = PageChrome.Section(L.T("CD Extra 刻录包"), PackIconLucideKind.Music, extra);
+        Border extraCard = PageChrome.Section(L.T("Xaml.CdExtraPackages"), PackIconLucideKind.Music, extra);
         _bind.On(vm, () => PageChrome.Show(extraCard, vm.IsCd), nameof(ExportViewModel.IsCd));
         page.Children.Add(extraCard);
 
