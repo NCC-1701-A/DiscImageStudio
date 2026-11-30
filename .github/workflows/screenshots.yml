@@ -1,0 +1,90 @@
+name: Screenshots
+
+# README screenshots of both editions on a real Windows desktop. The WinUI build runs its
+# --ui-tour: it creates a sample CD Extra project (generated picture, generated WAV tracks,
+# Latin CD-TEXT), visits every page and saves a PNG of its window for each. The WPF build then
+# renders the same project with its ui-snapshot command. Runs when the tour or this file changes;
+# the PNGs are an artifact.
+on:
+  push:
+    branches: ['winui/**']
+    paths:
+      - src/DiscImageStudio.WinUI/Validation/ScreenshotTour.cs
+      - .github/workflows/screenshots.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  screenshots:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Publish the WinUI edition
+        run: >
+          dotnet publish src/DiscImageStudio.WinUI/DiscImageStudio.WinUI.csproj -c Release -r win-x64
+          --self-contained true -o out/app -p:NuGetAudit=false
+
+      - name: Build the WPF edition
+        run: dotnet build src/DiscImageStudio.App/DiscImageStudio.App.csproj -c Release -p:NuGetAudit=false
+
+      - name: Windows App Runtime 2.7
+        run: |
+          New-Item -ItemType Directory -Force out/runtime | Out-Null
+          $installer = 'out/runtime/WindowsAppRuntimeInstall-x64.exe'
+          Invoke-WebRequest 'https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe' -OutFile $installer
+          $signature = Get-AuthenticodeSignature $installer
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'unexpected runtime installer signature' }
+          & $installer --quiet; "runtime install exit: $LASTEXITCODE"
+
+      - name: Screen
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          "primary screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+
+      - name: WinUI tour
+        run: |
+          $tour = Join-Path $PWD 'out/shots/winui'
+          New-Item -ItemType Directory -Force $tour | Out-Null
+          $run = Start-Process (Resolve-Path out/app/DiscImageStudio.WinUI.exe) -ArgumentList '--ui-tour', "`"$tour`"" -PassThru
+          if (-not $run.WaitForExit(600000)) { $run.Kill(); throw 'the tour did not finish' }
+          Get-Content (Join-Path $tour 'tour.json')
+          $result = Get-Content (Join-Path $tour 'tour.json') -Raw | ConvertFrom-Json
+          if ($result.result -ne 'passed') { throw "tour failed: $($result.error)" }
+
+      - name: WPF snapshots of the same project
+        run: |
+          $project = Get-Content out/shots/winui/project.txt -Raw
+          $project = $project.Trim()
+          $wpf = Join-Path $PWD 'out/shots/wpf'
+          New-Item -ItemType Directory -Force $wpf | Out-Null
+          $pages = [ordered]@{ home = 0; design = 1; preview = 2; export = 3; burn = 4; calibration = 5 }
+          foreach ($page in $pages.GetEnumerator()) {
+            dotnet run --project src/DiscImageStudio.App -c Release --no-build -- ui-snapshot `
+              --output (Join-Path $wpf "$($page.Key).png") --tab $page.Value --project $project --width 1366 --height 768
+            if ($LASTEXITCODE) { throw "ui-snapshot $($page.Key) failed" }
+          }
+          dotnet run --project src/DiscImageStudio.App -c Release --no-build -- ui-snapshot `
+            --output (Join-Path $wpf 'settings.png') --settings-dialog
+          if ($LASTEXITCODE) { throw 'ui-snapshot settings failed' }
+          Get-ChildItem out/shots -Recurse -Filter *.png | Format-Table FullName, Length
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ github.sha }}
+          path: |
+            out/shots/**/*.png
+            out/shots/**/*.json
+          retention-days: 14

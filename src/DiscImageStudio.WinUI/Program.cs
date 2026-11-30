@@ -17,12 +17,20 @@ internal static class Program
 {
     internal static int ExitCode;
     internal static string? SmokeDirectory;
+    /// <summary>--ui-tour: the smoke isolation, running the screenshot tour instead of the checks.</summary>
+    internal static bool Tour;
 
     [STAThread]
     private static int Main(string[] arguments)
     {
         try
         {
+            if (arguments is ["--ui-tour", var tourDirectory])
+            {
+                SmokeDirectory = Path.GetFullPath(tourDirectory);
+                Tour = true;
+                return RunDesktop();
+            }
             if (arguments is ["--ui-smoke", var directory])
             {
                 SmokeDirectory = Path.GetFullPath(directory);
@@ -179,6 +187,7 @@ internal sealed class StudioApplication : Application, Microsoft.UI.Xaml.Markup.
         _window = window;
         DesktopStartupLog.Stage("Activate main window");
         _window.Activate();
-        if (Program.SmokeDirectory is { } directory) _ = window.RunSmokeAsync(directory);
+        if (Program.SmokeDirectory is { } directory)
+            _ = Program.Tour ? Validation.ScreenshotTour.RunAsync(window, directory) : window.RunSmokeAsync(directory);
     }
 }
