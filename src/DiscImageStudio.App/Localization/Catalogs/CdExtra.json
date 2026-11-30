@@ -54,7 +54,7 @@
     "ja": "書き込み後に画像を読み戻して照合する（時間がかかります）",
     "tr": "Yazdıktan sonra resmi geri okuyup doğrula (daha yavaş)",
     "es": "Leer y verificar la imagen tras la grabación (más lento)",
-    "cs": "Po vypálení obrázek načíst zpět a ověřit (pomalejší)"
+    "cs": "Po vypálení obrázek načíst zpět a ověřit (pomalejší)"
   },
   "Xaml.CdExtraTestWrite": {
     "zh-CN": "模拟写入（不改变盘片）",
