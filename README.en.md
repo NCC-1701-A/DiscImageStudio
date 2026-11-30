@@ -23,55 +23,82 @@ Disc Image Studio is a multi-platform disc-surface image generation and burning 
 
 ---
 
-## About this fork
+## What this fork adds
 
-This is a fork of [JiaFeiMiao-K-Cat/DiscImageStudio](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio). It builds on upstream 1.6.0 plus the two-session CD Extra recording from upstream PR #287, and focuses on the music side of CD Extra. The repository holds two editions:
+This is a fork of [JiaFeiMiao-K-Cat/DiscImageStudio](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio). Upstream draws a visible picture on the disc; this fork completes the **music side** of the same disc: players show the album and track titles, you choose the gaps between tracks, and album info can be looked up online. Everything upstream does is still here.
 
-| Edition | Branch | UI | Status |
+### Download
+
+| Edition | UI | Notes | Download |
 | --- | --- | --- | --- |
-| **11.1.4** | [`main`](https://github.com/NCC-1701-A/DiscImageStudio/tree/main) | WPF (Windows 10 style rewrite) | Burn-tested on Windows 11 with a real recorder |
-| **10.1.14** | [`winui/10.1`](https://github.com/NCC-1701-A/DiscImageStudio/tree/winui/10.1) | WinUI 3; UI rewritten, features identical to 11.1.4 | Preview; installs side by side with 11.1.4 |
+| **11.1.4** (recommended) | WPF | Burn-tested on Windows 11 with a real recorder | [Installer](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.4) |
+| **10.1.14** (preview) | WinUI 3 | Only the UI is rewritten; features match 11.1.4. Not yet used to burn a real disc. Install [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads) (x64) first | [Installer](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v10.1.14) |
 
-Installers are on the [Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases) page. Both editions share settings, projects and caches (`%LOCALAPPDATA%\DiscImageStudio`).
+Both editions are Windows x64 only, install side by side, and share settings, projects and caches (`%LOCALAPPDATA%\DiscImageStudio`).
 
-Main additions over upstream:
+### Added features
 
-- **CD-TEXT** for CD Extra and picture-only audio CDs (album, artist and per-track titles), written Session-at-Once and verified by reading it back; a recorder without support is asked about first and falls back to the previous write mode.
-- **CD Extra window**: track info comes from the music files' tags, from the design page, or by hand; optional online album lookup (MusicBrainz first, then Apple Music Hong Kong / Japan / US), only after you click and confirm. Non-Latin fields are flagged, because one such field switches the whole disc's CD-TEXT to MS-JIS, which many players show as garbage.
-- **Track gaps**: 0–60 s per track from track 2 on.
-- **Non-WAV music** (MP3, FLAC, …) on the design page, converted to CD audio in the background and cached.
-- **Resume** an interrupted picture session, with a full readback check.
-- **Settings → Clean up**: see and delete caches, logs, interrupted burns and burn packages.
-- **Installer**: a Setup.exe with its own window and a choice of folder; the uninstaller can keep or delete data and lists burn packages.
+| Feature | What it does |
+| --- | --- |
+| **CD-TEXT** | Writes the album, artist and every track title to the disc, for CD Extra and for audio CDs with a picture. The text is read back and checked after the burn; if the recorder cannot write it, you are asked first and the burn continues without CD-TEXT. |
+| **CD Extra window** | Preparing and burning a CD Extra happens in one separate window. Track info comes from the music files' tags by default, or from the design page, or typed by hand. |
+| **Online album lookup** | MusicBrainz first, then Apple Music (Hong Kong, Japan, US). Nothing is sent until you click the lookup and confirm; you compare field by field and only the ones you tick are filled in. |
+| **Track gaps** | From track 2 on, each track's gap can be set from 0 to 60 seconds; 0 plays straight on from the previous track. |
+| **More music formats** | The design page takes MP3, FLAC, M4A and WMA directly, converted to CD audio in the background and cached. |
+| **Resume** | A picture session interrupted halfway can be continued, then the whole track is read back and checked. |
+| **Settings → Clean up** | See and delete the space used by caches, logs, interrupted burns and burn packages. |
+| **Installer** | Choose the install folder; the uninstaller lets you keep or delete your data. |
+
+**Keep CD-TEXT in Latin letters where you can.** A single Chinese or Japanese field switches the whole disc's text to a Japanese encoding (MS-JIS), which many players show as garbage. The app flags those fields.
 
 ### Real-disc test
 
-A CD Extra burned on Windows 11 with a real recorder: Windows Media Player reads the CD-TEXT album, artist and track titles, and the picture is clearly visible on the disc.
+A CD Extra burned on Windows 11 with a real recorder: Windows Media Player reads the album, artist and track titles, and the picture is clearly visible on the disc.
 
 | CD-TEXT read back | The burned disc |
 | --- | --- |
 | ![Windows Media Player showing the album, artist and track titles of the burned disc](docs/images/fork/cdtext-wmp.png) | ![The burned disc surface](docs/images/fork/cdextra-disc.jpg) |
 
-### Both editions
+### Screenshots
 
-These screenshots are taken automatically on a GitHub Actions Windows machine (the `Screenshots` workflow on the `winui/10.1` branch); both editions open the same sample CD Extra project: a generated picture, three generated music tracks and English CD-TEXT. The machine's screen is 1024×768, so the pages use their narrow-window layout.
+Both editions open the same sample CD Extra project. The screenshots are taken automatically on a GitHub Actions Windows machine whose screen is only 1024×768, so the pages use their narrow-window layout. The UI is shown in Chinese.
+
+| Page | 11.1.4 (WPF) | 10.1.14 (WinUI) |
+| --- | --- | --- |
+| Design | ![Design · WPF](docs/images/fork/wpf-design.png) | ![Design · WinUI](docs/images/fork/winui-design.png) |
+| Burn | ![Burn · WPF](docs/images/fork/wpf-burn.png) | ![Burn · WinUI](docs/images/fork/winui-burn.png) |
+
+<details>
+<summary>More pages: Home, Preview, Export, Settings, the CD Extra window</summary>
 
 | Page | 11.1.4 (WPF) | 10.1.14 (WinUI) |
 | --- | --- | --- |
 | Home | ![Home · WPF](docs/images/fork/wpf-home.png) | ![Home · WinUI](docs/images/fork/winui-home.png) |
-| Design | ![Design · WPF](docs/images/fork/wpf-design.png) | ![Design · WinUI](docs/images/fork/winui-design.png) |
 | Preview | ![Preview · WPF](docs/images/fork/wpf-preview.png) | ![Preview · WinUI](docs/images/fork/winui-preview.png) |
 | Export | ![Export · WPF](docs/images/fork/wpf-export.png) | ![Export · WinUI](docs/images/fork/winui-export.png) |
-| Burn | ![Burn · WPF](docs/images/fork/wpf-burn.png) | ![Burn · WinUI](docs/images/fork/winui-burn.png) |
 | Settings | ![Settings · WPF](docs/images/fork/wpf-settings.png) | ![Settings · WinUI](docs/images/fork/winui-settings.png) |
 
 The CD Extra window (WinUI edition):
 
 ![The CD Extra window](docs/images/fork/winui-cdextra.png)
 
-Note: the in-app "Check for updates" reads upstream's releases, so it will not announce new versions of this fork; watch this repository's Releases instead.
+</details>
 
-See [CHANGELOG.md](CHANGELOG.md) for per-version changes. The rest of this page is upstream's documentation and still applies.
+### Relation to upstream
+
+- **Based on:** upstream as of 2026-11-18 (after 1.6.0), plus the two-session CD Extra burning from upstream [PR #287](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/287). What upstream added in 1.7.0 (quick erase for CD-RW, eject after burning, a few new disc presets) is not here yet.
+- **Sent upstream:** most of the changes other than the installer are offered to upstream in [PR #407](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/407).
+- **Update check:** the in-app "Check for updates" reads upstream's releases. It never offers this fork's versions, and accepting an update replaces the app with upstream's. Watch this repository's [Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases) instead.
+- **Reporting problems:** for the features above, use [this repository's Issues](https://github.com/NCC-1701-A/DiscImageStudio/issues); for anything else, go upstream.
+
+### Branches and building
+
+| Branch | Contents | Build (needs Windows and the .NET 10 SDK) |
+| --- | --- | --- |
+| [`main`](https://github.com/NCC-1701-A/DiscImageStudio/tree/main) | 11.1.x, WPF | `dotnet build DiscImageStudio.slnx -c Release` |
+| [`winui/10.1`](https://github.com/NCC-1701-A/DiscImageStudio/tree/winui/10.1) | 10.1.x, WinUI 3 | `dotnet build src/DiscImageStudio.WinUI/DiscImageStudio.WinUI.csproj -c Release` |
+
+Changes per version are in [CHANGELOG.md](CHANGELOG.md); to contribute, see [CONTRIBUTING.md](CONTRIBUTING.md). Below is the upstream project's own README, which applies to this fork as well.
 
 ---
 

@@ -23,55 +23,82 @@ Disc Image Studio 是一个多平台的光盘盘面图像生成与刻录工具�
 
 ---
 
-## 关于这个分支
+## 这个分支多了什么
 
-这里是 [JiaFeiMiao-K-Cat/DiscImageStudio](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio) 的分支（fork），在上游 1.6.0 和 CD Extra 双区段刻录（上游 PR #287）的基础上继续开发，重点是 CD Extra 的音乐部分。仓库里有两个版本：
+这里是 [JiaFeiMiao-K-Cat/DiscImageStudio](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio) 的分支（fork）。上游能在盘面上刻出图案；这个分支把同一张盘的**音乐部分**也补全了：CD 机能显示专辑名和曲名，曲间停顿可以自己定，专辑信息可以联网查。上游原有的功能都保留。
 
-| 版本 | 分支 | 界面 | 状态 |
+### 下载
+
+| 版本 | 界面 | 说明 | 下载 |
 | --- | --- | --- | --- |
-| **11.1.4** | [`main`](https://github.com/NCC-1701-A/DiscImageStudio/tree/main) | WPF（Windows 10 风格重写） | 已在 Windows 11 + 刻录机上实刻验证 |
-| **10.1.14** | [`winui/10.1`](https://github.com/NCC-1701-A/DiscImageStudio/tree/winui/10.1) | WinUI 3，只重写界面，功能与 11.1.4 相同 | 测试版，可与 11.1.4 同时安装 |
+| **11.1.4**（推荐） | WPF | 已在 Windows 11 和刻录机上实刻验证 | [安装程序](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.4) |
+| **10.1.14**（测试版） | WinUI 3 | 只重写了界面，功能与 11.1.4 相同；还没在真机上刻过盘。需要先装 [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)（x64） | [安装程序](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v10.1.14) |
 
-下载安装程序：[Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases)。两个版本共用设置、工程和缓存（`%LOCALAPPDATA%\DiscImageStudio`）。
+两个版本都只支持 Windows x64，可以同时安装，共用设置、工程和缓存（`%LOCALAPPDATA%\DiscImageStudio`）。
 
-与上游相比主要新增了：
+### 新增功能
 
-- **CD-TEXT**：CD Extra 和纯图案音频 CD 可以写入专辑名、艺术家和逐曲曲名，用 Session-at-Once 写入并读回校验；光驱不支持时先询问，再退回原来的写法。
-- **CD Extra 窗口**：曲目信息默认取音乐文件的标签，也可改用设计页信息或手动修改；可联网查找专辑信息（先 MusicBrainz，再 Apple 音乐的香港 / 日本 / 美国区），只在你点击查找并确认后才联网。含非拉丁字母的字段会被标出，因为整张盘的 CD-TEXT 会改用 MS-JIS 编码，不少播放器会显示乱码。
-- **曲间停顿**：第 2 首起每首可单独设 0–60 秒的停顿。
-- **非 WAV 音乐**：设计页可直接加入 MP3、FLAC 等，后台转换成 CD 格式并缓存。
-- **断点续写**：图案区段刻录中断后可以接着写，并完整读回校验。
-- **设置 → 清理**：查看并删除缓存、日志、刻录断点和刻录包。
-- **安装程序**：带安装界面的 Setup.exe，可选安装位置；卸载程序可选择是否删除数据，并会列出刻录包。
+| 功能 | 做了什么 |
+| --- | --- |
+| **CD-TEXT** | 把专辑名、艺术家和每首曲名写进盘里，CD Extra 和带图案的音频 CD 都支持。写完会读回核对；光驱不支持时先问你，同意后不带 CD-TEXT 照常刻。 |
+| **CD Extra 窗口** | 准备和刻录 CD Extra 都在一个单独的窗口里完成。曲目信息默认取自音乐文件的标签，也可以改用设计页的信息或手动填写。 |
+| **联网查专辑** | 先查 MusicBrainz，查不到再查 Apple 音乐（香港、日本、美国区）。只有你点了查找并确认后才联网，逐项对照后只填入你勾选的内容。 |
+| **曲间停顿** | 第 2 首起，每首前面的停顿可以单独设 0–60 秒，0 秒就是无缝衔接。 |
+| **更多音乐格式** | 设计页可以直接加 MP3、FLAC、M4A、WMA，程序在后台转成 CD 音频并缓存。 |
+| **断点续写** | 图案区段刻到一半中断，可以接着刻，刻完整条读回校验。 |
+| **设置 → 清理** | 查看并删除缓存、日志、刻录断点和刻录包占用的空间。 |
+| **安装程序** | 可以选安装位置；卸载时可以选择是否保留数据。 |
+
+**CD-TEXT 的文字建议用英文或拼音。** 只要有一项含中文或日文，整张盘的文字都会改用日文编码（MS-JIS），不少播放器会显示成乱码。程序会把这些项标出来。
 
 ### 实测
 
-在 Windows 11 和一台刻录机上实刻的 CD Extra：Windows 媒体播放器读出了 CD-TEXT 的专辑名、艺术家和曲名，盘面图案清晰可见。
+在 Windows 11 和一台刻录机上实际刻了一张 CD Extra：Windows 媒体播放器读出了专辑名、艺术家和曲名，盘面图案清晰可见。
 
 | CD-TEXT 读回 | 盘面实拍 |
 | --- | --- |
 | ![Windows 媒体播放器显示刻录光盘的专辑、艺术家和曲名](docs/images/fork/cdtext-wmp.png) | ![刻录完成后的盘面实拍](docs/images/fork/cdextra-disc.jpg) |
 
-### 两个版本的界面
+### 界面
 
-下面的截图在 GitHub Actions 的 Windows 虚拟机上自动拍摄（`winui/10.1` 分支的 `Screenshots` 工作流），两边打开的是同一个示例 CD Extra 工程：程序生成的图案、三段生成的音乐和英文 CD-TEXT。虚拟机屏幕是 1024×768，所以页面用的是窄窗口布局。
+两个版本打开同一个示例 CD Extra 工程。截图在 GitHub Actions 的 Windows 虚拟机上自动拍摄，虚拟机屏幕只有 1024×768，所以是窄窗口布局。
+
+| 页面 | 11.1.4（WPF） | 10.1.14（WinUI） |
+| --- | --- | --- |
+| 设计 | ![设计 · WPF](docs/images/fork/wpf-design.png) | ![设计 · WinUI](docs/images/fork/winui-design.png) |
+| 刻录 | ![刻录 · WPF](docs/images/fork/wpf-burn.png) | ![刻录 · WinUI](docs/images/fork/winui-burn.png) |
+
+<details>
+<summary>更多页面：主页、预览、导出、设置、CD Extra 窗口</summary>
 
 | 页面 | 11.1.4（WPF） | 10.1.14（WinUI） |
 | --- | --- | --- |
 | 主页 | ![主页 · WPF](docs/images/fork/wpf-home.png) | ![主页 · WinUI](docs/images/fork/winui-home.png) |
-| 设计 | ![设计 · WPF](docs/images/fork/wpf-design.png) | ![设计 · WinUI](docs/images/fork/winui-design.png) |
 | 预览 | ![预览 · WPF](docs/images/fork/wpf-preview.png) | ![预览 · WinUI](docs/images/fork/winui-preview.png) |
 | 导出 | ![导出 · WPF](docs/images/fork/wpf-export.png) | ![导出 · WinUI](docs/images/fork/winui-export.png) |
-| 刻录 | ![刻录 · WPF](docs/images/fork/wpf-burn.png) | ![刻录 · WinUI](docs/images/fork/winui-burn.png) |
 | 设置 | ![设置 · WPF](docs/images/fork/wpf-settings.png) | ![设置 · WinUI](docs/images/fork/winui-settings.png) |
 
 CD Extra 窗口（WinUI 版）：
 
 ![CD Extra 窗口](docs/images/fork/winui-cdextra.png)
 
-注意：应用内的「检查更新」读取的是上游仓库的发布，不会提示本分支的新版本，请关注本仓库的 Releases。
+</details>
 
-各版本的改动见 [CHANGELOG.md](CHANGELOG.md)。下文是上游项目的原说明，仍然适用于本分支。
+### 和上游的关系
+
+- **基于哪一版：** 上游 2026-11-18 的代码（1.6.0 之后），加上上游 [PR #287](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/287) 的 CD Extra 双区段刻录。上游 1.7.0 新增的内容（CD-RW 快速擦除、刻完自动弹出、几个新盘片预设）这里还没有。
+- **回馈上游：** 除安装程序以外的改动已经提交给上游，见 [PR #407](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/407)。
+- **检查更新：** 程序里的「检查更新」读的是上游的发布，不会提示这个分支的新版本，点了更新会换成上游的版本。新版本请看本仓库的 [Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases)。
+- **反馈问题：** 上面这些新增功能的问题请提到[本仓库的 Issues](https://github.com/NCC-1701-A/DiscImageStudio/issues)；其他问题请到上游。
+
+### 分支和构建
+
+| 分支 | 内容 | 构建（需要 Windows 和 .NET 10 SDK） |
+| --- | --- | --- |
+| [`main`](https://github.com/NCC-1701-A/DiscImageStudio/tree/main) | 11.1.x，WPF | `dotnet build DiscImageStudio.slnx -c Release` |
+| [`winui/10.1`](https://github.com/NCC-1701-A/DiscImageStudio/tree/winui/10.1) | 10.1.x，WinUI 3 | `dotnet build src/DiscImageStudio.WinUI/DiscImageStudio.WinUI.csproj -c Release` |
+
+每一版改了什么见 [CHANGELOG.md](CHANGELOG.md)，参与开发见 [CONTRIBUTING.md](CONTRIBUTING.md)。下面是上游项目的原说明，对这个分支同样适用。
 
 ---
 
