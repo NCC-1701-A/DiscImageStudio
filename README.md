@@ -68,6 +68,8 @@ Disc Image Studio 是一个多平台的光盘盘面图像生成与刻录工具�
 CD Extra 窗口（WinUI 版）：
 
 ![CD Extra 窗口](docs/images/fork/winui-cdextra.png)
+
+
 **你正在看的是 `winui/10.1` 分支（10.1.x）。** 构建：`dotnet build src/DiscImageStudio.WinUI/DiscImageStudio.WinUI.csproj -c Release`（需要 Windows 和 .NET 10 SDK）；运行需要 [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)（x64）。安装程序由 `.github/workflows/winui.yml` 在 GitHub Actions 上构建，并自动安装、启动检查、卸载一遍。
 
 注意：应用内的「检查更新」读取的是上游仓库的发布，不会提示本分支的新版本，请关注本仓库的 Releases。
