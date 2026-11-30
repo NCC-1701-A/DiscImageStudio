@@ -229,9 +229,9 @@ internal static class NativeSmoke
                 w.Write("data"u8); w.Write(pcm); w.Write(new byte[pcm]);
             }
             string cache = DiscImageStudio.Services.CdMusicSources.CacheDirectory;
-            string[] Waves() => Directory.Exists(cache)
-                ? Directory.GetFiles(cache).Where(f => !f.EndsWith("lengths.txt", StringComparison.OrdinalIgnoreCase)).ToArray() : [];
-            int before = Waves().Length;
+            int Waves() => Directory.Exists(cache)
+                ? System.Linq.Enumerable.Count(Directory.GetFiles(cache), f => !f.EndsWith("lengths.txt", StringComparison.OrdinalIgnoreCase)) : 0;
+            int before = Waves();
             design.Music.AddTracks([song]);
             await WaitAsync(() => design.Music.Tracks.Count == 1, "the song becomes one track row");
             for (int i = 0; i < 400 && design.Music.Tracks[0].Detail.Contains('…'); i++) await Task.Delay(50);
@@ -240,7 +240,7 @@ internal static class NativeSmoke
             var row = design.Music.Tracks[0];
             Require(!row.HasError && row.Detail.StartsWith("0:0", StringComparison.Ordinal),
                 "a non-CD song on the design page ends as its duration: " + row.Detail);
-            Require(Waves().Length == before, "measuring a song on the design page writes no WAV into the cache");
+            Require(Waves() == before, "measuring a song on the design page writes no WAV into the cache");
             design.Music.ClearCommand.Execute(null);
         }
     }
