@@ -5,7 +5,7 @@
 | 版本 | 分支 | 是否接收安全修复 |
 | --- | --- | --- |
 | 11.1.x（WPF） | `main` | 是 |
-| 10.1.x（WinUI 测试版） | `winui` | 是 |
+| 10.1.x（WinUI 测试版） | `winui/10.1` | 是 |
 | 11.1 之前的版本 | — | 否，请升级 |
 | 上游 1.x | 上游仓库 | 请向[上游](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/security)报告 |
 

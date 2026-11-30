@@ -1,8 +1,8 @@
 # Changelog
 
-本分支（NCC-1701-A/DiscImageStudio）的版本从 10.0.1 开始；1.6.0 及更早的记录来自上游。WinUI 版（10.1.x）的记录在 `winui` 分支。
+本分支（NCC-1701-A/DiscImageStudio）的版本从 10.0.1 开始；1.6.0 及更早的记录来自上游。WinUI 版（10.1.x）的记录在 `winui/10.1` 分支。
 
-This fork's versions start at 10.0.1; entries for 1.6.0 and earlier come from upstream. The WinUI edition (10.1.x) is recorded on the `winui` branch.
+This fork's versions start at 10.0.1; entries for 1.6.0 and earlier come from upstream. The WinUI edition (10.1.x) is recorded on the `winui/10.1` branch.
 
 ## [11.1.4] - 2026-11-28
 

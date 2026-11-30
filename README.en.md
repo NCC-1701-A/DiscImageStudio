@@ -30,7 +30,7 @@ This is a fork of [JiaFeiMiao-K-Cat/DiscImageStudio](https://github.com/JiaFeiMi
 | Edition | Branch | UI | Status |
 | --- | --- | --- | --- |
 | **11.1.4** | [`main`](https://github.com/NCC-1701-A/DiscImageStudio/tree/main) | WPF (Windows 10 style rewrite) | Burn-tested on Windows 11 with a real recorder |
-| **10.1.13** | [`winui`](https://github.com/NCC-1701-A/DiscImageStudio/tree/winui) | WinUI 3; UI rewritten, features identical to 11.1.4 | Preview; installs side by side with 11.1.4 |
+| **10.1.13** | [`winui/10.1`](https://github.com/NCC-1701-A/DiscImageStudio/tree/winui/10.1) | WinUI 3; UI rewritten, features identical to 11.1.4 | Preview; installs side by side with 11.1.4 |
 
 Installers are on the [Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases) page. Both editions share settings, projects and caches (`%LOCALAPPDATA%\DiscImageStudio`).
 

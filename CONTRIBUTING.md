@@ -9,7 +9,7 @@
 | 分支 | 版本 | 说明 |
 | --- | --- | --- |
 | `main` | 11.x | WPF 版，CD-TEXT、CD Extra 等功能在这里开发 |
-| `winui` | 10.1.x | WinUI 3 版，只重写界面，引用 `main` 的共享代码；功能改动请先进 `main`，再合并到 `winui` |
+| `winui/10.1` | 10.1.x | WinUI 3 版，只重写界面，引用 `main` 的共享代码；功能改动请先进 `main`，再合并到 `winui/10.1` |
 
 - 版本号：每次发布递增最后一位；新功能递增中间一位。WinUI 版保持 10.1.x，不随 WPF 版改大版本。
 - 只与界面有关的改动，在 WinUI 版里不要改动共享的非界面代码（`DiscImageStudio.App` 的 ViewModel、Services 等）。
@@ -45,7 +45,7 @@ dotnet build DiscImageStudio.slnx --configuration Release
 dotnet run --project src/DiscImageStudio.App --configuration Release
 ```
 
-安装程序（`DiscImageStudio-*-Setup.exe`）由 `packaging/setup` 构建，WinUI 版的安装程序由 `winui` 分支的 `.github/workflows/winui.yml` 在 GitHub Actions 上构建、安装、启动检查并卸载。
+安装程序（`DiscImageStudio-*-Setup.exe`）由 `packaging/setup` 构建，WinUI 版的安装程序由 `winui/10.1` 分支的 `.github/workflows/winui.yml` 在 GitHub Actions 上构建、安装、启动检查并卸载。
 
 ## 模块边界
 
