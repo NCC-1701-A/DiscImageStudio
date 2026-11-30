@@ -1,11 +1,8 @@
 name: release
 
+# This fork publishes its releases by hand (installers built with packaging/setup), so the
+# upstream automatic release on version changes is off; run it manually if ever needed.
 on:
-  push:
-    branches: [main]
-    paths:
-      - Directory.Build.props
-      - CHANGELOG.md
   workflow_dispatch:
 
 permissions:
