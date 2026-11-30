@@ -30,7 +30,7 @@ This is a fork of [JiaFeiMiao-K-Cat/DiscImageStudio](https://github.com/JiaFeiMi
 | Edition | Branch | UI | Status |
 | --- | --- | --- | --- |
 | **11.1.4** | [`main`](https://github.com/NCC-1701-A/DiscImageStudio/tree/main) | WPF (Windows 10 style rewrite) | Burn-tested on Windows 11 with a real recorder |
-| **10.1.13** | [`winui/10.1`](https://github.com/NCC-1701-A/DiscImageStudio/tree/winui/10.1) | WinUI 3; UI rewritten, features identical to 11.1.4 | Preview; installs side by side with 11.1.4 |
+| **10.1.14** | [`winui/10.1`](https://github.com/NCC-1701-A/DiscImageStudio/tree/winui/10.1) | WinUI 3; UI rewritten, features identical to 11.1.4 | Preview; installs side by side with 11.1.4 |
 
 Installers are on the [Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases) page. Both editions share settings, projects and caches (`%LOCALAPPDATA%\DiscImageStudio`).
 
@@ -44,6 +44,30 @@ Main additions over upstream:
 - **Settings → Clean up**: see and delete caches, logs, interrupted burns and burn packages.
 - **Installer**: a Setup.exe with its own window and a choice of folder; the uninstaller can keep or delete data and lists burn packages.
 
+### Real-disc test
+
+A CD Extra burned on Windows 11 with a real recorder: Windows Media Player reads the CD-TEXT album, artist and track titles, and the picture is clearly visible on the disc.
+
+| CD-TEXT read back | The burned disc |
+| --- | --- |
+| ![Windows Media Player showing the album, artist and track titles of the burned disc](docs/images/fork/cdtext-wmp.png) | ![The burned disc surface](docs/images/fork/cdextra-disc.jpg) |
+
+### Both editions
+
+These screenshots are taken automatically on a GitHub Actions Windows machine (the `Screenshots` workflow on the `winui/10.1` branch); both editions open the same sample CD Extra project: a generated picture, three generated music tracks and English CD-TEXT. The machine's screen is 1024×768, so the pages use their narrow-window layout.
+
+| Page | 11.1.4 (WPF) | 10.1.14 (WinUI) |
+| --- | --- | --- |
+| Home | ![Home · WPF](docs/images/fork/wpf-home.png) | ![Home · WinUI](docs/images/fork/winui-home.png) |
+| Design | ![Design · WPF](docs/images/fork/wpf-design.png) | ![Design · WinUI](docs/images/fork/winui-design.png) |
+| Preview | ![Preview · WPF](docs/images/fork/wpf-preview.png) | ![Preview · WinUI](docs/images/fork/winui-preview.png) |
+| Export | ![Export · WPF](docs/images/fork/wpf-export.png) | ![Export · WinUI](docs/images/fork/winui-export.png) |
+| Burn | ![Burn · WPF](docs/images/fork/wpf-burn.png) | ![Burn · WinUI](docs/images/fork/winui-burn.png) |
+| Settings | ![Settings · WPF](docs/images/fork/wpf-settings.png) | ![Settings · WinUI](docs/images/fork/winui-settings.png) |
+
+The CD Extra window (WinUI edition):
+
+![The CD Extra window](docs/images/fork/winui-cdextra.png)
 **You are on the `winui/10.1` branch (10.1.x).** Build with `dotnet build src/DiscImageStudio.WinUI/DiscImageStudio.WinUI.csproj -c Release` (Windows and the .NET 10 SDK); running it needs the [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads) (x64). The installer is built by `.github/workflows/winui.yml` on GitHub Actions, which also installs it, runs a start-up check and uninstalls it.
 
 Note: the in-app "Check for updates" reads upstream's releases, so it will not announce new versions of this fork; watch this repository's Releases instead.
