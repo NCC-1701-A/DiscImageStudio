@@ -46,6 +46,7 @@ internal static class NativeSmoke
             checks.Add("the Home page loads");
             Require(window.HomePage!.TemplateCount == window.Shell.Home.Templates.Count && window.HomePage.TemplateCount > 0,
                 "Home shows every template card");
+            Require(!window.SidebarShown, "the project sidebar stays hidden on the home screen");
             Require(Ui.Icon(MahApps.Metro.IconPacks.PackIconLucideKind.Disc3, 16) is Microsoft.UI.Xaml.Shapes.Path,
                 "the WPF app's Lucide icons draw as WinUI paths");
             Require(Ui.FlipVertically("M1 2C3 4 5 -6 7 8L9 10") == "M1 -2C3 -4 5 6 7 -8L9 -10"
@@ -94,6 +95,15 @@ internal static class NativeSmoke
             await WaitAsync(() => window.ExportPage is { IsLoaded: true }, "the export page loads");
             checks.Add("the export page loads");
             Require(window.ExportPage!.Header.Children.Count == 2, "the export header carries the stage rail");
+            await WaitAsync(() => window.SidebarShown, "the project sidebar slides in beside a workspace page");
+            checks.Add("the project sidebar slides in beside a workspace page");
+            Require(window.SaveItem.IsLoaded && window.SaveItem.Label == DiscImageStudio.Localization.L.T("Xaml.Save")
+                && window.SaveItem.IsEnabled == window.Shell.SaveProjectCommand.CanExecute(null),
+                "the sidebar carries the Save entry, enabled with the save command");
+            window.SaveTrail.Play();
+            await WaitAsync(() => window.SaveTrail.IsPlaying, "the save trail runs around the project header");
+            await WaitAsync(() => !window.SaveTrail.IsPlaying, "the save trail finishes its single lap");
+            checks.Add("the save trail runs one lap around the project header");
             window.OpenCdExtraCommand.Execute(null);
             await WaitAsync(() => window.Modal.IsOpen && Pages.CdExtra.CdExtraCard.Shown is { IsLoaded: true },
                 "the CD Extra tool opens as a card over the window");

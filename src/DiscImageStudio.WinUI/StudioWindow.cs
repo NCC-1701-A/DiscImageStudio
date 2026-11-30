@@ -24,12 +24,28 @@ internal sealed class StudioWindow : Window
     private readonly AppSettingsStore _settingsStore;
     private readonly Grid _root = new();
     private readonly Border _pageHost = new();
-    private readonly Dictionary<Workspace, Button> _nav = new();
+    private readonly List<(Pages.Shell.SideNavItem Item, Workspace Workspace)> _nav = new();
     private AppSettings _settings;
     private readonly StudioDialogs _dialogs;
     private readonly Motion.ModalLayer _modal = new();
     private Pages.HomePage? _homePage;
-    private readonly StackPanel _sidebar = new() { Width = 220, Padding = new Thickness(8, 8, 8, 8), Spacing = 2 };
+    private const double SidebarWidth = 240;
+    private Border _sidebarBorder = null!;
+    private readonly Grid _sidebarGrid = new() { Margin = new Thickness(16, 0, 16, 0), Width = SidebarWidth - 33, HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly StackPanel _topNav = new() { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 16, 0, 0) };
+    private readonly Button _backHome = new() { Width = 32, Height = 32, Padding = new Thickness(0), BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _projectHeader = new() { Padding = new Thickness(6, 2, 6, 2), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, BorderThickness = new Thickness(0) };
+    private readonly TextBlock _projectName = new() { FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _projectFamily = new() { FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.Bold };
+    private readonly TextBlock _projectDirty = new() { FontSize = 11, Margin = new Thickness(6, 0, 0, 0), Visibility = Visibility.Collapsed };
+    private readonly Pages.Shell.ProjectSaveTrail _saveTrail = new();
+    private Pages.Shell.SideNavItem _navSave = null!;
+    private readonly Pages.Shell.DriveInfoCard _driveCard;
+    private readonly Motion.ConnectedSurface _driveDetailsSurface = new();
+    private readonly Border _driveDetailsDismiss = new() { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), Visibility = Visibility.Collapsed };
+    private Motion.FrameClock? _sidebarClock;
+    private bool? _sidebarOpen;
+    private int _sidebarVersion;
     private readonly Grid _contentRoot = new();
     private readonly Button _settingsButton = new();
     private readonly Border _settingsBackdrop = new();
@@ -102,9 +118,18 @@ internal sealed class StudioWindow : Window
         titleRow.Children.Add(_settingsButton);
         SetTitleBar(dragArea);
 
+        _driveCard = new Pages.Shell.DriveInfoCard(_shell.Drive);
+        BuildSidebarChrome();
         BuildSidebar();
         var pane = NativePalette.Gradient(pane: true);
-        pane.Child = _sidebar;
+        _sidebarBorder = pane;
+        pane.BorderBrush = Ui.Brush("DividerStrokeColorDefaultBrush");
+        pane.BorderThickness = new Thickness(0, 0, 1, 0);
+        pane.Width = SidebarWidth;
+        pane.Visibility = Visibility.Collapsed;
+        pane.Child = _sidebarGrid;
+        // ClipToBounds: the content keeps its full width and slides under the edge.
+        pane.SizeChanged += (_, e) => pane.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, e.NewSize.Width, e.NewSize.Height) };
 
         _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -153,6 +178,26 @@ internal sealed class StudioWindow : Window
         Grid.SetColumnSpan(_toasts, 2);
         _root.Children.Add(_toasts);
 
+        // Drive & disc details: a light-dismiss layer plus a surface that grows out of the
+        // sidebar drive card and folds back into it.
+        Grid.SetRow(_driveDetailsDismiss, 1);
+        Grid.SetColumnSpan(_driveDetailsDismiss, 2);
+        _driveDetailsDismiss.PointerPressed += (_, e) =>
+        {
+            _shell.Drive.IsDetailsOpen = false;
+            e.Handled = true;
+        };
+        _root.Children.Add(_driveDetailsDismiss);
+        _driveDetailsSurface.Content = new Pages.Shell.DriveDetailsPanel(_shell.Drive);
+        _driveDetailsSurface.HorizontalAlignment = HorizontalAlignment.Left;
+        _driveDetailsSurface.VerticalAlignment = VerticalAlignment.Bottom;
+        _driveDetailsSurface.Margin = new Thickness(SidebarWidth + 8, 0, 0, 16);
+        _driveDetailsSurface.OpenDuration = TimeSpan.FromMilliseconds(260);
+        _driveDetailsSurface.CloseDuration = TimeSpan.FromMilliseconds(200);
+        Grid.SetRow(_driveDetailsSurface, 1);
+        Grid.SetColumnSpan(_driveDetailsSurface, 2);
+        _root.Children.Add(_driveDetailsSurface);
+
         Grid.SetRowSpan(_modal, 2);
         Grid.SetColumnSpan(_modal, 2);
         _root.Children.Add(_modal);
@@ -160,29 +205,95 @@ internal sealed class StudioWindow : Window
         ApplyTheme(_settings.Theme);
 
         _shell.PropertyChanged += OnShellChanged;
+        _shell.Drive.PropertyChanged += OnDriveChanged;
+        _shell.ProjectSaved += PlayProjectSaveTrail;
+        _navSave.IsEnabled = _shell.SaveProjectCommand.CanExecute(null);
+        _shell.SaveProjectCommand.CanExecuteChanged += (_, _) => _navSave.IsEnabled = _shell.SaveProjectCommand.CanExecute(null);
+        _root.PreviewKeyDown += OnPreviewKeyDown;
         L.LanguageChanged += OnLanguageChanged;
         ShowPage(_shell.CurrentWorkspace);
         UpdateDockVisibility();
+        UpdateProjectHeader();
         _root.Loaded += (_, _) =>
         {
             DesktopStartupLog.WindowLoaded();
             _shell.MarkWindowLoaded();
+            _shell.Drive.Start();
         };
-        Closed += (_, _) => L.LanguageChanged -= OnLanguageChanged;
+        Closed += (_, _) =>
+        {
+            L.LanguageChanged -= OnLanguageChanged;
+            _shell.Drive.OnWindowClosed();
+            _shell.LivePreview.OnWindowClosed();
+            _shell.Design.OnWindowClosed();
+            _shell.Calibration.OnWindowClosed();
+        };
     }
 
+    /// <summary>The WPF sidebar's fixed parts: the project header (back-home button, name with
+    /// family badge and unsaved mark, the save trail over it) and the drive card at the bottom.
+    /// Built once; the labelled entries are rebuilt on a language switch.</summary>
+    private void BuildSidebarChrome()
+    {
+        _sidebarGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        _sidebarGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _sidebarGrid.Children.Add(_topNav);
+        _driveCard.Margin = new Thickness(0, 0, 0, 16);
+        _driveCard.Visibility = Visibility.Collapsed;
+        Grid.SetRow(_driveCard, 1);
+        _sidebarGrid.Children.Add(_driveCard);
+
+        _backHome.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        _backHome.Content = Ui.Icon(MahApps.Metro.IconPacks.PackIconLucideKind.ChevronLeft, 17, Ui.Brush("TextFillColorSecondaryBrush"));
+        _backHome.Click += (_, _) => { if (_shell.BackHomeCommand.CanExecute(null)) _shell.BackHomeCommand.Execute(null); };
+        _projectHeader.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        _projectHeader.Click += (_, _) => _ = _shell.EditProjectCommand.ExecuteAsync(null);
+        var headerText = new StackPanel();
+        headerText.Children.Add(_projectName);
+        var meta = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
+        meta.Children.Add(new Border { Padding = new Thickness(5, 1, 5, 1), CornerRadius = new CornerRadius(2), Background = Ui.Brush("ControlFillColorTertiaryBrush"), Child = _projectFamily });
+        _projectFamily.Foreground = Ui.Brush("TextFillColorSecondaryBrush");
+        _projectDirty.Foreground = Ui.Brush("SystemFillColorCautionBrush");
+        _projectDirty.VerticalAlignment = VerticalAlignment.Center;
+        meta.Children.Add(_projectDirty);
+        headerText.Children.Add(meta);
+        _projectHeader.Content = headerText;
+        var headerHost = new Grid { Margin = new Thickness(8, 0, 0, 0) };
+        headerHost.Children.Add(_projectHeader);
+        // Saved acknowledgement: one solid line segment runs a single lap around the header.
+        headerHost.Children.Add(_saveTrail);
+        var header = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        header.Children.Add(_backHome);
+        Grid.SetColumn(headerHost, 1);
+        header.Children.Add(headerHost);
+        _topNav.Children.Add(header);
+    }
+
+    /// <summary>The WPF sidebar entries in their order: Save, then the disc-making group
+    /// (design, export, burn) and the calibration group (preview, calibration).</summary>
     private void BuildSidebar()
     {
+        while (_topNav.Children.Count > 1) _topNav.Children.RemoveAt(1);
         _nav.Clear();
-        _sidebar.Children.Clear();
-        _sidebar.Children.Add(NavButton(L.T("Xaml.BackToHome"), Workspace.Home));
-        _sidebar.Children.Add(Group(L.T("Xaml.GroupDiscMaking")));
-        _sidebar.Children.Add(NavButton(L.T("Xaml.Design"), Workspace.Design));
-        _sidebar.Children.Add(NavButton(L.T("Xaml.Export"), Workspace.Export));
-        _sidebar.Children.Add(NavButton(L.T("Xaml.Burn"), Workspace.Burn));
-        _sidebar.Children.Add(Group(L.T("Xaml.GroupCalibration")));
-        _sidebar.Children.Add(NavButton(L.T("Xaml.Preview"), Workspace.Preview));
-        _sidebar.Children.Add(NavButton(L.T("Xaml.Calibration"), Workspace.Calibration));
+        string back = L.T("Xaml.BackToHome");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_backHome, back);
+        ToolTipService.SetToolTip(_backHome, back);
+        ToolTipService.SetToolTip(_projectHeader, L.T("Xaml.ProjectSettings"));
+        _projectDirty.Text = L.T("Xaml.Unsaved");
+        bool saveEnabled = _navSave?.IsEnabled ?? true;
+        _navSave = new Pages.Shell.SideNavItem(MahApps.Metro.IconPacks.PackIconLucideKind.Save, L.T("Xaml.Save")) { IsEnabled = saveEnabled };
+        _navSave.Activated += () => { if (_shell.SaveProjectCommand.CanExecute(null)) _shell.SaveProjectCommand.Execute(null); };
+        _topNav.Children.Add(_navSave);
+        _topNav.Children.Add(Group(L.T("Xaml.GroupDiscMaking"), 6));
+        _topNav.Children.Add(NavItem(MahApps.Metro.IconPacks.PackIconLucideKind.Palette, L.T("Xaml.Design"), Workspace.Design));
+        _topNav.Children.Add(NavItem(MahApps.Metro.IconPacks.PackIconLucideKind.FileDown, L.T("Xaml.Export"), Workspace.Export));
+        _topNav.Children.Add(NavItem(MahApps.Metro.IconPacks.PackIconLucideKind.Flame, L.T("Xaml.Burn"), Workspace.Burn));
+        _topNav.Children.Add(Group(L.T("Xaml.GroupCalibration"), 14));
+        _topNav.Children.Add(NavItem(MahApps.Metro.IconPacks.PackIconLucideKind.Eye, L.T("Xaml.Preview"), Workspace.Preview));
+        _topNav.Children.Add(NavItem(MahApps.Metro.IconPacks.PackIconLucideKind.Crosshair, L.T("Xaml.Calibration"), Workspace.Calibration));
+        UpdateNavActive();
     }
 
     /// <summary>The UI is built in code, so a language switch rebuilds the chrome and the pages
@@ -210,39 +321,204 @@ internal sealed class StudioWindow : Window
             _ => ElementTheme.Default,
         };
 
-    private static TextBlock Group(string text) => new()
+    private static TextBlock Group(string text, double top) => new()
     {
         Text = text,
-        Margin = new Thickness(12, 16, 0, 4),
-        Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
-        Opacity = 0.7,
+        FontSize = 11,
+        Margin = new Thickness(12, top, 0, 4),
+        Foreground = Ui.Brush("TextFillColorTertiaryBrush"),
     };
 
-    private Button NavButton(string text, Workspace workspace)
+    private Pages.Shell.SideNavItem NavItem(MahApps.Metro.IconPacks.PackIconLucideKind icon, string text, Workspace workspace)
     {
-        var button = new Button
-        {
-            Content = text,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(12, 8, 12, 8),
-        };
-        button.Click += (_, _) =>
-        {
-            if (workspace == Workspace.Home) _shell.BackHomeCommand.Execute(null);
-            else _shell.NavigateCommand.Execute(workspace);
-        };
-        _nav[workspace] = button;
-        return button;
+        var item = new Pages.Shell.SideNavItem(icon, text);
+        item.Activated += () => _shell.NavigateTo(workspace);
+        _nav.Add((item, workspace));
+        return item;
+    }
+
+    private void UpdateNavActive()
+    {
+        Workspace active = _shell.CurrentWorkspace == Workspace.CalibrationBurn ? Workspace.Calibration : _shell.CurrentWorkspace;
+        foreach ((Pages.Shell.SideNavItem item, Workspace workspace) in _nav) item.IsActive = workspace == active;
     }
 
     private void OnShellChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ShellViewModel.CurrentWorkspace)) ShowPage(_shell.CurrentWorkspace);
+        if (e.PropertyName is nameof(ShellViewModel.CurrentWorkspace) or nameof(ShellViewModel.IsProjectOpen)
+            or nameof(ShellViewModel.IsDirty) or nameof(ShellViewModel.CurrentProject))
+        {
+            UpdateNavActive();
+            UpdateProjectHeader();
+        }
         if (e.PropertyName is nameof(ShellViewModel.IsJobDockVisible) or nameof(ShellViewModel.CurrentWorkspace) or nameof(ShellViewModel.IsJobRunning))
             UpdateDockVisibility();
+    }
+
+    // ---- Sidebar (WPF MainWindow: SetSidebarOpen, UpdateProjectHeader, drive card) ----
+
+    private void UpdateProjectHeader()
+    {
+        SetSidebarOpen(_shell.IsProjectMode);
+        UpdateDriveCardVisibility();
+        if (!_shell.IsProjectOpen) return;
+        _projectName.Text = _shell.CurrentProject!.Name;
+        _projectFamily.Text = _shell.CurrentProject.FamilyLabel;
+        _projectDirty.Visibility = _shell.IsDirty ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>The project sidebar slides in from the window edge when a project opens and back
+    /// out when returning home. Its width runs from the width on screen, so a quick
+    /// home → project → home reverses smoothly (260 ms in, 200 ms out, scaled by the distance
+    /// left, at least 90 ms).</summary>
+    private void SetSidebarOpen(bool open)
+    {
+        if (_sidebarOpen == open) return;
+        bool first = _sidebarOpen is null;
+        _sidebarOpen = open;
+        int version = ++_sidebarVersion;
+        double from = _sidebarBorder.Visibility == Visibility.Visible ? _sidebarBorder.ActualWidth : 0;
+        double to = open ? SidebarWidth : 0;
+        _sidebarClock ??= new Motion.FrameClock(from, v => _sidebarBorder.Width = v);
+        if (open) _sidebarBorder.Visibility = Visibility.Visible;
+        if (first || !Motion.StudioTiming.Enabled || _root.XamlRoot is null || Math.Abs(from - to) < 0.5)
+        {
+            _sidebarClock.Snap(to);
+            _sidebarBorder.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            return;
+        }
+        _sidebarClock.Snap(from);
+        double distance = Math.Abs(to - from) / SidebarWidth;
+        _sidebarClock.Run(to, TimeSpan.FromMilliseconds(Math.Max(90, (open ? 260 : 200) * distance)),
+            open ? Motion.StudioTiming.EaseOut : Motion.StudioTiming.EaseIn, () =>
+            {
+                if (version == _sidebarVersion && !open) _sidebarBorder.Visibility = Visibility.Collapsed;
+            });
+    }
+
+    internal bool SidebarShown => _sidebarBorder.Visibility == Visibility.Visible && _sidebarBorder.ActualWidth >= SidebarWidth - 0.5;
+
+    internal Pages.Shell.SideNavItem SaveItem => _navSave;
+
+    internal Pages.Shell.ProjectSaveTrail SaveTrail => _saveTrail;
+
+    /// <summary>A successful save acknowledges on the project header itself; if the header is
+    /// not on screen the lap is simply skipped.</summary>
+    private void PlayProjectSaveTrail()
+    {
+        if (!_shell.IsProjectOpen || _sidebarBorder.Visibility != Visibility.Visible) return;
+        _saveTrail.Play();
+    }
+
+    /// <summary>The drive module is a project-mode surface: hidden before a project opens and
+    /// when no recorder is present.</summary>
+    private void UpdateDriveCardVisibility()
+    {
+        bool visible = _shell.IsProjectMode && _shell.Drive.HasDrive;
+        _driveCard.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        if (!visible) _shell.Drive.IsDetailsOpen = false;
+        SyncDriveDetails();
+    }
+
+    private void OnDriveChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(OpticalDriveViewModel.HasDrive)) UpdateDriveCardVisibility();
+        if (e.PropertyName == nameof(OpticalDriveViewModel.IsDetailsOpen)) SyncDriveDetails();
+    }
+
+    private void SyncDriveDetails()
+    {
+        bool open = _shell.Drive.IsDetailsOpen && _driveCard.Visibility == Visibility.Visible;
+        if (open == _driveDetailsSurface.IsOpen) return;
+        if (open)
+        {
+            _driveDetailsDismiss.Visibility = Visibility.Visible;
+            _driveDetailsSurface.Open(() => _driveCard.Anchor);
+        }
+        else
+        {
+            _driveDetailsDismiss.Visibility = Visibility.Collapsed;
+            _driveDetailsSurface.Close();
+        }
+    }
+
+    // ---- Keyboard (WPF MainWindow_PreviewKeyDown) ----
+
+    private static bool IsDown(Windows.System.VirtualKey key)
+        => Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+
+    private void OnPreviewKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        bool control = IsDown(Windows.System.VirtualKey.Control);
+        bool shift = IsDown(Windows.System.VirtualKey.Shift);
+        bool alt = IsDown(Windows.System.VirtualKey.Menu);
+        bool controlOnly = control && !shift && !alt;
+        Windows.System.VirtualKey key = e.Key;
+        const Windows.System.VirtualKey Comma = (Windows.System.VirtualKey)188;
+        if (_settingsPage is { IsActiveSession: true } settings)
+        {
+            // Settings own the keyboard: Ctrl+, leaves it (Escape is the page's own); workspace
+            // shortcuts must not act on the page hidden underneath.
+            if (key == Comma && controlOnly)
+            {
+                e.Handled = true;
+                settings.RequestClose();
+            }
+            else if (controlOnly && key is not (Windows.System.VirtualKey.C or Windows.System.VirtualKey.V
+                or Windows.System.VirtualKey.X or Windows.System.VirtualKey.A or Windows.System.VirtualKey.Z))
+            {
+                e.Handled = true;
+            }
+            return;
+        }
+        if (key == Windows.System.VirtualKey.Escape && _shell.Drive.IsDetailsOpen && !_modal.IsOpen)
+        {
+            e.Handled = true;
+            _shell.Drive.IsDetailsOpen = false;
+            _driveCard.Anchor.Focus(FocusState.Keyboard);
+            return;
+        }
+        // A modal card owns the keyboard surface; no save/settings shortcuts behind it.
+        if (_modal.IsOpen) return;
+        if (key == Comma && controlOnly)
+        {
+            e.Handled = true;
+            _ = OpenSettingsAsync();
+            return;
+        }
+        // Ctrl+1..5 switch workspaces in sidebar order (design, export, burn, preview, calibration).
+        if (controlOnly)
+        {
+            Workspace? target = key switch
+            {
+                Windows.System.VirtualKey.Number1 or Windows.System.VirtualKey.NumberPad1 => Workspace.Design,
+                Windows.System.VirtualKey.Number2 or Windows.System.VirtualKey.NumberPad2 => Workspace.Export,
+                Windows.System.VirtualKey.Number3 or Windows.System.VirtualKey.NumberPad3 => Workspace.Burn,
+                Windows.System.VirtualKey.Number4 or Windows.System.VirtualKey.NumberPad4 => Workspace.Preview,
+                Windows.System.VirtualKey.Number5 or Windows.System.VirtualKey.NumberPad5 => Workspace.Calibration,
+                _ => null,
+            };
+            if (target is { } workspace)
+            {
+                e.Handled = true;
+                _shell.NavigateTo(workspace);
+                return;
+            }
+        }
+        if (key == Windows.System.VirtualKey.S && control && !alt)
+        {
+            if (_shell.CurrentWorkspace is Workspace.Calibration or Workspace.CalibrationBurn)
+            {
+                e.Handled = true;
+                if (_shell.Calibration.SaveSessionCommand.CanExecute(null)) _shell.Calibration.SaveSessionCommand.Execute(null);
+            }
+            else if (_shell.IsProjectOpen)
+            {
+                e.Handled = true;
+                _ = shift ? _shell.SaveProjectAsCommand.ExecuteAsync(null) : _shell.SaveProjectCommand.ExecuteAsync(null);
+            }
+        }
     }
 
     private void UpdateDockVisibility()
@@ -257,8 +533,6 @@ internal sealed class StudioWindow : Window
     private void ShowPage(Workspace workspace)
     {
         ShownWorkspace = workspace;
-        foreach ((Workspace key, Button button) in _nav)
-            button.FontWeight = key == workspace ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
         UIElement page = workspace == Workspace.Home
             ? _homePage ??= new Pages.HomePage(_shell.Home)
             : workspace == Workspace.Design
