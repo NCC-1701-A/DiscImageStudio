@@ -855,9 +855,10 @@ internal sealed class StudioWindow : Window
                 PitchCubic: ParameterParser.ParseDouble(state.CdPitchCubic, "CD 轨距三次项"),
                 UsableSectors: state.GetUsableSectors(OpticalDiscFamily.CompactDisc));
             parameters.Validate();
-            string? composite = _shell.Export.HasLayers ? await _shell.Design.EnsureExportCompositeAsync() : null;
-            await Pages.CdExtra.CdExtraCard.ShowAsync(composite, parameters, state.Tone, state.CdText, state.CdTrackTexts,
-                _modal, FileDialogOwner, _dialogs, WinRT.Interop.WindowNative.GetWindowHandle(this));
+            // The full-size composite is rendered when a package is prepared, not before the card opens.
+            await Pages.CdExtra.CdExtraCard.ShowAsync(null, parameters, state.Tone, state.CdText, state.CdTrackTexts,
+                _modal, FileDialogOwner, _dialogs, WinRT.Interop.WindowNative.GetWindowHandle(this),
+                _shell.Export.HasLayers ? _shell.Design.EnsureExportCompositeAsync : null);
         }
         catch (Exception e) { _shell.ShowValidationError(e); }
     }

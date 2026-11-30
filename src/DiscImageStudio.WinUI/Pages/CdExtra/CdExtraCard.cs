@@ -36,7 +36,10 @@ internal sealed class CdExtraCard : UserControl
     internal const double CardWidth = 960;
     internal const double CardHeight = 712;
 
-    private readonly string? _artwork;
+    private string? _artwork;
+    /// <summary>Renders the project's full-size picture when a package is first prepared: the
+    /// 8192 px composite takes seconds, so the card opens without it.</summary>
+    private Func<Task<string>>? _artworkSource;
     private readonly CdDiscParameters _geometry;
     private readonly ToneProfile _tone;
     private readonly ObservableCollection<string> _music = [];
@@ -170,9 +173,11 @@ internal sealed class CdExtraCard : UserControl
     /// over the window and the task completes when it has closed.</summary>
     internal static Task ShowAsync(string? artwork, CdDiscParameters geometry, ToneProfile tone, ProjectCdText? projectCdText,
         IReadOnlyDictionary<string, CdTextTrack>? projectTrackTexts, ModalLayer layer, Func<System.Windows.Window> owner,
-        Services.StudioDialogs dialogs, IntPtr mainWindow)
+        Services.StudioDialogs dialogs, IntPtr mainWindow, Func<Task<string>>? artworkSource = null)
     {
         var card = new CdExtraCard(artwork, geometry, tone, projectCdText, projectTrackTexts, owner, dialogs, layer);
+        card._artworkSource = artworkSource;
+        if (artworkSource is not null) card._summary.Text = "使用当前工程的图案与影调。";
         card._deviceHook = DeviceChangeHook.Attach(mainWindow, card.OnDeviceChange);
         // Escape asks the card: a running task keeps it open, like the WPF Closing handler.
         layer.EscapePressed = () =>
@@ -868,7 +873,7 @@ internal sealed class CdExtraCard : UserControl
 
     private async Task PrepareAsync()
     {
-        if (_artwork is null) { Append("请先在设计页导入图案。"); return; }
+        if (_artwork is null && _artworkSource is null) { Append("请先在设计页导入图案。"); return; }
         if (_cdTextCheck.IsChecked == true && !await ConfirmCdTextIssuesAsync()) return;
         OpenFolderDialog dialog = new() { Title = "选择刻录包的保存目录（将在其中新建子目录）" };
         if (dialog.ShowDialog(_owner()) != true) return;
@@ -883,10 +888,15 @@ internal sealed class CdExtraCard : UserControl
             catch (CdTextTooLongException e) { Append($"CD-TEXT 文字太长：需要 {e.Packs} 个数据包，一张盘最多 {CdTextPacks.MaximumTextPacks} 个。"); return; }
         }
         string destination = Path.Combine(dialog.FolderName, "CDExtra-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N")[..6]);
-        string artwork = _artwork;
         await RunAsync("准备刻录包", async (token, status) =>
         {
             IProgress<string> progress = new Progress<string>(Append);
+            if (_artwork is null)
+            {
+                Append("正在生成当前工程的图案…");
+                _artwork = await _artworkSource!();
+            }
+            string artwork = _artwork;
             var package = await StaWorker.RunAsync(() => CdExtraPackage.Create(destination, artwork, music,
                 _geometry, _tone, progress.Report, token, status, cdText, gaps));
             SetPackage(destination, package);
