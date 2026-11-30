@@ -30,7 +30,7 @@ Disc Image Studio 是一个多平台的光盘盘面图像生成与刻录工具�
 | 版本 | 分支 | 界面 | 状态 |
 | --- | --- | --- | --- |
 | **11.1.4** | [`main`](https://github.com/NCC-1701-A/DiscImageStudio/tree/main) | WPF（Windows 10 风格重写） | 已在 Windows 11 + 刻录机上实刻验证 |
-| **10.1.13** | [`winui/10.1`](https://github.com/NCC-1701-A/DiscImageStudio/tree/winui/10.1) | WinUI 3，只重写界面，功能与 11.1.4 相同 | 测试版，可与 11.1.4 同时安装 |
+| **10.1.14** | [`winui/10.1`](https://github.com/NCC-1701-A/DiscImageStudio/tree/winui/10.1) | WinUI 3，只重写界面，功能与 11.1.4 相同 | 测试版，可与 11.1.4 同时安装 |
 
 下载安装程序：[Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases)。两个版本共用设置、工程和缓存（`%LOCALAPPDATA%\DiscImageStudio`）。
 
@@ -43,6 +43,31 @@ Disc Image Studio 是一个多平台的光盘盘面图像生成与刻录工具�
 - **断点续写**：图案区段刻录中断后可以接着写，并完整读回校验。
 - **设置 → 清理**：查看并删除缓存、日志、刻录断点和刻录包。
 - **安装程序**：带安装界面的 Setup.exe，可选安装位置；卸载程序可选择是否删除数据，并会列出刻录包。
+
+### 实测
+
+在 Windows 11 和一台刻录机上实刻的 CD Extra：Windows 媒体播放器读出了 CD-TEXT 的专辑名、艺术家和曲名，盘面图案清晰可见。
+
+| CD-TEXT 读回 | 盘面实拍 |
+| --- | --- |
+| ![Windows 媒体播放器显示刻录光盘的专辑、艺术家和曲名](docs/images/fork/cdtext-wmp.png) | ![刻录完成后的盘面实拍](docs/images/fork/cdextra-disc.jpg) |
+
+### 两个版本的界面
+
+下面的截图在 GitHub Actions 的 Windows 虚拟机上自动拍摄（`winui/10.1` 分支的 `Screenshots` 工作流），两边打开的是同一个示例 CD Extra 工程：程序生成的图案、三段生成的音乐和英文 CD-TEXT。虚拟机屏幕是 1024×768，所以页面用的是窄窗口布局。
+
+| 页面 | 11.1.4（WPF） | 10.1.14（WinUI） |
+| --- | --- | --- |
+| 主页 | ![主页 · WPF](docs/images/fork/wpf-home.png) | ![主页 · WinUI](docs/images/fork/winui-home.png) |
+| 设计 | ![设计 · WPF](docs/images/fork/wpf-design.png) | ![设计 · WinUI](docs/images/fork/winui-design.png) |
+| 预览 | ![预览 · WPF](docs/images/fork/wpf-preview.png) | ![预览 · WinUI](docs/images/fork/winui-preview.png) |
+| 导出 | ![导出 · WPF](docs/images/fork/wpf-export.png) | ![导出 · WinUI](docs/images/fork/winui-export.png) |
+| 刻录 | ![刻录 · WPF](docs/images/fork/wpf-burn.png) | ![刻录 · WinUI](docs/images/fork/winui-burn.png) |
+| 设置 | ![设置 · WPF](docs/images/fork/wpf-settings.png) | ![设置 · WinUI](docs/images/fork/winui-settings.png) |
+
+CD Extra 窗口（WinUI 版）：
+
+![CD Extra 窗口](docs/images/fork/winui-cdextra.png)
 
 注意：应用内的「检查更新」读取的是上游仓库的发布，不会提示本分支的新版本，请关注本仓库的 Releases。
 
