@@ -29,7 +29,7 @@ internal sealed class BurnPage : UserControl
         Button back = PageChrome.CommandButton(L.T("Standalone.ReturnToCalibration"), vm.NavigateCommand, Workspace.Calibration);
         _bind.On(vm, () => back.IsEnabled = vm.IsSetupEnabled, nameof(BurnViewModel.IsSetupEnabled));
         PageChrome.Show(back, vm.UseCalibrationPattern);
-        Header = PageChrome.PageHeader(_bind, vm.PageTitle, L.T("Xaml.StreamDataDirectlyToABlankDiscWithoutFirst"),
+        Header = PageChrome.PageHeader(_bind, vm.PageTitle, L.T("Xaml.StreamDataDirectlyToDisc"),
             vm.NavigateCommand, () => vm.PageWorkspace, () => shell.IsProjectMode, back,
             vm, () => vm.FamilyLabel, nameof(BurnViewModel.FamilyLabel));
         _bind.On(shell, () => PageChrome.RefreshStages(Header), nameof(ShellViewModel.IsProjectMode));
@@ -230,11 +230,27 @@ internal sealed class BurnPage : UserControl
         stack.Children.Add(head);
         stack.Children.Add(new TextBlock
         {
-            Text = L.T("Xaml.StreamingRequiresBlankMediaInterruptionsPowerLossOrInsufficient"),
+            Text = L.T("Xaml.StreamingBurnInterruptionWarning"),
             TextWrapping = TextWrapping.Wrap,
             Foreground = Ui.Brush("SystemFillColorCautionBrush"),
         });
-        CheckBox confirm = PageChrome.Check(_bind, L.T("Xaml.IHaveInsertedTheCorrectBlankDisc"), vm, nameof(BurnViewModel.ConfirmChecked),
+        // As the WPF BurnView (upstream 1.7.0): a Blu-ray note, then the eject option.
+        var bluRayNote = new TextBlock
+        {
+            Text = L.T("Xaml.BluRayStreamingMedia"),
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = Ui.Brush("SystemFillColorCautionBrush"),
+            Margin = new Thickness(0, 6, 0, 0),
+        };
+        _bind.On(vm, () => bluRayNote.Visibility = vm.IsBluRayBurn ? Visibility.Visible : Visibility.Collapsed,
+            nameof(BurnViewModel.IsBluRayBurn));
+        stack.Children.Add(bluRayNote);
+        CheckBox eject = PageChrome.Check(_bind, L.T("Xaml.EjectDiscAfterBurn"), vm, nameof(BurnViewModel.EjectOnSuccess),
+            () => vm.EjectOnSuccess, v => vm.EjectOnSuccess = v);
+        eject.Margin = new Thickness(0, 14, 0, 0);
+        _bind.On(vm, () => eject.IsEnabled = vm.IsSetupEnabled, nameof(BurnViewModel.IsSetupEnabled));
+        stack.Children.Add(eject);
+        CheckBox confirm = PageChrome.Check(_bind, L.T("Xaml.IHaveInsertedTheCorrectDisc"), vm, nameof(BurnViewModel.ConfirmChecked),
             () => vm.ConfirmChecked, v => vm.ConfirmChecked = v);
         confirm.Margin = new Thickness(0, 14, 0, 0);
         _bind.On(vm, () => confirm.IsEnabled = vm.IsSetupEnabled, nameof(BurnViewModel.IsSetupEnabled));

@@ -1,6 +1,7 @@
 using DiscImageStudio.Localization;
 using System.ComponentModel;
 using System.IO;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DiscImageStudio.BluRay;
@@ -79,6 +80,9 @@ public partial class BurnViewModel : ObservableObject
     // user has to opt in explicitly before IMAPI is allowed to overwrite the disc.
     [ObservableProperty]
     private bool _allowRewritableOverwrite;
+
+    [ObservableProperty]
+    private bool _ejectOnSuccess;
 
     [ObservableProperty]
     private bool _isBurnRunning;
@@ -658,6 +662,7 @@ public partial class BurnViewModel : ObservableObject
             int preparationRevision = _burnPreparationRevision;
             OpticalBurnMediaKind mediaKind = CurrentMediaKind;
             BurnWriteSpeedOption selectedWriteSpeed = SelectedSpeed ?? BurnWriteSpeedOption.Automatic;
+            bool ejectOnSuccess = EjectOnSuccess;
             OpticalBurnRequest? request = null;
             CdExtraBurnRequest? cdExtraRequest = null;
             CdTextAlbum? cdTextAlbum = null;
@@ -666,6 +671,7 @@ public partial class BurnViewModel : ObservableObject
             OpticalMediaCapacity capacity = await _opticalDiscBurner.GetMediaCapacityAsync(device.Id, mediaKind);
             if (preparationRevision != _burnPreparationRevision || !ConfirmChecked)
                 return;
+            BluRayRewritablePreparation? bluRayPreparation = capacity.BluRayRewritablePreparation;
             if (calibration)
             {
                 CalibrationTarget target = _shell.Calibration.Target
@@ -683,11 +689,11 @@ public partial class BurnViewModel : ObservableObject
                 }
 
                 request = CreateCalibrationBurnRequest(target, interleave, device.Id, selectedWriteSpeed.Speed,
-                    capacity.WritableSectors, AllowRewritableOverwrite);
+                    capacity.WritableSectors, AllowRewritableOverwrite, bluRayPreparation);
                 string family = target.Parameters.Kind switch
                 {
                     CalibrationDiscKind.Dvd => "DVD",
-                    CalibrationDiscKind.BluRay => "BD",
+                    CalibrationDiscKind.BluRay => bluRayPreparation is null ? "BD" : "BD-RE",
                     _ => "CD",
                 };
                 contentDescription = L.F($"{family} 标定图案 · {target.Id[..8]}")
@@ -713,21 +719,11 @@ public partial class BurnViewModel : ObservableObject
                         filesAtOuterRing: dataDirectory.Length != 0 && _state.BdFilesAtOuterRing);
                     ToneProfile tone = _state.BluRayTone;
                     bool invert = _state.BdInvertMapping;
-                    request = new OpticalBurnRequest(
-                        device.Id,
-                        OpticalBurnMediaKind.BluRayData,
-                        plan.ContentLength,
-                        (output, cancellationToken) =>
-                        {
-                            BluRayGray8Raster raster = BluRayImageLoader.Load(
-                                compositePath, tone, cancellationToken);
-                            BluRayImagePayloadMapping mapping = new(
-                                disc, raster, new BluRayRunLengthMapping(invert), imageOuterRadiusMm);
-                            BluRayIsoGenerator.GenerateToStream(
-                                output, plan, mapping, progress: null, cancellationToken);
-                        },
-                        selectedWriteSpeed.Speed);
-                    contentDescription = L.F($"BD-R · {disc.OutputSectors} 扇区")
+                    request = CreateBluRayBurnRequest(compositePath, plan, imageOuterRadiusMm,
+                        tone, invert, device.Id, selectedWriteSpeed.Speed, bluRayPreparation);
+                    contentDescription = (bluRayPreparation is null
+                            ? L.F($"BD-R · {disc.OutputSectors} 扇区")
+                            : L.Format("Burn.BdReSectors", disc.OutputSectors))
                         + $" · {plan.ContentLength / (1024.0 * 1024.0):F1} MiB"
                         + L.F($" · 绘图 LBA {plan.DrawingStartSector}–{plan.DrawingEndSectorExclusive - 1}")
                         + (plan.HasFileSystem ? L.F($" · 文件：{(_state.BdFilesAtOuterRing ? L.T("外圈") : L.T("内圈"))}") : string.Empty)
@@ -846,13 +842,18 @@ public partial class BurnViewModel : ObservableObject
             if (cdTextRequested)
                 contentDescription += Environment.NewLine + L.F($"CD-TEXT：{cdTextAlbum!.Title ?? cdTextAlbum.Tracks[0].Title}（按 SAO 写入导入区，刻录后读回核对）");
 
+            if (request is not null) request = request with { EjectOnSuccess = ejectOnSuccess };
+            if (cdExtraRequest is not null) cdExtraRequest = cdExtraRequest with { EjectOnSuccess = ejectOnSuccess };
+
             // In-app danger modal; default focus sits on the refusing button.
             string warning = cdExtraRequest is null
-                ? capacity.RequiresErase
-                    ? L.T("擦除已有数据前会另行确认。开始后取消或断电可能使盘片报废。是否继续？")
-                    : dvd && AllowRewritableOverwrite
-                        ? L.T("已允许覆写 DVD±RW：非空白盘会被整盘擦除，空白盘照常写入。开始后取消或断电仍可能使盘片报废。是否继续？")
-                        : L.T("仅允许空白盘。开始后取消或断电可能使盘片报废。是否继续？")
+                ? (bluRayPreparation is not null
+                    ? L.T("Burn.BdRePreflight")
+                    : capacity.RequiresErase
+                        ? L.T("擦除已有数据前会另行确认。开始后取消或断电可能使盘片报废。是否继续？")
+                        : dvd && AllowRewritableOverwrite
+                            ? L.T("已允许覆写 DVD±RW：非空白盘会被整盘擦除，空白盘照常写入。开始后取消或断电仍可能使盘片报废。是否继续？")
+                            : L.T("仅允许空白盘。开始后取消或断电可能使盘片报废。是否继续？"))
                 : cdExtraRequest.TestWrite
                     ? L.T("模拟写入：光驱按 Track-at-Once 走完全部写入命令，但不会改变盘片，也不会关闭区段。需要放入空白 CD-R。是否继续？")
                     : L.T("仅允许空白 CD-R 或已擦除的 CD-RW。先写入并关闭音乐区段，再按光驱报告的地址生成并写入图片区段，最后封盘。中途取消或断电可能使盘片报废；若音乐区段已关闭，音乐仍可在 CD 机播放。是否继续？");
@@ -890,18 +891,28 @@ public partial class BurnViewModel : ObservableObject
                 if (cdExtraRequest is not null) cdExtraRequest = cdExtraRequest with { ConfirmWithoutCdText = confirmWithoutCdText };
                 else request = request! with { ConfirmWithoutCdText = confirmWithoutCdText };
             }
-            if (request is not null && capacity.RequiresErase)
+            if (request is not null && bluRayPreparation is not null)
             {
-                var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+                Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
                 request = request with
                 {
-                    ConfirmDvdDataLoss = media => dispatcher.InvokeAsync(() => _shell.ConfirmAsync(
-                        L.T("确认清除盘片数据"),
-                        L.F($"光驱：{device.DisplayName}\n盘片：{media}\n\n")
-                            + L.T("继续刻录将先擦除盘片，原有数据将丢失。是否继续？"),
-                        L.T("擦除并刻录")))
+                    ConfirmBluRayRewritable = operation => dispatcher.InvokeAsync(
+                            () => ConfirmBluRayRewritableAsync(device, operation))
                         .Task.Unwrap().GetAwaiter().GetResult(),
                 };
+            }
+            else if (request is not null && capacity.RequiresErase)
+            {
+                Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
+                bool ConfirmDataLoss(string media) => dispatcher.InvokeAsync(() => _shell.ConfirmAsync(
+                    L.T("确认清除盘片数据"),
+                    L.F($"光驱：{device.DisplayName}\n盘片：{media}\n\n")
+                        + L.T("继续刻录将先擦除盘片，原有数据将丢失。是否继续？"),
+                    L.T("擦除并刻录")))
+                    .Task.Unwrap().GetAwaiter().GetResult();
+                request = request.MediaKind is OpticalBurnMediaKind.CdAudio or OpticalBurnMediaKind.CdData
+                    ? request with { ConfirmCdRwErase = () => ConfirmDataLoss("CD-RW") }
+                    : request with { ConfirmDvdDataLoss = ConfirmDataLoss };
             }
             _shell.BeginBurnDockJob(cdExtraRequest is null ? request!.MediaKind : OpticalBurnMediaKind.CdAudio,
                 cdExtraRequest?.PredictedTotalBytes ?? request!.ContentLength);
@@ -1017,6 +1028,46 @@ public partial class BurnViewModel : ObservableObject
         }));
     }
 
+    private Task<bool> ConfirmBluRayRewritableAsync(OpticalBurnDevice device, BluRayRewritablePreparation operation)
+    {
+        (string title, string body, string action) = operation switch
+        {
+            BluRayRewritablePreparation.Format => ("Burn.BdReFormatTitle", "Burn.BdReFormatBody", "Burn.BdReFormatAction"),
+            BluRayRewritablePreparation.Reformat => ("Burn.BdReReformatTitle", "Burn.BdReReformatBody", "Burn.BdReReformatAction"),
+            BluRayRewritablePreparation.Overwrite => ("Burn.BdReOverwriteTitle", "Burn.BdReOverwriteBody", "Burn.BdReOverwriteAction"),
+            _ => throw new ArgumentOutOfRangeException(nameof(operation)),
+        };
+        return _shell.ConfirmAsync(L.T(title), device.DisplayName + "\n\n" + L.T(body), L.T(action));
+    }
+
+    internal static OpticalBurnRequest CreateBluRayBurnRequest(
+        string imagePath,
+        BluRayIsoPlan plan,
+        double imageOuterRadiusMm,
+        ToneProfile tone,
+        bool invert,
+        string deviceId,
+        OpticalWriteSpeed? writeSpeed,
+        BluRayRewritablePreparation? preparation)
+    {
+        void Write(Stream output, BluRayIsoPlan writePlan, CancellationToken token)
+        {
+            BluRayGray8Raster raster = BluRayImageLoader.Load(imagePath, tone, token);
+            BluRayImagePayloadMapping mapping = new(
+                writePlan.Disc, raster, new BluRayRunLengthMapping(invert), imageOuterRadiusMm);
+            BluRayIsoGenerator.GenerateToStream(output, writePlan, mapping, cancellationToken: token);
+        }
+
+        return new OpticalBurnRequest(deviceId, OpticalBurnMediaKind.BluRayData, plan.ContentLength,
+            (output, token) => Write(output, plan, token), writeSpeed)
+        {
+            BluRayRewritablePreparation = preparation,
+            ProduceMappedBluRayContent = preparation is null ? null
+                : (output, firstSector, layoutSectors, token) =>
+                    Write(output, plan.WithPhysicalLayout(firstSector, layoutSectors), token),
+        };
+    }
+
     /// <summary>Packs for the lead-in. A text that does not fit one CD-TEXT block stops the
     /// burn before anything is written; the design page shows the same check while editing.</summary>
     private static byte[] EncodeCdText(CdTextAlbum album)
@@ -1068,7 +1119,8 @@ public partial class BurnViewModel : ObservableObject
         string deviceId,
         OpticalWriteSpeed? writeSpeed,
         long? writableSectors = null,
-        bool overwriteRewritableMedia = false)
+        bool overwriteRewritableMedia = false,
+        BluRayRewritablePreparation? bluRayPreparation = null)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (target.Parameters.Kind == CalibrationDiscKind.BluRay)
@@ -1078,14 +1130,22 @@ public partial class BurnViewModel : ObservableObject
                 ? checked((uint)StreamBurnCapacity.Resolve(disc.OutputSectors, writableSectors.Value, OpticalBurnMediaKind.BluRayData))
                 : disc.OutputSectors;
             BluRayPatternRangeMapping mapping = CalibrationViewModel.BluRayPatternMapping(target);
+            void Write(Stream output, CancellationToken token) => BluRayStreamingGenerator.GenerateToStream(
+                output, new BluRayStreamingOptions(disc, 0, outputSectors), mapping, cancellationToken: token);
+
             return new OpticalBurnRequest(deviceId, OpticalBurnMediaKind.BluRayData, checked((long)outputSectors * BluRayDiscParameters.BytesPerSector),
-                (output, token) => BluRayStreamingGenerator.GenerateToStream(
-                    output,
-                    new BluRayStreamingOptions(disc, 0, outputSectors),
-                    mapping,
-                    progress: null,
-                    cancellationToken: token),
-                writeSpeed);
+                Write, writeSpeed)
+            {
+                BluRayRewritablePreparation = bluRayPreparation,
+                ProduceMappedBluRayContent = bluRayPreparation is null ? null
+                    : (output, firstSector, layoutSectors, token) =>
+                    {
+                        // The frozen target samples positions against its captured address space.
+                        if (firstSector != disc.FirstUserDataPhysicalSector || layoutSectors < outputSectors)
+                            throw new InvalidOperationException(L.T("Burn.BdReCalibrationLayoutChanged"));
+                        Write(output, token);
+                    },
+            };
         }
 
         if (target.Parameters.Kind == CalibrationDiscKind.Dvd)
