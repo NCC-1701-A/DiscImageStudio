@@ -15,7 +15,8 @@ namespace DiscImageStudio.WinUI.Validation;
 /// <summary>Runs only with --ui-tour &lt;folder&gt; (CI screenshots for the README): builds a
 /// sample CD Extra project in the folder (a generated picture, three generated WAV tracks,
 /// Latin CD-TEXT), visits every page and saves a PNG of the window for each. The project is
-/// saved too, so the WPF edition's ui-snapshot can render the same content. Uses the isolated
+/// saved too, so the WPF edition's ui-snapshot can render the same content. The theme comes from
+/// the folder's settings.json, applied at start-up like a user's saved theme. Uses the isolated
 /// smoke settings; never touches a drive.</summary>
 internal static class ScreenshotTour
 {

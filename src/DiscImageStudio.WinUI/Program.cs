@@ -119,6 +119,16 @@ internal sealed class StudioApplication : Application, Microsoft.UI.Xaml.Markup.
 
     public StudioApplication()
     {
+        // The saved theme becomes the application theme before any resource is read: the code
+        // builds its brushes from Application resources, so they and the controls' own theme
+        // brushes come from the same theme. (Only possible here, before the first window.)
+        AppSettingsStore themeStore = Program.SmokeDirectory is { } themeDirectory
+            ? new AppSettingsStore(Path.Combine(themeDirectory, "settings.json")) : new();
+        switch (themeStore.Load().Theme)
+        {
+            case AppTheme.Dark: RequestedTheme = ApplicationTheme.Dark; break;
+            case AppTheme.Light: RequestedTheme = ApplicationTheme.Light; break;
+        }
         UnhandledException += (_, args) =>
         {
             args.Handled = true;

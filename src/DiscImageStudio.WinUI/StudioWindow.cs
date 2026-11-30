@@ -795,8 +795,11 @@ internal sealed class StudioWindow : Window
     private void ApplySettings(AppSettings settings)
     {
         bool languageChanged = _settings.Language != settings.Language;
+        bool themeChanged = _settings.Theme != settings.Theme;
         _settings = settings;
-        ApplyTheme(settings.Theme);
+        // The theme is the application's, fixed at start-up (see StudioApplication): switching
+        // only the window would mix the two themes' colours, so a new theme waits for a restart.
+        if (themeChanged) _shell.ShowToast(L.T("主题"), L.T("重启应用后生效。"), ToastKind.Info);
         if (languageChanged) L.SetLanguage(settings.Language);
         string cacheDirectory = TempFiles.TryConfigureCacheDirectory(settings.CacheDirectory);
         if (settings.CacheDirectory.Length > 0

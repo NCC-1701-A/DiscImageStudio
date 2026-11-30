@@ -4,6 +4,16 @@
 
 This fork's versions start at 10.0.1; entries for 1.6.0 and earlier come from upstream. The WinUI edition (10.1.x) has its own section below.
 
+## WinUI [10.1.14] - 2026-11-30
+
+### 中文
+
+- 修复：应用主题和 Windows 主题不同时（例如 Windows 用浅色、应用设为深色），卡片和文字混用两套颜色，侧边栏文字几乎看不见。现在启动时整个应用使用设置里的主题；在设置里换主题后，重新启动应用生效。
+
+### English
+
+- Fixed: when the app theme differed from the Windows theme (say Windows light, app dark), cards and text mixed both themes' colours and the sidebar text was nearly invisible. The whole app now starts in the chosen theme; a theme change in Settings applies after restarting the app.
+
 ## WinUI [10.1.13] - 2026-11-30
 
 WinUI 3 版：在 11.1.4 的基础上只重写界面，功能、设置、工程和缓存与 11.1.4 共用，可以和 11.1.4 同时安装（名称为“Disc Image Studio (WinUI)”）。需要先安装 Windows App Runtime 2.7（x64），安装程序不再自带。
