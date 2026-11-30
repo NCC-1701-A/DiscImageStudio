@@ -33,7 +33,7 @@ Disc Image Studio 是一个多平台的光盘盘面图像生成与刻录工具�
 | --- | --- | --- | --- |
 | **11.1.4**（稳定） | WPF | 已在 Windows 11 和刻录机上实刻验证；基于上游 1.6.0 之后的代码，没有下面“读回校验可选”和上游 1.7.0 的内容 | [安装程序](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.4) |
 | **11.1.6**（新） | WPF | 在 11.1.4 之上并入上游 1.7.0，读回校验改为可选，CD Extra 入口挪到刻录页，音乐预览不再生成 WAV；自动测试通过，还没重新实刻 | [安装程序](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.6) |
-| **10.1.16**（测试版） | WinUI 3 | 只重写了界面，功能与 11.1.6 相同；还没在真机上刻过盘。需要先装 [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)（x64） | [安装程序](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v10.1.16) |
+| **10.1.17**（测试版） | WinUI 3 | 只重写了界面，功能与 11.1.6 相同；还没在真机上刻过盘。需要先装 [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)（x64） | [安装程序](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v10.1.17) |
 
 WPF 版和 WinUI 版都只支持 Windows x64，可以同时安装，共用设置、工程和缓存（`%LOCALAPPDATA%\DiscImageStudio`）。
 
@@ -65,7 +65,7 @@ WPF 版和 WinUI 版都只支持 Windows x64，可以同时安装，共用设置
 
 两个版本打开同一个示例 CD Extra 工程。截图在 GitHub Actions 的 Windows 虚拟机上自动拍摄，虚拟机屏幕只有 1024×768，所以是窄窗口布局。
 
-| 页面 | 11.1.6（WPF） | 10.1.16（WinUI） |
+| 页面 | 11.1.6（WPF） | 10.1.17（WinUI） |
 | --- | --- | --- |
 | 设计 | ![设计 · WPF](docs/images/fork/wpf-design.png) | ![设计 · WinUI](docs/images/fork/winui-design.png) |
 | 刻录 | ![刻录 · WPF](docs/images/fork/wpf-burn.png) | ![刻录 · WinUI](docs/images/fork/winui-burn.png) |
@@ -73,7 +73,7 @@ WPF 版和 WinUI 版都只支持 Windows x64，可以同时安装，共用设置
 <details>
 <summary>更多页面：主页、预览、导出、设置、CD Extra 窗口</summary>
 
-| 页面 | 11.1.6（WPF） | 10.1.16（WinUI） |
+| 页面 | 11.1.6（WPF） | 10.1.17（WinUI） |
 | --- | --- | --- |
 | 主页 | ![主页 · WPF](docs/images/fork/wpf-home.png) | ![主页 · WinUI](docs/images/fork/winui-home.png) |
 | 预览 | ![预览 · WPF](docs/images/fork/wpf-preview.png) | ![预览 · WinUI](docs/images/fork/winui-preview.png) |
