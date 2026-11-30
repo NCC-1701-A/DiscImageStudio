@@ -23,6 +23,33 @@ Disc Image Studio is a multi-platform disc-surface image generation and burning 
 
 ---
 
+## About this fork
+
+This is a fork of [JiaFeiMiao-K-Cat/DiscImageStudio](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio). It builds on upstream 1.6.0 plus the two-session CD Extra recording from upstream PR #287, and focuses on the music side of CD Extra. The repository holds two editions:
+
+| Edition | Branch | UI | Status |
+| --- | --- | --- | --- |
+| **11.1.4** | [`main`](https://github.com/NCC-1701-A/DiscImageStudio/tree/main) | WPF (Windows 10 style rewrite) | Burn-tested on Windows 11 with a real recorder |
+| **10.1.13** | [`winui`](https://github.com/NCC-1701-A/DiscImageStudio/tree/winui) | WinUI 3; UI rewritten, features identical to 11.1.4 | Preview; installs side by side with 11.1.4 |
+
+Installers are on the [Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases) page. Both editions share settings, projects and caches (`%LOCALAPPDATA%\DiscImageStudio`).
+
+Main additions over upstream:
+
+- **CD-TEXT** for CD Extra and picture-only audio CDs (album, artist and per-track titles), written Session-at-Once and verified by reading it back; a recorder without support is asked about first and falls back to the previous write mode.
+- **CD Extra window**: track info comes from the music files' tags, from the design page, or by hand; optional online album lookup (MusicBrainz first, then Apple Music Hong Kong / Japan / US), only after you click and confirm. Non-Latin fields are flagged, because one such field switches the whole disc's CD-TEXT to MS-JIS, which many players show as garbage.
+- **Track gaps**: 0–60 s per track from track 2 on.
+- **Non-WAV music** (MP3, FLAC, …) on the design page, converted to CD audio in the background and cached.
+- **Resume** an interrupted picture session, with a full readback check.
+- **Settings → Clean up**: see and delete caches, logs, interrupted burns and burn packages.
+- **Installer**: a Setup.exe with its own window and a choice of folder; the uninstaller can keep or delete data and lists burn packages.
+
+Note: the in-app "Check for updates" reads upstream's releases, so it will not announce new versions of this fork; watch this repository's Releases instead.
+
+See [CHANGELOG.md](CHANGELOG.md) for per-version changes. The rest of this page is upstream's documentation and still applies.
+
+---
+
 ## Results
 
 <p align="center">
@@ -49,7 +76,7 @@ Disc Image Studio converts an image into data that meets the physical-layer cons
 
 ## Quick Start
 
-On Windows x64, download and run the file ending in `win-x64.exe`; on Windows 11 ARM64, choose the native `win-arm64.exe` build. On Linux or macOS, download the **experimental CLI** archive for your CPU, extract it and run `./disc-image-studio --help`. Each release package includes the .NET runtime. [GitHub Releases](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/releases)
+On Windows x64, download and run the file ending in `win-x64.exe`; on Windows 11 ARM64, choose the native `win-arm64.exe` build. On Linux or macOS, download the **experimental CLI** archive for your CPU, extract it and run `./disc-image-studio --help`. Each release package includes the .NET runtime. [Upstream releases](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/releases) (this fork's installers are on its [Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases) page)
 
 ### 1. Create a Project
 

@@ -23,6 +23,33 @@ Disc Image Studio 是一个多平台的光盘盘面图像生成与刻录工具�
 
 ---
 
+## 关于这个分支
+
+这里是 [JiaFeiMiao-K-Cat/DiscImageStudio](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio) 的分支（fork），在上游 1.6.0 和 CD Extra 双区段刻录（上游 PR #287）的基础上继续开发，重点是 CD Extra 的音乐部分。仓库里有两个版本：
+
+| 版本 | 分支 | 界面 | 状态 |
+| --- | --- | --- | --- |
+| **11.1.4** | [`main`](https://github.com/NCC-1701-A/DiscImageStudio/tree/main) | WPF（Windows 10 风格重写） | 已在 Windows 11 + 刻录机上实刻验证 |
+| **10.1.13** | [`winui`](https://github.com/NCC-1701-A/DiscImageStudio/tree/winui) | WinUI 3，只重写界面，功能与 11.1.4 相同 | 测试版，可与 11.1.4 同时安装 |
+
+下载安装程序：[Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases)。两个版本共用设置、工程和缓存（`%LOCALAPPDATA%\DiscImageStudio`）。
+
+与上游相比主要新增了：
+
+- **CD-TEXT**：CD Extra 和纯图案音频 CD 可以写入专辑名、艺术家和逐曲曲名，用 Session-at-Once 写入并读回校验；光驱不支持时先询问，再退回原来的写法。
+- **CD Extra 窗口**：曲目信息默认取音乐文件的标签，也可改用设计页信息或手动修改；可联网查找专辑信息（先 MusicBrainz，再 Apple 音乐的香港 / 日本 / 美国区），只在你点击查找并确认后才联网。含非拉丁字母的字段会被标出，因为整张盘的 CD-TEXT 会改用 MS-JIS 编码，不少播放器会显示乱码。
+- **曲间停顿**：第 2 首起每首可单独设 0–60 秒的停顿。
+- **非 WAV 音乐**：设计页可直接加入 MP3、FLAC 等，后台转换成 CD 格式并缓存。
+- **断点续写**：图案区段刻录中断后可以接着写，并完整读回校验。
+- **设置 → 清理**：查看并删除缓存、日志、刻录断点和刻录包。
+- **安装程序**：带安装界面的 Setup.exe，可选安装位置；卸载程序可选择是否删除数据，并会列出刻录包。
+
+注意：应用内的「检查更新」读取的是上游仓库的发布，不会提示本分支的新版本，请关注本仓库的 Releases。
+
+各版本的改动见 [CHANGELOG.md](CHANGELOG.md)。下文是上游项目的原说明，仍然适用于本分支。
+
+---
+
 ## 效果预览
 
 <p align="center">
@@ -49,7 +76,7 @@ Disc Image Studio 可将一张图片转换成符合 CD、DVD 与单层 BD-R 光�
 
 ## 快速开始
 
-Windows x64 下载以 `win-x64.exe` 结尾的文件；Windows 11 ARM64 下载以 `win-arm64.exe` 结尾的原生版本，均可直接运行。Linux 或 macOS 请下载与 CPU 匹配的**实验性 CLI** 压缩包，解压后运行 `./disc-image-studio --help`。这些发布包均自带 .NET 运行时。 [GitHub Releases](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/releases)
+Windows x64 下载以 `win-x64.exe` 结尾的文件；Windows 11 ARM64 下载以 `win-arm64.exe` 结尾的原生版本，均可直接运行。Linux 或 macOS 请下载与 CPU 匹配的**实验性 CLI** 压缩包，解压后运行 `./disc-image-studio --help`。这些发布包均自带 .NET 运行时。 [上游 Releases](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/releases)（本分支的安装程序见 [Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases)）
 
 ### 1. 新建工程
 
