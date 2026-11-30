@@ -214,6 +214,35 @@ internal static class NativeSmoke
         design.ClearLayers();
         await WaitAsync(() => window.DesignPage!.LayerRowCount == 0, "clearing the layers empties the list");
         checks.Add("clearing the layers empties the list");
+
+        // Music in a non-CD format is measured, never converted, on the design page: its row
+        // ends as a duration and the conversion cache gains no WAV.
+        // (AddTracks is what the picker and drag-and-drop both end in.)
+        {
+            string song = Path.Combine(directory, "smoke-48k.wav");
+            using (FileStream file = File.Create(song))
+            using (BinaryWriter w = new(file))
+            {
+                int pcm = 48000 * 4 * 6;
+                w.Write("RIFF"u8); w.Write(36 + pcm); w.Write("WAVE"u8);
+                w.Write("fmt "u8); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(48000); w.Write(192000); w.Write((short)4); w.Write((short)16);
+                w.Write("data"u8); w.Write(pcm); w.Write(new byte[pcm]);
+            }
+            string cache = DiscImageStudio.Services.CdMusicSources.CacheDirectory;
+            string[] Waves() => Directory.Exists(cache)
+                ? Directory.GetFiles(cache).Where(f => !f.EndsWith("lengths.txt", StringComparison.OrdinalIgnoreCase)).ToArray() : [];
+            int before = Waves().Length;
+            design.Music.AddTracks([song]);
+            await WaitAsync(() => design.Music.Tracks.Count == 1, "the song becomes one track row");
+            for (int i = 0; i < 400 && design.Music.Tracks[0].Detail.Contains('…'); i++) await Task.Delay(50);
+            await DiscImageStudio.Services.CdMusicSources.WhenIdleAsync();
+            await Task.Delay(500);
+            var row = design.Music.Tracks[0];
+            Require(!row.HasError && row.Detail.StartsWith("0:0", StringComparison.Ordinal),
+                "a non-CD song on the design page ends as its duration: " + row.Detail);
+            Require(Waves().Length == before, "measuring a song on the design page writes no WAV into the cache");
+            design.Music.ClearCommand.Execute(null);
+        }
     }
 
     /// <summary>A small solid PNG written with WPF's encoder (the shared decoder reads it back).</summary>
