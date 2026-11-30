@@ -78,6 +78,22 @@ internal static class NativeSmoke
 
             await DesignChecksAsync(window, directory, checks);
 
+            window.Shell.SelectWorkspace(Workspace.Export);
+            await WaitAsync(() => window.ExportPage is { IsLoaded: true }, "the export page loads");
+            checks.Add("the export page loads");
+            Require(window.ExportPage!.Header.Children.Count == 2, "the export header carries the stage rail");
+            await WaitAsync(() => window.Dock.IsLoaded && window.Dock.Visibility == Visibility.Visible, "the job dock shows under a workspace page");
+            checks.Add("the job dock shows under a workspace page");
+            window.Shell.AppendLog("winui smoke log line\n");
+            if (!window.Shell.IsJobDockExpanded) window.Shell.ToggleJobDockCommand.Execute(null);
+            await WaitAsync(() => window.Dock.LogText.Contains("winui smoke log line"), "a log line reaches the expanded job dock");
+            checks.Add("a log line reaches the expanded job dock");
+            window.Shell.ToggleJobDockCommand.Execute(null);
+            window.Shell.SelectWorkspace(Workspace.Burn);
+            await WaitAsync(() => window.BurnPage is { IsLoaded: true } page && page.StartButton.IsLoaded, "the burn page loads with its start button");
+            checks.Add("the burn page loads with its start button");
+            Require(!window.BurnPage!.StartButton.IsEnabled, "burning stays disabled without a recorder and confirmation");
+
             window.Shell.SelectWorkspace(Workspace.Calibration);
             Require(window.ShownWorkspace == Workspace.Calibration, "the shell's workspace change switches the page");
             window.Shell.SelectWorkspace(Workspace.Home);

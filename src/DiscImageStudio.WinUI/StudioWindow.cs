@@ -35,6 +35,16 @@ internal sealed class StudioWindow : Window
     private readonly Motion.ConnectedSurface _settingsSurface = new();
     private Pages.SettingsPage? _settingsPage;
     private readonly Pages.ToastHost _toasts;
+    private readonly Pages.JobDock _dock;
+    private Pages.ExportPage? _exportPage;
+    private Pages.BurnPage? _burnPage;
+    private Pages.BurnPage? _calibrationBurnPage;
+
+    internal Pages.JobDock Dock => _dock;
+
+    internal Pages.ExportPage? ExportPage => _exportPage;
+
+    internal Pages.BurnPage? BurnPage => _burnPage;
 
     internal Pages.ToastHost Toasts => _toasts;
 
@@ -104,8 +114,16 @@ internal sealed class StudioWindow : Window
         _contentRoot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _contentRoot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _contentRoot.Children.Add(pane);
-        Grid.SetColumn(_pageHost, 1);
-        _contentRoot.Children.Add(_pageHost);
+        // Page host + the job dock: jobs report in the chrome instead of switching pages.
+        var work = new Grid();
+        work.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        work.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        work.Children.Add(_pageHost);
+        _dock = new Pages.JobDock(_shell);
+        Grid.SetRow(_dock, 1);
+        work.Children.Add(_dock);
+        Grid.SetColumn(work, 1);
+        _contentRoot.Children.Add(work);
         _root.Children.Add(_contentRoot);
 
         // Settings: opens out of the title-bar gear and folds back into it over a dimmed
@@ -137,6 +155,7 @@ internal sealed class StudioWindow : Window
         _shell.PropertyChanged += OnShellChanged;
         L.LanguageChanged += OnLanguageChanged;
         ShowPage(_shell.CurrentWorkspace);
+        UpdateDockVisibility();
         _root.Loaded += (_, _) =>
         {
             DesktopStartupLog.WindowLoaded();
@@ -167,6 +186,9 @@ internal sealed class StudioWindow : Window
         BuildSidebar();
         _homePage = null;
         _designPage = null;
+        _exportPage = null;
+        _burnPage = null;
+        _calibrationBurnPage = null;
         _pageHost.Child = null;
         ShowPage(_shell.CurrentWorkspace);
     }
@@ -210,7 +232,12 @@ internal sealed class StudioWindow : Window
     private void OnShellChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ShellViewModel.CurrentWorkspace)) ShowPage(_shell.CurrentWorkspace);
+        if (e.PropertyName is nameof(ShellViewModel.IsJobDockVisible) or nameof(ShellViewModel.CurrentWorkspace) or nameof(ShellViewModel.IsJobRunning))
+            UpdateDockVisibility();
     }
+
+    private void UpdateDockVisibility()
+        => _dock.Visibility = _shell.IsJobDockVisible ? Visibility.Visible : Visibility.Collapsed;
 
     internal Workspace ShownWorkspace { get; private set; }
 
@@ -227,6 +254,12 @@ internal sealed class StudioWindow : Window
             ? _homePage ??= new Pages.HomePage(_shell.Home)
             : workspace == Workspace.Design
             ? _designPage ??= new Pages.Design.DesignPage(_shell.Design)
+            : workspace == Workspace.Export
+            ? _exportPage ??= new Pages.ExportPage(_shell.Export)
+            : workspace == Workspace.Burn
+            ? _burnPage ??= new Pages.BurnPage(_shell.Burn, _shell)
+            : workspace == Workspace.CalibrationBurn
+            ? _calibrationBurnPage ??= new Pages.BurnPage(_shell.CalibrationBurn, _shell)
             : new TextBlock
             {
                 // Not ported yet: later 10.1.x deliveries replace these one by one.

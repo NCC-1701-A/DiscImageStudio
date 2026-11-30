@@ -1,0 +1,481 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using DiscImageStudio.Core;
+using DiscImageStudio.Localization;
+using DiscImageStudio.ViewModels;
+using DiscImageStudio.WinUI.Motion;
+using MahApps.Metro.IconPacks;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
+
+namespace DiscImageStudio.WinUI.Pages.Common;
+
+/// <summary>WinUI ports of the WPF page building blocks shared by the workspace pages:
+/// PageHeader with its StageBar, SectionCard, SourceChip, PathField, HelpHint,
+/// InterleaveToggle and DvdReadCompatibilityToggle.</summary>
+internal static class PageChrome
+{
+    internal static readonly Thickness PagePadding = new(32, 20, 32, 32);
+
+    private static readonly (Workspace Workspace, string Key)[] Stages =
+    [
+        (Workspace.Design, "Xaml.Design"),
+        (Workspace.Export, "Xaml.Export"),
+        (Workspace.Burn, "Xaml.Burn"),
+        (Workspace.Preview, "Xaml.Preview"),
+        (Workspace.Calibration, "Xaml.Calibration"),
+    ];
+
+    internal static SolidColorBrush Transparent => new(Microsoft.UI.Colors.Transparent);
+
+    internal static void Show(UIElement element, bool visible) => element.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+
+    internal static TextBlock Hint(string text) => new()
+    {
+        Text = text,
+        FontSize = 13,
+        TextWrapping = TextWrapping.Wrap,
+        Foreground = Ui.Brush("TextFillColorSecondaryBrush"),
+    };
+
+    internal static TextBlock FieldLabel(string text, double bottom = 6) => new()
+    {
+        Text = text,
+        FontSize = 13,
+        Margin = new Thickness(0, 0, 0, bottom),
+        Foreground = Ui.Brush("TextFillColorSecondaryBrush"),
+    };
+
+    internal static TextBlock CardTitle(string text) => new() { Text = text, FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+
+    internal static Border Card(UIElement child, double padding = 20) => new()
+    {
+        Padding = new Thickness(padding),
+        CornerRadius = new CornerRadius(4),
+        BorderThickness = new Thickness(1),
+        Background = Ui.Brush("CardBackgroundFillColorDefaultBrush"),
+        BorderBrush = Ui.Brush("CardStrokeColorDefaultBrush"),
+        Child = child,
+    };
+
+    /// <summary>The WPF SectionCard: an optional icon and title over the body.</summary>
+    internal static Border Section(string header, PackIconLucideKind? icon, UIElement body, double bottom = 24)
+    {
+        var stack = new StackPanel();
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 0, 16) };
+        if (icon is { } kind)
+        {
+            FrameworkElement glyph = Ui.Icon(kind, 15, Ui.Brush("TextFillColorSecondaryBrush"));
+            glyph.VerticalAlignment = VerticalAlignment.Center;
+            head.Children.Add(glyph);
+        }
+        TextBlock title = CardTitle(header);
+        title.VerticalAlignment = VerticalAlignment.Center;
+        head.Children.Add(title);
+        stack.Children.Add(head);
+        stack.Children.Add(body);
+        Border card = Card(stack);
+        card.Margin = new Thickness(0, 0, 0, bottom);
+        return card;
+    }
+
+    /// <summary>The WPF HelpHint: a 20px "?" whose soft accent ring and glyph light up on
+    /// hover (eased like the WPF code-side animation); the sentence is its tooltip.</summary>
+    internal static Grid HelpHint(string text)
+    {
+        var circle = new Border { CornerRadius = new CornerRadius(10), Background = Ui.Brush("AccentFillColorTertiaryBrush"), Opacity = 0 };
+        var glyph = new TextBlock
+        {
+            Text = "?",
+            FontSize = 14,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Foreground = Ui.Brush("TextFillColorSecondaryBrush"),
+        };
+        var root = new Grid { Width = 20, Height = 20, Background = Transparent, VerticalAlignment = VerticalAlignment.Center };
+        root.Children.Add(circle);
+        root.Children.Add(glyph);
+        ToolTipService.SetToolTip(root, text);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(root, text);
+        var hover = new FrameClock(0, value => circle.Opacity = value * 0.35);
+        root.PointerEntered += (_, _) =>
+        {
+            hover.Run(1, StudioTiming.Fast, StudioTiming.EaseOut);
+            glyph.Foreground = Ui.Brush("TextFillColorPrimaryBrush");
+        };
+        root.PointerExited += (_, _) =>
+        {
+            hover.Run(0, StudioTiming.Fast, StudioTiming.EaseOut);
+            glyph.Foreground = Ui.Brush("TextFillColorSecondaryBrush");
+        };
+        return root;
+    }
+
+    /// <summary>The WPF StageBar: design → export → burn | preview → calibration. The dot and
+    /// readable label mark the current stage; every stage is clickable.</summary>
+    internal static StackPanel StageBar(Workspace current, IRelayCommand<Workspace> navigate)
+    {
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 10, 0, 0) };
+        foreach ((Workspace workspace, string key) in Stages)
+        {
+            if (workspace == Workspace.Preview)
+                bar.Children.Add(new Rectangle { Width = 1, Height = 14, Fill = Ui.Brush("DividerStrokeColorDefaultBrush"), Margin = new Thickness(12, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
+            bool isCurrent = workspace == current || workspace == Workspace.Calibration && current == Workspace.CalibrationBurn;
+            var content = new StackPanel { Orientation = Orientation.Horizontal };
+            content.Children.Add(new Ellipse
+            {
+                Width = 6,
+                Height = 6,
+                VerticalAlignment = VerticalAlignment.Center,
+                Fill = Ui.Brush(isCurrent ? "AccentFillColorDefaultBrush" : "TextFillColorTertiaryBrush"),
+            });
+            content.Children.Add(new TextBlock
+            {
+                Text = L.T(key),
+                FontSize = 13,
+                Margin = new Thickness(7, 0, 2, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                FontWeight = isCurrent ? Microsoft.UI.Text.FontWeights.Medium : Microsoft.UI.Text.FontWeights.Normal,
+                Foreground = Ui.Brush(isCurrent ? "TextFillColorPrimaryBrush" : "TextFillColorTertiaryBrush"),
+            });
+            var button = new Button
+            {
+                Content = content,
+                Padding = new Thickness(8, 4, 8, 4),
+                MinWidth = 0,
+                MinHeight = 0,
+                Background = Transparent,
+                BorderThickness = new Thickness(0),
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, L.T(key));
+            Workspace target = workspace;
+            button.Click += (_, _) => navigate.Execute(target);
+            bar.Children.Add(button);
+        }
+        return bar;
+    }
+
+    /// <summary>The WPF PageHeader: title, family badge, hint hotspot, the stage rail and the
+    /// right-aligned "next step" slot. <paramref name="current"/> is read on every rebuild so
+    /// pages whose workspace varies (the burn page) keep the right stage marked.</summary>
+    internal static Grid PageHeader(Binder bind, string title, string? hint, IRelayCommand<Workspace> navigate,
+        Func<Workspace> current, Func<bool> showStages, UIElement? actions,
+        INotifyPropertyChanged? badgeSource = null, Func<string>? badge = null, params string[] badgeProperties)
+    {
+        var root = new Grid { Margin = new Thickness(0, 0, 0, 20) };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var top = new Grid();
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom };
+        var titleText = new TextBlock { Text = title, FontSize = 30, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+        titleRow.Children.Add(titleText);
+        var badgeText = new TextBlock { FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+        var badgeChip = new Border
+        {
+            Margin = new Thickness(10, 0, 0, 6),
+            Padding = new Thickness(6, 2, 6, 2),
+            CornerRadius = new CornerRadius(2),
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Background = Ui.Brush("SubtleFillColorSecondaryBrush"),
+            Child = badgeText,
+            Visibility = Visibility.Collapsed,
+        };
+        titleRow.Children.Add(badgeChip);
+        if (badgeSource is not null && badge is not null)
+            bind.On(badgeSource, () =>
+            {
+                badgeText.Text = badge();
+                Show(badgeChip, !string.IsNullOrWhiteSpace(badgeText.Text));
+            }, badgeProperties);
+        if (!string.IsNullOrWhiteSpace(hint))
+        {
+            Grid spot = HelpHint(hint);
+            spot.Margin = new Thickness(10, 0, 0, 7);
+            spot.VerticalAlignment = VerticalAlignment.Bottom;
+            titleRow.Children.Add(spot);
+        }
+        top.Children.Add(titleRow);
+        if (actions is FrameworkElement slot)
+        {
+            slot.VerticalAlignment = VerticalAlignment.Bottom;
+            slot.Margin = new Thickness(16, 0, 0, 0);
+            Grid.SetColumn(slot, 1);
+            top.Children.Add(slot);
+        }
+        root.Children.Add(top);
+        var stageHost = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Left, IsTabStop = false };
+        Grid.SetRow(stageHost, 1);
+        root.Children.Add(stageHost);
+        void Rebuild()
+        {
+            Workspace now = current();
+            bool visible = showStages() && now != Workspace.Home;
+            stageHost.Content = visible ? StageBar(now, navigate) : null;
+            Show(stageHost, visible);
+        }
+        root.Loaded += (_, _) => Rebuild();
+        Rebuild();
+        root.Tag = (Action)Rebuild;
+        return root;
+    }
+
+    /// <summary>Re-reads a header's stage rail (its page workspace or project mode changed).</summary>
+    internal static void RefreshStages(Grid header)
+    {
+        if (header.Tag is Action rebuild) rebuild();
+    }
+
+    /// <summary>The WPF SourceChip: layers icon, the source sentence, an optional action.</summary>
+    internal static Border SourceChip(Binder bind, INotifyPropertyChanged source, Func<string> text, string property, UIElement? action)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        FrameworkElement icon = Ui.Icon(PackIconLucideKind.Layers, 15, Ui.Brush("TextFillColorSecondaryBrush"));
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        grid.Children.Add(icon);
+        var label = new TextBlock { Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Foreground = Ui.Brush("TextFillColorSecondaryBrush") };
+        bind.On(source, () =>
+        {
+            string value = text();
+            label.Text = string.IsNullOrWhiteSpace(value) ? L.T("来自设计页合成图") : value;
+        }, property);
+        Grid.SetColumn(label, 1);
+        grid.Children.Add(label);
+        if (action is FrameworkElement element)
+        {
+            element.Margin = new Thickness(12, 0, 0, 0);
+            element.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(element, 2);
+            grid.Children.Add(element);
+        }
+        return new Border
+        {
+            Padding = new Thickness(10, 8, 10, 8),
+            CornerRadius = new CornerRadius(4),
+            BorderThickness = new Thickness(1),
+            Background = Ui.Brush("SubtleFillColorSecondaryBrush"),
+            BorderBrush = Ui.Brush("DividerStrokeColorDefaultBrush"),
+            Child = grid,
+        };
+    }
+
+    /// <summary>The WPF PathField: label, text box and browse button in one row, optional hint.
+    /// Label and hint may follow the view model.</summary>
+    internal static StackPanel PathField(Binder bind, INotifyPropertyChanged source, string pathProperty,
+        Func<string> get, Action<string> set, Func<string> label, Func<string>? hint, string buttonLabel,
+        Action browse, params string[] textProperties)
+    {
+        var panel = new StackPanel();
+        TextBlock labelText = FieldLabel(string.Empty);
+        panel.Children.Add(labelText);
+        var row = new Grid { ColumnSpacing = 8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        TextBox box = bind.TwoWay(new TextBox(), source, pathProperty, get, set);
+        row.Children.Add(box);
+        var button = new Button { Content = string.IsNullOrWhiteSpace(buttonLabel) ? L.T("浏览") : buttonLabel };
+        button.Click += (_, _) => browse();
+        Grid.SetColumn(button, 1);
+        row.Children.Add(button);
+        panel.Children.Add(row);
+        TextBlock hintText = Hint(string.Empty);
+        hintText.FontSize = 12;
+        hintText.Margin = new Thickness(0, 6, 0, 0);
+        panel.Children.Add(hintText);
+        bind.On(source, () =>
+        {
+            labelText.Text = label();
+            Show(labelText, !string.IsNullOrWhiteSpace(labelText.Text));
+            hintText.Text = hint?.Invoke() ?? string.Empty;
+            Show(hintText, !string.IsNullOrWhiteSpace(hintText.Text));
+        }, textProperties);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, labelText.Text);
+        return panel;
+    }
+
+    /// <summary>A command button: runs the command when it can, follows its CanExecute.</summary>
+    internal static Button CommandButton(object content, System.Windows.Input.ICommand command, object? parameter = null, string? style = null)
+    {
+        var button = new Button { Content = content };
+        if (style is not null) button.Style = Ui.ButtonStyle(style);
+        button.Click += (_, _) => { if (command.CanExecute(parameter)) command.Execute(parameter); };
+        button.IsEnabled = command.CanExecute(parameter);
+        EventHandler changed = (_, _) => button.IsEnabled = command.CanExecute(parameter);
+        command.CanExecuteChanged += changed;
+        button.Unloaded += (_, _) => command.CanExecuteChanged -= changed;
+        button.Loaded += (_, _) =>
+        {
+            command.CanExecuteChanged -= changed;
+            command.CanExecuteChanged += changed;
+            button.IsEnabled = command.CanExecute(parameter);
+        };
+        return button;
+    }
+
+    /// <summary>A two-way check box on a bool view-model property.</summary>
+    internal static CheckBox Check(Binder bind, string content, INotifyPropertyChanged source, string property, Func<bool> get, Action<bool> set)
+    {
+        var box = new CheckBox { Content = content };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, content);
+        bind.On(source, () => box.IsChecked = get(), property);
+        box.Click += (_, _) => set(box.IsChecked == true);
+        return box;
+    }
+
+    /// <summary>The WPF InterleaveToggle: "启用 CD-DA 延迟交织" with its hint hotspot.</summary>
+    internal static StackPanel InterleaveToggle(Binder bind, INotifyPropertyChanged source, string property, Func<bool> get, Action<bool> set,
+        string? label = null, string? hint = null, string? automationName = null)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        CheckBox box = Check(bind, string.IsNullOrWhiteSpace(label) ? L.T("启用 CD-DA 延迟交织") : label, source, property, get, set);
+        box.VerticalAlignment = VerticalAlignment.Center;
+        if (automationName is not null) Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, automationName);
+        row.Children.Add(box);
+        row.Children.Add(HelpHint(string.IsNullOrWhiteSpace(hint)
+            ? L.T("如您在盘片制作时勾选了“启用 CD-DA 延迟交织”，则应勾选该选项。")
+            : hint));
+        return row;
+    }
+
+    /// <summary>The WPF DvdReadCompatibilityToggle: the wrapping check box, the mode picker
+    /// while it is on (legacy modes listed only when a project already uses one, disabled), and
+    /// the hint.</summary>
+    internal static StackPanel DvdReadCompatibility(Binder bind, INotifyPropertyChanged source,
+        Func<bool> isChecked, Action<bool> setChecked, Func<string> mode, Action<string> setMode,
+        Func<bool> isEditable, params string[] properties)
+    {
+        var panel = new StackPanel();
+        var box = new CheckBox { Content = new TextBlock { Text = L.T("DvdReadCompatibility.Label"), TextWrapping = TextWrapping.Wrap } };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, L.T("DvdReadCompatibility.Label"));
+        box.Click += (_, _) => setChecked(box.IsChecked == true);
+        panel.Children.Add(box);
+
+        var picker = new ComboBox { Margin = new Thickness(0, 6, 0, 0), MinWidth = 220 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(picker, L.T("DvdReadCompatibility.Mode"));
+        (string Mode, string Key)[] options =
+        [
+            (DvdReadCompatibilityModes.WriteSafeLight, "DvdReadCompatibility.Light"),
+            (DvdReadCompatibilityModes.WriteSafeStrong, "DvdReadCompatibility.Strong"),
+            (DvdReadCompatibilityModes.WriteSafeZone, "DvdReadCompatibility.Zone"),
+        ];
+        (string Mode, string Key)[] legacy =
+        [
+            (DvdReadCompatibilityModes.LegacyBridge, "DvdReadCompatibility.LegacyBridge"),
+            (DvdReadCompatibilityModes.Periodic9B16, "DvdReadCompatibility.LegacyPeriodic"),
+        ];
+        bool pushing = false;
+        picker.SelectionChanged += (_, _) =>
+        {
+            if (pushing || picker.SelectedItem is not ComboBoxItem { Tag: string chosen } || chosen == mode()) return;
+            setMode(chosen);
+        };
+        panel.Children.Add(picker);
+
+        TextBlock hint = Hint(L.T("DvdReadCompatibility.Hint"));
+        hint.FontSize = 12;
+        hint.Margin = new Thickness(0, 4, 0, 0);
+        panel.Children.Add(hint);
+
+        bind.On(source, () =>
+        {
+            pushing = true;
+            try
+            {
+                bool on = isChecked();
+                bool editable = isEditable();
+                string current = mode();
+                box.IsChecked = on;
+                box.IsEnabled = editable;
+                picker.IsEnabled = editable;
+                Show(picker, on);
+                picker.Items.Clear();
+                ComboBoxItem? selected = null;
+                foreach ((string value, string key) in options)
+                {
+                    var item = new ComboBoxItem { Content = L.T(key), Tag = value };
+                    picker.Items.Add(item);
+                    if (value == current) selected = item;
+                }
+                foreach ((string value, string key) in legacy)
+                {
+                    if (value != current) continue;
+                    var item = new ComboBoxItem { Content = L.T(key), Tag = value, IsEnabled = false };
+                    picker.Items.Add(item);
+                    selected = item;
+                }
+                picker.SelectedItem = selected;
+            }
+            finally { pushing = false; }
+        }, properties);
+        return panel;
+    }
+
+    /// <summary>The WPF DangerCard: the soft warning surface that holds the burn action.</summary>
+    internal static Border DangerCard(UIElement child) => new()
+    {
+        Padding = new Thickness(20),
+        CornerRadius = new CornerRadius(4),
+        BorderThickness = new Thickness(1),
+        Background = Ui.Brush("SystemFillColorCautionBackgroundBrush"),
+        BorderBrush = Ui.Brush("SystemFillColorCautionBrush"),
+        Child = child,
+    };
+
+    /// <summary>The WPF DangerButton: critical-red fill with its own hover and pressed shades.</summary>
+    internal static Button DangerButton(string text)
+    {
+        var button = new Button { Content = text, Padding = new Thickness(16, 6, 16, 6) };
+        Brush red = Ui.Brush("SystemFillColorCriticalBrush");
+        var white = new SolidColorBrush(Microsoft.UI.Colors.White);
+        button.Resources["ButtonBackground"] = red;
+        button.Resources["ButtonBackgroundPointerOver"] = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0xC4, 0x2B, 0x1C));
+        button.Resources["ButtonBackgroundPressed"] = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0xA4, 0x26, 0x2C));
+        button.Resources["ButtonForeground"] = white;
+        button.Resources["ButtonForegroundPointerOver"] = white;
+        button.Resources["ButtonForegroundPressed"] = white;
+        button.Resources["ButtonBorderBrush"] = red;
+        button.Resources["ButtonBorderBrushPointerOver"] = red;
+        return button;
+    }
+
+    /// <summary>Items of a combo box from a view-model list, with two-way selection.</summary>
+    internal static void BindCombo<T>(Binder bind, ComboBox combo, INotifyPropertyChanged source, string itemsProperty, string selectedProperty,
+        Func<IReadOnlyList<T>?> items, Func<T?> selected, Action<T?> select, Func<T, string> display) where T : class
+    {
+        bool pushing = false;
+        var current = new List<T>();
+        void Refill()
+        {
+            pushing = true;
+            try
+            {
+                current = new List<T>(items() ?? []);
+                combo.Items.Clear();
+                foreach (T item in current) combo.Items.Add(new ComboBoxItem { Content = display(item) });
+                combo.SelectedIndex = selected() is { } chosen ? current.IndexOf(chosen) : -1;
+            }
+            finally { pushing = false; }
+        }
+        bind.On(source, Refill, itemsProperty);
+        bind.On(source, () =>
+        {
+            pushing = true;
+            try { combo.SelectedIndex = selected() is { } chosen ? current.IndexOf(chosen) : -1; }
+            finally { pushing = false; }
+        }, selectedProperty);
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (pushing) return;
+            T? chosen = combo.SelectedIndex >= 0 && combo.SelectedIndex < current.Count ? current[combo.SelectedIndex] : null;
+            if (!ReferenceEquals(chosen, selected())) select(chosen);
+        };
+    }
+}

@@ -198,28 +198,9 @@ internal sealed class DesignPage : UserControl
 
     private UIElement BuildHeader()
     {
-        var header = new Grid { Margin = new Thickness(0, 0, 0, 16) };
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        title.Children.Add(new TextBlock { Text = L.T("Xaml.Design"), Style = Ui.Text("SubtitleTextBlockStyle"), VerticalAlignment = VerticalAlignment.Center });
-        var badgeText = new TextBlock { FontSize = 12 };
-        var badge = new Border
-        {
-            Padding = new Thickness(8, 2, 8, 2),
-            CornerRadius = new CornerRadius(2),
-            VerticalAlignment = VerticalAlignment.Center,
-            Background = Ui.Brush("SubtleFillColorSecondaryBrush"),
-            Child = badgeText,
-        };
-        _bind.On(_vm, () => badgeText.Text = _vm.FamilyLabel, nameof(DesignViewModel.FamilyLabel));
-        title.Children.Add(badge);
-        header.Children.Add(title);
-        var next = new Button { Content = L.T("Xaml.NextPreview") };
-        next.Click += (_, _) => _vm.NavigateCommand.Execute(Workspace.Preview);
-        Grid.SetColumn(next, 1);
-        header.Children.Add(next);
-        return header;
+        Button next = Common.PageChrome.CommandButton(L.T("Xaml.NextPreview"), _vm.NavigateCommand, Workspace.Preview);
+        return Common.PageChrome.PageHeader(_bind, L.T("Xaml.Design"), null, _vm.NavigateCommand,
+            () => Workspace.Design, () => true, next, _vm, () => _vm.FamilyLabel, nameof(DesignViewModel.FamilyLabel));
     }
 
     // ---- Layers card and drag reorder ----
