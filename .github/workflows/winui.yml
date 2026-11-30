@@ -1,11 +1,13 @@
 name: WinUI
 
-# Builds the WinUI front end and its MSI on real Windows, installs it (which also installs the
-# Windows App Runtime it depends on), starts it once from Program Files (--ui-smoke: the window
+# Builds the WinUI front end and its MSI on real Windows, installs it (after installing the
+# Windows App Runtime it depends on on the runner), starts it once from Program Files (--ui-smoke: the window
 # must load and the shared WPF view models must work inside the WinUI loop) and uninstalls it.
 on:
   push:
-    branches: ['winui/**']
+    branches: [winui, 'winui/**']
+  pull_request:
+    branches: [winui]
   workflow_dispatch:
 
 permissions:
