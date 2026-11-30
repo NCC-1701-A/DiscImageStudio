@@ -282,6 +282,14 @@
     "zh-CN": "添加音乐后，这里会显示音乐区与图片区各占多少盘面。",
     "en": "Add music to see how much of the disc the music and the picture take."
   },
+  "正在读取长度…": {
+    "zh-CN": "正在读取长度…",
+    "en": "Reading the length…"
+  },
+  "正在读取音乐长度，完成后显示布局。": {
+    "zh-CN": "正在读取音乐长度，完成后显示布局。",
+    "en": "Reading the length of the music; the layout appears when it is done."
+  },
   "正在转换为 CD 音频…": {
     "zh-CN": "正在转换为 CD 音频…",
     "en": "Converting to CD audio…"
