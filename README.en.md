@@ -31,8 +31,8 @@ This is a fork of [JiaFeiMiao-K-Cat/DiscImageStudio](https://github.com/JiaFeiMi
 
 | Edition | UI | Notes | Download |
 | --- | --- | --- | --- |
-| **11.1.4** (recommended) | WPF | Burn-tested on Windows 11 with a real recorder | [Installer](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.4) |
-| **10.1.14** (preview) | WinUI 3 | Only the UI is rewritten; features match 11.1.4. Not yet used to burn a real disc. Install [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads) (x64) first | [Installer](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v10.1.14) |
+| **11.1.5** (recommended) | WPF | 11.1.4 was burn-tested on Windows 11 with a real recorder; 11.1.5 adds upstream 1.7.0 on top and has not been burn-tested again | [Installer](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.5) |
+| **10.1.15** (preview) | WinUI 3 | Only the UI is rewritten; features match 11.1.5. Not yet used to burn a real disc. Install [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads) (x64) first | [Installer](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v10.1.15) |
 
 Both editions are Windows x64 only, install side by side, and share settings, projects and caches (`%LOCALAPPDATA%\DiscImageStudio`).
 
@@ -46,6 +46,7 @@ Both editions are Windows x64 only, install side by side, and share settings, pr
 | **Track gaps** | From track 2 on, each track's gap can be set from 0 to 60 seconds; 0 plays straight on from the previous track. |
 | **More music formats** | The design page takes MP3, FLAC, M4A and WMA directly, converted to CD audio in the background and cached. |
 | **Resume** | A picture session interrupted halfway can be continued, then the whole track is read back and checked. |
+| **Optional readback** | Whether a CD Extra burn reads the picture back afterwards is your choice, off by default: it saves time and drive wear. |
 | **Settings → Clean up** | See and delete the space used by caches, logs, interrupted burns and burn packages. |
 | **Installer** | Choose the install folder; the uninstaller lets you keep or delete your data. |
 
@@ -63,7 +64,7 @@ A CD Extra burned on Windows 11 with a real recorder: Windows Media Player reads
 
 Both editions open the same sample CD Extra project. The screenshots are taken automatically on a GitHub Actions Windows machine whose screen is only 1024×768, so the pages use their narrow-window layout. The UI is shown in Chinese.
 
-| Page | 11.1.4 (WPF) | 10.1.14 (WinUI) |
+| Page | 11.1.5 (WPF) | 10.1.15 (WinUI) |
 | --- | --- | --- |
 | Design | ![Design · WPF](docs/images/fork/wpf-design.png) | ![Design · WinUI](docs/images/fork/winui-design.png) |
 | Burn | ![Burn · WPF](docs/images/fork/wpf-burn.png) | ![Burn · WinUI](docs/images/fork/winui-burn.png) |
@@ -71,7 +72,7 @@ Both editions open the same sample CD Extra project. The screenshots are taken a
 <details>
 <summary>More pages: Home, Preview, Export, Settings, the CD Extra window</summary>
 
-| Page | 11.1.4 (WPF) | 10.1.14 (WinUI) |
+| Page | 11.1.5 (WPF) | 10.1.15 (WinUI) |
 | --- | --- | --- |
 | Home | ![Home · WPF](docs/images/fork/wpf-home.png) | ![Home · WinUI](docs/images/fork/winui-home.png) |
 | Preview | ![Preview · WPF](docs/images/fork/wpf-preview.png) | ![Preview · WinUI](docs/images/fork/winui-preview.png) |
@@ -86,7 +87,7 @@ The CD Extra window (WinUI edition):
 
 ### Relation to upstream
 
-- **Based on:** upstream as of 2026-11-18 (after 1.6.0), plus the two-session CD Extra burning from upstream [PR #287](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/287). What upstream added in 1.7.0 (quick erase for CD-RW, eject after burning, a few new disc presets) is not here yet.
+- **Based on:** upstream 1.7.0, plus the two-session CD Extra burning from upstream [PR #287](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/287). Quick erase for CD-RW, eject after burning, no-spare BD-RE and the new disc presets from 1.7.0 are all here.
 - **Sent upstream:** most of the changes other than the installer are offered to upstream in [PR #407](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/407).
 - **Update check:** the in-app "Check for updates" reads upstream's releases. It never offers this fork's versions, and accepting an update replaces the app with upstream's. Watch this repository's [Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases) instead.
 - **Reporting problems:** for the features above, use [this repository's Issues](https://github.com/NCC-1701-A/DiscImageStudio/issues); for anything else, go upstream.

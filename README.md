@@ -31,8 +31,8 @@ Disc Image Studio 是一个多平台的光盘盘面图像生成与刻录工具�
 
 | 版本 | 界面 | 说明 | 下载 |
 | --- | --- | --- | --- |
-| **11.1.4**（推荐） | WPF | 已在 Windows 11 和刻录机上实刻验证 | [安装程序](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.4) |
-| **10.1.14**（测试版） | WinUI 3 | 只重写了界面，功能与 11.1.4 相同；还没在真机上刻过盘。需要先装 [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)（x64） | [安装程序](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v10.1.14) |
+| **11.1.5**（推荐） | WPF | 11.1.4 已在 Windows 11 和刻录机上实刻验证；11.1.5 在它之上并入了上游 1.7.0，还没重新实刻 | [安装程序](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.5) |
+| **10.1.15**（测试版） | WinUI 3 | 只重写了界面，功能与 11.1.5 相同；还没在真机上刻过盘。需要先装 [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)（x64） | [安装程序](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v10.1.15) |
 
 两个版本都只支持 Windows x64，可以同时安装，共用设置、工程和缓存（`%LOCALAPPDATA%\DiscImageStudio`）。
 
@@ -46,6 +46,7 @@ Disc Image Studio 是一个多平台的光盘盘面图像生成与刻录工具�
 | **曲间停顿** | 第 2 首起，每首前面的停顿可以单独设 0–60 秒，0 秒就是无缝衔接。 |
 | **更多音乐格式** | 设计页可以直接加 MP3、FLAC、M4A、WMA，程序在后台转成 CD 音频并缓存。 |
 | **断点续写** | 图案区段刻到一半中断，可以接着刻，刻完整条读回校验。 |
+| **读回校验可选** | CD Extra 刻完后是否把图案再读一遍核对，由你决定，默认不读：省时间，也少磨损光驱。 |
 | **设置 → 清理** | 查看并删除缓存、日志、刻录断点和刻录包占用的空间。 |
 | **安装程序** | 可以选安装位置；卸载时可以选择是否保留数据。 |
 
@@ -63,7 +64,7 @@ Disc Image Studio 是一个多平台的光盘盘面图像生成与刻录工具�
 
 两个版本打开同一个示例 CD Extra 工程。截图在 GitHub Actions 的 Windows 虚拟机上自动拍摄，虚拟机屏幕只有 1024×768，所以是窄窗口布局。
 
-| 页面 | 11.1.4（WPF） | 10.1.14（WinUI） |
+| 页面 | 11.1.5（WPF） | 10.1.15（WinUI） |
 | --- | --- | --- |
 | 设计 | ![设计 · WPF](docs/images/fork/wpf-design.png) | ![设计 · WinUI](docs/images/fork/winui-design.png) |
 | 刻录 | ![刻录 · WPF](docs/images/fork/wpf-burn.png) | ![刻录 · WinUI](docs/images/fork/winui-burn.png) |
@@ -71,7 +72,7 @@ Disc Image Studio 是一个多平台的光盘盘面图像生成与刻录工具�
 <details>
 <summary>更多页面：主页、预览、导出、设置、CD Extra 窗口</summary>
 
-| 页面 | 11.1.4（WPF） | 10.1.14（WinUI） |
+| 页面 | 11.1.5（WPF） | 10.1.15（WinUI） |
 | --- | --- | --- |
 | 主页 | ![主页 · WPF](docs/images/fork/wpf-home.png) | ![主页 · WinUI](docs/images/fork/winui-home.png) |
 | 预览 | ![预览 · WPF](docs/images/fork/wpf-preview.png) | ![预览 · WinUI](docs/images/fork/winui-preview.png) |
@@ -86,7 +87,7 @@ CD Extra 窗口（WinUI 版）：
 
 ### 和上游的关系
 
-- **基于哪一版：** 上游 2026-11-18 的代码（1.6.0 之后），加上上游 [PR #287](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/287) 的 CD Extra 双区段刻录。上游 1.7.0 新增的内容（CD-RW 快速擦除、刻完自动弹出、几个新盘片预设）这里还没有。
+- **基于哪一版：** 上游 1.7.0，加上上游 [PR #287](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/287) 的 CD Extra 双区段刻录。1.7.0 的 CD-RW 快速擦除、刻完自动弹出、无备用区 BD-RE 和新盘片预设这里都有。
 - **回馈上游：** 除安装程序以外的改动已经提交给上游，见 [PR #407](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/407)。
 - **检查更新：** 程序里的「检查更新」读的是上游的发布，不会提示这个分支的新版本，点了更新会换成上游的版本。新版本请看本仓库的 [Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases)。
 - **反馈问题：** 上面这些新增功能的问题请提到[本仓库的 Issues](https://github.com/NCC-1701-A/DiscImageStudio/issues)；其他问题请到上游。
