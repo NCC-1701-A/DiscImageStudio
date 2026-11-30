@@ -647,9 +647,9 @@ internal sealed class StudioWindow : Window
             : workspace == Workspace.Preview
             ? _previewPage ??= new Pages.PreviewPage(_shell.LivePreview)
             : workspace == Workspace.Export
-            ? _exportPage ??= new Pages.ExportPage(_shell.Export, OpenCdExtraCommand)
+            ? _exportPage ??= new Pages.ExportPage(_shell.Export)
             : workspace == Workspace.Burn
-            ? _burnPage ??= new Pages.BurnPage(_shell.Burn, _shell)
+            ? _burnPage ??= new Pages.BurnPage(_shell.Burn, _shell, OpenCdExtraCommand)
             : workspace == Workspace.CalibrationBurn
             ? _calibrationBurnPage ??= new Pages.BurnPage(_shell.CalibrationBurn, _shell)
             : workspace == Workspace.Calibration
@@ -824,7 +824,7 @@ internal sealed class StudioWindow : Window
 
     private CommunityToolkit.Mvvm.Input.AsyncRelayCommand? _openCdExtra;
 
-    /// <summary>The Export page's "打开刻录包工具…" button: the WPF OpenCdExtraCommand, opening
+    /// <summary>The Burn page's "打开刻录包工具…" button: the WPF OpenCdExtraCommand, opening
     /// the card instead of the WPF window, with the same enablement.</summary>
     internal CommunityToolkit.Mvvm.Input.AsyncRelayCommand OpenCdExtraCommand
     {

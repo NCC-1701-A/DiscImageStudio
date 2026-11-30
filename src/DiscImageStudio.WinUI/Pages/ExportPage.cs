@@ -14,7 +14,7 @@ internal sealed class ExportPage : UserControl
 {
     private readonly Binder _bind = new();
 
-    internal ExportPage(ExportViewModel vm, System.Windows.Input.ICommand? openCdExtra = null)
+    internal ExportPage(ExportViewModel vm)
     {
         DiscParametersState state = vm.State;
         var page = new StackPanel { Margin = PageChrome.PagePadding };
@@ -36,17 +36,6 @@ internal sealed class ExportPage : UserControl
         _bind.On(vm, () => PageChrome.Show(importInDesign, !vm.HasLayers), nameof(ExportViewModel.HasLayers));
         source.Children.Add(importInDesign);
         page.Children.Add(PageChrome.Section(L.T("Xaml.SourceImage"), PackIconLucideKind.Image, source));
-
-        // CD Extra burn package tool.
-        var extra = new StackPanel();
-        extra.Children.Add(PageChrome.Hint(L.T("Xaml.CdExtraPackagesHint")));
-        Button openExtra = PageChrome.CommandButton(L.T("Xaml.OpenCdExtraPackageTool"), openCdExtra ?? vm.OpenCdExtraCommand, style: "AccentButtonStyle");
-        openExtra.HorizontalAlignment = HorizontalAlignment.Left;
-        openExtra.Margin = new Thickness(0, 12, 0, 0);
-        extra.Children.Add(openExtra);
-        Border extraCard = PageChrome.Section(L.T("Xaml.CdExtraPackages"), PackIconLucideKind.Music, extra);
-        _bind.On(vm, () => PageChrome.Show(extraCard, vm.IsCd), nameof(ExportViewModel.IsCd));
-        page.Children.Add(extraCard);
 
         // Output file.
         var output = new StackPanel();

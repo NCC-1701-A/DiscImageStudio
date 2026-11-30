@@ -22,7 +22,7 @@ internal sealed class BurnPage : UserControl
 {
     private readonly Binder _bind = new();
 
-    internal BurnPage(BurnViewModel vm, ShellViewModel shell)
+    internal BurnPage(BurnViewModel vm, ShellViewModel shell, System.Windows.Input.ICommand? openCdExtra = null)
     {
         var page = new StackPanel { Margin = PageChrome.PagePadding };
 
@@ -36,6 +36,17 @@ internal sealed class BurnPage : UserControl
         page.Children.Add(Header);
 
         page.Children.Add(ContentCard(vm));
+
+        // The CD Extra package tool (as the WPF BurnView): it burns, so it is opened from here.
+        var extraTool = new StackPanel();
+        extraTool.Children.Add(PageChrome.Hint(L.T("Xaml.CdExtraPackagesHint")));
+        Button openExtra = PageChrome.CommandButton(L.T("Xaml.OpenCdExtraPackageTool"), openCdExtra ?? vm.OpenCdExtraCommand, style: "AccentButtonStyle");
+        openExtra.HorizontalAlignment = HorizontalAlignment.Left;
+        openExtra.Margin = new Thickness(0, 12, 0, 0);
+        extraTool.Children.Add(openExtra);
+        Border extraToolCard = PageChrome.Section(L.T("Xaml.CdExtraPackages"), PackIconLucideKind.Music, extraTool);
+        _bind.On(vm, () => PageChrome.Show(extraToolCard, vm.ShowCdExtraTool), nameof(BurnViewModel.ShowCdExtraTool));
+        page.Children.Add(extraToolCard);
         page.Children.Add(RecorderCard(vm));
         page.Children.Add(TrackRangeCard(vm));
         page.Children.Add(PageChrome.MilestoneStrip(_bind, vm.Milestones));
