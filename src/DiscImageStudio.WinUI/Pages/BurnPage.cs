@@ -38,7 +38,7 @@ internal sealed class BurnPage : UserControl
         page.Children.Add(ContentCard(vm));
         page.Children.Add(RecorderCard(vm));
         page.Children.Add(TrackRangeCard(vm));
-        page.Children.Add(MilestoneStrip(vm.Milestones));
+        page.Children.Add(PageChrome.MilestoneStrip(_bind, vm.Milestones));
         page.Children.Add(DangerCard(vm));
 
         Content = new ScrollViewer { Content = page, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -209,105 +209,6 @@ internal sealed class BurnPage : UserControl
         card.Margin = new Thickness(0, 0, 0, 24);
         _bind.On(vm, () => PageChrome.Show(card, vm.IsCdExtraBurn), nameof(BurnViewModel.IsCdExtraBurn));
         return card;
-    }
-
-    /// <summary>The WPF BurnMilestoneStrip: written, finalized and verified as three facts.</summary>
-    private Border MilestoneStrip(BurnMilestonesViewModel milestones)
-    {
-        var stack = new StackPanel();
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(stack, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-        var summary = new TextBlock { FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
-        _bind.On(milestones, () => summary.Text = milestones.Summary, nameof(BurnMilestonesViewModel.Summary));
-        stack.Children.Add(summary);
-        var items = new Grid();
-        stack.Children.Add(items);
-        var itemBinds = new List<Binder>();
-        void Rebuild()
-        {
-            foreach (Binder old in itemBinds) old.Dispose();
-            itemBinds.Clear();
-            items.Children.Clear();
-            items.ColumnDefinitions.Clear();
-            int column = 0;
-            foreach (BurnMilestone milestone in milestones.Items)
-            {
-                items.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                var itemBind = new Binder();
-                itemBinds.Add(itemBind);
-                FrameworkElement cell = MilestoneCell(itemBind, milestone);
-                Grid.SetColumn(cell, column++);
-                items.Children.Add(cell);
-            }
-        }
-        NotifyCollectionChangedEventHandler changed = (_, _) => Rebuild();
-        stack.Loaded += (_, _) => { milestones.Items.CollectionChanged -= changed; milestones.Items.CollectionChanged += changed; Rebuild(); };
-        stack.Unloaded += (_, _) => { milestones.Items.CollectionChanged -= changed; foreach (Binder old in itemBinds) old.Dispose(); itemBinds.Clear(); };
-
-        var strip = new Border
-        {
-            Padding = new Thickness(16, 12, 16, 12),
-            BorderThickness = new Thickness(1),
-            Background = Ui.Brush("CardBackgroundFillColorDefaultBrush"),
-            BorderBrush = Ui.Brush("DividerStrokeColorDefaultBrush"),
-            Margin = new Thickness(0, 0, 0, 24),
-            Child = stack,
-        };
-        _bind.On(milestones, () => PageChrome.Show(strip, milestones.IsVisible), nameof(BurnMilestonesViewModel.IsVisible));
-        return strip;
-    }
-
-    private static FrameworkElement MilestoneCell(Binder bind, BurnMilestone milestone)
-    {
-        var grid = new Grid { Margin = new Thickness(0, 0, 12, 0) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var badge = new Grid { Width = 22, Height = 22, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 10, 0) };
-        var ring = new Ellipse { StrokeThickness = 1.5 };
-        var glyphHost = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        badge.Children.Add(ring);
-        badge.Children.Add(glyphHost);
-        grid.Children.Add(badge);
-        var text = new StackPanel();
-        var title = new TextBlock { FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
-        var detail = new TextBlock { FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0), Foreground = Ui.Brush("TextFillColorSecondaryBrush") };
-        text.Children.Add(title);
-        text.Children.Add(detail);
-        Grid.SetColumn(text, 1);
-        grid.Children.Add(text);
-        bind.On(milestone, () =>
-        {
-            title.Text = milestone.Title;
-            detail.Text = milestone.Detail;
-            Brush muted = Ui.Brush("TextFillColorTertiaryBrush");
-            Brush white = new SolidColorBrush(Microsoft.UI.Colors.White);
-            ring.StrokeDashArray = null;
-            ring.Fill = null;
-            ring.Stroke = muted;
-            title.Foreground = muted;
-            glyphHost.Child = null;
-            switch (milestone.State)
-            {
-                case MilestoneState.Active:
-                    ring.Stroke = Ui.Brush("AccentFillColorDefaultBrush");
-                    ring.StrokeDashArray = new DoubleCollection { 3, 2 };
-                    title.Foreground = Ui.Brush("TextFillColorPrimaryBrush");
-                    break;
-                case MilestoneState.Done:
-                    ring.Fill = ring.Stroke = Ui.Brush("SystemFillColorSuccessBrush");
-                    glyphHost.Child = Ui.Icon(PackIconLucideKind.Check, 13, white);
-                    title.Foreground = Ui.Brush("TextFillColorPrimaryBrush");
-                    break;
-                case MilestoneState.Failed:
-                    ring.Fill = ring.Stroke = Ui.Brush("SystemFillColorCriticalBrush");
-                    glyphHost.Child = Ui.Icon(PackIconLucideKind.X, 13, white);
-                    title.Foreground = Ui.Brush("SystemFillColorCriticalBrush");
-                    break;
-                case MilestoneState.Skipped:
-                    glyphHost.Child = Ui.Icon(PackIconLucideKind.Minus, 13, muted);
-                    break;
-            }
-        }, nameof(BurnMilestone.Title), nameof(BurnMilestone.Detail), nameof(BurnMilestone.State));
-        return grid;
     }
 
     /// <summary>The warning, its acknowledgement and the single action that starts the write.</summary>

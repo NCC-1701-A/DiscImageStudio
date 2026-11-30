@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Threading.Tasks;
 using DiscImageStudio.Burning;
+using DiscImageStudio.Cd;
 using DiscImageStudio.Core;
 using DiscImageStudio.Localization;
 using DiscImageStudio.Services;
@@ -265,7 +266,7 @@ internal sealed class StudioWindow : Window
             : workspace == Workspace.Preview
             ? _previewPage ??= new Pages.PreviewPage(_shell.LivePreview)
             : workspace == Workspace.Export
-            ? _exportPage ??= new Pages.ExportPage(_shell.Export)
+            ? _exportPage ??= new Pages.ExportPage(_shell.Export, OpenCdExtraCommand)
             : workspace == Workspace.Burn
             ? _burnPage ??= new Pages.BurnPage(_shell.Burn, _shell)
             : workspace == Workspace.CalibrationBurn
@@ -348,7 +349,7 @@ internal sealed class StudioWindow : Window
 
     private System.Windows.Window? _fileDialogOwner;
 
-    private System.Windows.Window FileDialogOwner()
+    internal System.Windows.Window FileDialogOwner()
         => _fileDialogOwner ??= StudioDialogs.CreateFileDialogOwner(WinRT.Interop.WindowNative.GetWindowHandle(this));
 
     // ---- Settings (title bar gear) ----
@@ -419,6 +420,48 @@ internal sealed class StudioWindow : Window
             : initialDirectory;
         if (Directory.Exists(start)) dialog.InitialDirectory = start;
         return dialog.ShowDialog(FileDialogOwner()) == true ? dialog.FolderName : null;
+    }
+
+    // ---- CD Extra (Export page) ----
+
+    private CommunityToolkit.Mvvm.Input.AsyncRelayCommand? _openCdExtra;
+
+    /// <summary>The Export page's "打开刻录包工具…" button: the WPF OpenCdExtraCommand, opening
+    /// the card instead of the WPF window, with the same enablement.</summary>
+    internal CommunityToolkit.Mvvm.Input.AsyncRelayCommand OpenCdExtraCommand
+    {
+        get
+        {
+            if (_openCdExtra is null)
+            {
+                _openCdExtra = new CommunityToolkit.Mvvm.Input.AsyncRelayCommand(OpenCdExtraAsync, () => !_shell.IsBusy);
+                _shell.BusyChanged += () => _openCdExtra.NotifyCanExecuteChanged();
+            }
+            return _openCdExtra;
+        }
+    }
+
+    /// <summary>The WPF ExportViewModel.OpenCdExtraAsync, statement for statement.</summary>
+    internal async Task OpenCdExtraAsync()
+    {
+        if (_modal.IsOpen) return;
+        DiscParametersState state = _shell.Export.State;
+        try
+        {
+            CdDiscParameters parameters = new(
+                ParameterParser.ParsePositiveDouble(state.CdInnerRadius, "CD 内半径"),
+                ParameterParser.ParsePositiveDouble(state.CdOuterRadius, "CD 外半径"),
+                ParameterParser.ParsePositiveLong(state.CdSectors, "CD 扇区数"),
+                PitchLinear: ParameterParser.ParseDouble(state.CdPitchLinear, "CD 轨距一次项"),
+                PitchQuadratic: ParameterParser.ParseDouble(state.CdPitchQuadratic, "CD 轨距二次项"),
+                PitchCubic: ParameterParser.ParseDouble(state.CdPitchCubic, "CD 轨距三次项"),
+                UsableSectors: state.GetUsableSectors(OpticalDiscFamily.CompactDisc));
+            parameters.Validate();
+            string? composite = _shell.Export.HasLayers ? await _shell.Design.EnsureExportCompositeAsync() : null;
+            await Pages.CdExtra.CdExtraCard.ShowAsync(composite, parameters, state.Tone, state.CdText, state.CdTrackTexts,
+                _modal, FileDialogOwner, _dialogs.ConfirmAsync, WinRT.Interop.WindowNative.GetWindowHandle(this));
+        }
+        catch (Exception e) { _shell.ShowValidationError(e); }
     }
 
     internal Task RunSmokeAsync(string directory) => Validation.NativeSmoke.RunAsync(this, directory);

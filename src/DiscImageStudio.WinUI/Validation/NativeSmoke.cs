@@ -90,6 +90,14 @@ internal static class NativeSmoke
             await WaitAsync(() => window.ExportPage is { IsLoaded: true }, "the export page loads");
             checks.Add("the export page loads");
             Require(window.ExportPage!.Header.Children.Count == 2, "the export header carries the stage rail");
+            window.OpenCdExtraCommand.Execute(null);
+            await WaitAsync(() => window.Modal.IsOpen && Pages.CdExtra.CdExtraCard.Shown is { IsLoaded: true },
+                "the CD Extra tool opens as a card over the window");
+            checks.Add("the CD Extra tool opens as a card over the window");
+            Require(!Pages.CdExtra.CdExtraCard.Shown!.BurnButton.IsEnabled, "CD Extra burning stays disabled without a package");
+            Pages.CdExtra.CdExtraCard.Shown.TryClose();
+            await WaitAsync(() => !window.Modal.IsOpen && Pages.CdExtra.CdExtraCard.Shown is null, "closing the CD Extra card returns to the export page");
+            checks.Add("closing the CD Extra card returns to the export page");
             await WaitAsync(() => window.Dock.IsLoaded && window.Dock.Visibility == Visibility.Visible, "the job dock shows under a workspace page");
             checks.Add("the job dock shows under a workspace page");
             window.Shell.AppendLog("winui smoke log line\n");

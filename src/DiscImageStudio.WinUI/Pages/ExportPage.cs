@@ -14,7 +14,7 @@ internal sealed class ExportPage : UserControl
 {
     private readonly Binder _bind = new();
 
-    internal ExportPage(ExportViewModel vm)
+    internal ExportPage(ExportViewModel vm, System.Windows.Input.ICommand? openCdExtra = null)
     {
         DiscParametersState state = vm.State;
         var page = new StackPanel { Margin = PageChrome.PagePadding };
@@ -40,7 +40,7 @@ internal sealed class ExportPage : UserControl
         // CD Extra burn package tool.
         var extra = new StackPanel();
         extra.Children.Add(PageChrome.Hint(L.T("将音乐和当前图案保存为刻录包，或打开已有的 10.0.1 刻录包。")));
-        Button openExtra = PageChrome.CommandButton(L.T("打开刻录包工具…"), vm.OpenCdExtraCommand, style: "AccentButtonStyle");
+        Button openExtra = PageChrome.CommandButton(L.T("打开刻录包工具…"), openCdExtra ?? vm.OpenCdExtraCommand, style: "AccentButtonStyle");
         openExtra.HorizontalAlignment = HorizontalAlignment.Left;
         openExtra.Margin = new Thickness(0, 12, 0, 0);
         extra.Children.Add(openExtra);
