@@ -31,10 +31,11 @@ This is a fork of [JiaFeiMiao-K-Cat/DiscImageStudio](https://github.com/JiaFeiMi
 
 | Edition | UI | Notes | Download |
 | --- | --- | --- | --- |
-| **11.1.5** (recommended) | WPF | 11.1.4 was burn-tested on Windows 11 with a real recorder; 11.1.5 adds upstream 1.7.0 on top and has not been burn-tested again | [Installer](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.5) |
+| **11.1.4** (stable) | WPF | Burn-tested on Windows 11 with a real recorder; based on upstream after 1.6.0, without the optional readback below and without upstream 1.7.0 | [Installer](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.4) |
+| **11.1.5** (new) | WPF | 11.1.4 plus upstream 1.7.0 and the optional readback; passes the automated tests, not burn-tested again yet | [Installer](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.5) |
 | **10.1.15** (preview) | WinUI 3 | Only the UI is rewritten; features match 11.1.5. Not yet used to burn a real disc. Install [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads) (x64) first | [Installer](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v10.1.15) |
 
-Both editions are Windows x64 only, install side by side, and share settings, projects and caches (`%LOCALAPPDATA%\DiscImageStudio`).
+The WPF and WinUI editions are Windows x64 only, install side by side, and share settings, projects and caches (`%LOCALAPPDATA%\DiscImageStudio`).
 
 ### Added features
 
