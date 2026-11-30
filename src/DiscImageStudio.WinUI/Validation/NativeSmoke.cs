@@ -104,6 +104,24 @@ internal static class NativeSmoke
 
             window.Shell.SelectWorkspace(Workspace.Calibration);
             Require(window.ShownWorkspace == Workspace.Calibration, "the shell's workspace change switches the page");
+            CalibrationViewModel calibration = window.Shell.Calibration;
+            await WaitAsync(() => window.CalibrationPage is { IsLoaded: true } page && page.BackButton.IsLoaded
+                && page.StepOne.IsExpanded == calibration.StepOneExpanded && page.StepOne.State == calibration.StepOneState,
+                "the calibration page loads with its step accordion");
+            checks.Add("the calibration page loads with its step accordion");
+            Pages.Calibration.CalibrationPage calibrationPage = window.CalibrationPage!;
+            await WaitAsync(() => calibrationPage.Canvas.OverlayCount > 0 || calibrationPage.Canvas.HasPhotoBitmap, "the calibration stage draws the target preview");
+            checks.Add("the calibration stage draws the target preview");
+            calibrationPage.Canvas.ZoomBy(1.3);
+            Require(calibrationPage.Canvas.ViewDescription == "130%", "the stage toolbar zooms the photo canvas");
+            calibrationPage.Canvas.ResetView();
+            Require(calibrationPage.Canvas.ViewDescription == "100%", "fit to window resets the photo canvas");
+            checks.Add("the stage toolbar zooms and fits the photo canvas");
+            bool stepTwoWas = calibration.StepTwoExpanded;
+            calibration.StepTwoExpanded = !stepTwoWas;
+            await WaitAsync(() => calibrationPage.StepTwo.IsExpanded == !stepTwoWas, "a step card follows the view model's accordion state");
+            checks.Add("a step card follows the view model's accordion state");
+            calibration.StepTwoExpanded = stepTwoWas;
             window.Shell.SelectWorkspace(Workspace.Home);
             Write(directory, true, null, checks);
         }

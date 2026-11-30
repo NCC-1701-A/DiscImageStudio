@@ -42,6 +42,9 @@ internal sealed class StudioWindow : Window
     internal Pages.PreviewPage? PreviewPage => _previewPage;
     private Pages.BurnPage? _burnPage;
     private Pages.BurnPage? _calibrationBurnPage;
+    private Pages.Calibration.CalibrationPage? _calibrationPage;
+
+    internal Pages.Calibration.CalibrationPage? CalibrationPage => _calibrationPage;
 
     internal Pages.JobDock Dock => _dock;
 
@@ -193,6 +196,7 @@ internal sealed class StudioWindow : Window
         _previewPage = null;
         _burnPage = null;
         _calibrationBurnPage = null;
+        _calibrationPage = null;
         _pageHost.Child = null;
         ShowPage(_shell.CurrentWorkspace);
     }
@@ -266,6 +270,8 @@ internal sealed class StudioWindow : Window
             ? _burnPage ??= new Pages.BurnPage(_shell.Burn, _shell)
             : workspace == Workspace.CalibrationBurn
             ? _calibrationBurnPage ??= new Pages.BurnPage(_shell.CalibrationBurn, _shell)
+            : workspace == Workspace.Calibration
+            ? _calibrationPage ??= new Pages.Calibration.CalibrationPage(_shell.Calibration, _shell)
             : new TextBlock
             {
                 // Not ported yet: later 10.1.x deliveries replace these one by one.
