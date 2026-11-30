@@ -39,6 +39,21 @@
       "descriptionResourceKey": "DiscPreset_VerbatimAzo43438_Description"
     },
     {
+      "id": "verbatim-cd-rw-43480",
+      "displayName": "威宝 CD-RW (43480)（实测）",
+      "description": "实测参数为内半径 24.848240 mm、外半径 58.041084 mm，共 359,849 扇区，其中 359,847 扇区可写。采用三次轨距分布，ATIP 为 97m34s23f，圈码为 31CA0203。",
+      "sectors": 359849,
+      "usableSectors": 359847,
+      "innerRadiusMm": 24.848239635686063,
+      "outerRadiusMm": 58.04108441549514,
+      "linearVelocityMmPerSecond": 1200,
+      "pitchLinear": -6.950098231109995E-06,
+      "pitchQuadratic": -1.7729155165195826E-05,
+      "pitchCubic": 1.630320478970918E-05,
+      "displayNameResourceKey": "DiscPreset_VerbatimCdRw43480_DisplayName",
+      "descriptionResourceKey": "DiscPreset_VerbatimCdRw43480_Description"
+    },
+    {
       "id": "cd-74",
       "displayName": "标准 74min CD",
       "description": "ECMA-130／ISO/IEC 10149 标准速度 1200 mm/s；120 mm 盘、约 74 分钟，333,000 扇区（24.5–56.8 mm）。",
@@ -127,6 +142,21 @@
       "descriptionResourceKey": "DiscPreset_VerbatimDvdPlusRw94520And95043_Description"
     },
     {
+      "id": "verbatim-dvd-rw-43284-43285",
+      "displayName": "威宝 DVD-RW (43284 / 43285)（实测）",
+      "description": "威宝 DVD-RW 43284 / 43285 实测标定范围为 23.987195–57.961475 mm，共 2,297,888 个扇区。采用三次轨距分布，MID 为 MCC 01RW4X，圈码为 CD2260-DVRW-E47B2。",
+      "totalSectors": 2297888,
+      "usableSectors": 2297888,
+      "innerRadiusMm": 23.987195309256087,
+      "outerRadiusMm": 57.96147511900821,
+      "channelBitLengthNm": 133.3,
+      "pitchLinear": -6.895292187853084E-05,
+      "pitchQuadratic": 0.00011961924687769748,
+      "pitchCubic": -7.110501507157955E-05,
+      "displayNameResourceKey": "DiscPreset_VerbatimDvdRw43284And43285_DisplayName",
+      "descriptionResourceKey": "DiscPreset_VerbatimDvdRw43284And43285_Description"
+    },
+    {
       "id": "philips-dvd-plus-r",
       "displayName": "PHILIPS DVD+R（实测）",
       "description": "PHILIPS DVD+R 实测标定参数：24.157724–57.881039 mm，共 2,295,104 个扇区；采用三次轨距分布。",
@@ -157,6 +187,22 @@
       "displayNameResourceKey": "DiscPreset_RitekDvdPlusRESeries_DisplayName",
       "descriptionResourceKey": "DiscPreset_RitekDvdPlusRESeries_Description",
       "contributor": "EternalEve"
+    },
+    {
+      "id": "ritek-dvd-plus-rw-4x",
+      "displayName": "铼德 Excellent X DVD+RW 4×（实测）",
+      "description": "铼德 Excellent X DVD+RW 4× 实测标定参数（MID RITEK-004-48，圈码 VW47H-01062，见 Discussions #191）：23.941751–58.143818 mm，共 2,295,104 个扇区；采用三次轨距分布。已在该盘片的 DVD+RW 覆写刻录中整盘写入。",
+      "totalSectors": 2295104,
+      "usableSectors": 2295104,
+      "innerRadiusMm": 23.94175055849737,
+      "outerRadiusMm": 58.14381800018976,
+      "channelBitLengthNm": 133.3,
+      "pitchLinear": 2.527588772812498E-05,
+      "pitchQuadratic": -6.043471664833591E-06,
+      "pitchCubic": -8.489947530016172E-08,
+      "displayNameResourceKey": "DiscPreset_RitekDvdPlusRw4x_DisplayName",
+      "descriptionResourceKey": "DiscPreset_RitekDvdPlusRw4x_Description",
+      "contributor": "FanJZSS"
     },
     {
       "id": "ritek-dvd-r-e-series",
@@ -239,6 +285,19 @@
       "outerRadiusMm": 57.987960341783236,
       "invertMapping": false,
       "contributor": "bczhc"
+    },
+    {
+      "id": "bd-re-verbatim-43614",
+      "displayName": "威宝 BD-RE (43614)（实测）",
+      "description": "实测内半径 23.987216 mm、外半径 57.988779 mm，共 12,219,392 扇区。MID 为 CMCMAG-CN2，圈码为 CSBE2DV10 S-0525 003。",
+      "totalSectors": 12219392,
+      "usableSectors": 12219392,
+      "innerRadiusMm": 23.987215945206195,
+      "outerRadiusMm": 57.9887794672236,
+      "pitchLinear": 9.828857433309327E-06,
+      "pitchQuadratic": -2.23099595737756E-05,
+      "pitchCubic": 1.4515048946969683E-05,
+      "invertMapping": false
     }
   ]
 }

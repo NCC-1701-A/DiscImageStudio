@@ -4,6 +4,36 @@
 
 This fork's versions start at 10.0.1; entries for 1.6.0 and earlier come from upstream. The WinUI edition (10.1.x) is recorded on the `winui/10.1` branch.
 
+## [11.1.5] - 2026-11-30
+
+### 中文
+
+- 主程序更新到上游 1.7.0，本分支已有的功能（CD-TEXT、CD Extra 窗口、曲间停顿、清理页等）全部保留。下面是随上游带来的新内容：
+- CD-RW 流式刻录可在确认后快速擦除已写入的盘片。程序复查盘片为空白且可刻录后继续写入，该流程已通过实盘测试。
+- 流式刻录新增完成后自动弹出盘片的选项。CD-RW、DVD±RW 和 BD-RE 可在擦除或格式化前查询刻录速度。
+- 流式刻录支持无备用区的单层 BD-RE 绘图，并新增威宝 BD-RE (43614) 实测预设。光驱信息页可显示 CD 和蓝光介质标识。
+- 新增威宝 CD-RW (43480) 实测内置预设。ATIP 为 `97m34s23f`，圈码为 `31CA0203`，共 359,849 个扇区，其中 359,847 个可写。
+- 新增威宝 DVD-RW (43284 / 43285) 实测内置预设。MID 为 `MCC 01RW4X`，圈码为 `CD2260-DVRW-E47B2`，共 2,297,888 个扇区。
+- 新增威宝 DVD+RW (94520 / 95043) 实测内置预设。MID 为 `MKM A02`，圈码为 `CC5410-DVRW-Q47H`。
+- 新增铼德 Excellent X DVD+RW 4× 内置预设（MID `RITEK-004-48`，圈码 `VW47H-01062`）：内半径 23.941751 mm、外半径 58.143818 mm、2,295,104 扇区，三项轨距系数取自[讨论 #191](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/discussions/191)。该盘片已完成一次整盘 DVD+RW 覆写刻录。
+- Windows 便携版启用单文件压缩，减小 EXE 下载体积。CI 单独运行耗时的标定边界测试，并合并重复的 DVD 校验。
+- 新增巴西葡萄牙语 README 和英文标定指南及教程。
+- 「刻录完成后弹出光盘」对带 CD-TEXT 的音频 CD 和 CD Extra 的实际刻录同样生效（模拟写入不弹出）。
+
+### English
+
+- The app is updated to upstream 1.7.0; everything this fork added (CD-TEXT, the CD Extra window, track gaps, the clean-up page and so on) is kept. What comes with upstream:
+- Streaming burns can quick-erase a used CD-RW after confirmation. Recording resumes after the app verifies that the disc is blank and writable. The workflow was tested on physical media.
+- Added an option to eject the disc after a successful streaming burn. Write speeds can be queried before erasing or formatting CD-RW, DVD±RW, and BD-RE media.
+- Added streaming drawing burns on single-layer BD-RE without spare areas and a measured preset for Verbatim BD-RE (43614). Drive information can display CD and Blu-ray media identifiers.
+- Added a measured built-in preset for Verbatim CD-RW (43480) with 359,849 total sectors, 359,847 writable sectors, ATIP `97m34s23f`, and ring code `31CA0203`.
+- Added a measured built-in preset for Verbatim DVD-RW (43284 / 43285) with 2,297,888 sectors, MID `MCC 01RW4X`, and ring code `CD2260-DVRW-E47B2`.
+- Added a measured built-in preset for Verbatim DVD+RW (94520 / 95043) with MID `MKM A02` and ring code `CC5410-DVRW-Q47H`.
+- Added a built-in preset for the RiTEK Excellent X DVD+RW 4× (MID `RITEK-004-48`, ring code `VW47H-01062`): inner radius 23.941751 mm, outer radius 58.143818 mm, 2,295,104 sectors, with the three track-pitch coefficients contributed in [Discussion #191](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/discussions/191). The same disc completed one full-disc DVD+RW overwrite burn.
+- Enabled single-file compression to reduce the download size of Windows portable EXEs. CI runs slow calibration boundary tests separately and consolidates duplicate DVD checks.
+- Added a Brazilian Portuguese README and English calibration guide and tutorial.
+- "Eject disc after burning" also applies to audio CDs with CD-TEXT and to real CD Extra burns (never after a test write).
+
 ## [11.1.4] - 2026-11-28
 
 ### 中文

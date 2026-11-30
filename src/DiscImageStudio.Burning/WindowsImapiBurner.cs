@@ -9,6 +9,8 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
 {
     private readonly OpticalBurnOperationGate _operationGate = new();
     private const int CdDaoFallbackSpeedSectorsPerSecond = 1200;
+    private const int RawCdMediaNotBlank = unchecked((int)0xC0AA0606);
+    private const int RawCdMediaNotSupported = unchecked((int)0xC0AA0607);
     private const int BlankMediaState = 0x2;
     // IMAPI_FORMAT2_DATA_MEDIA_STATE_OVERWRITE_ONLY / _RANDOMLY_WRITABLE (imapi2.h).
     // A DVD+RW never returns to BLANK after its first format: erasing only replaces
@@ -17,13 +19,17 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
     private const int EraseRequiredMediaState = 0x800;
     private const int WriteProtectedMediaState = 0x2000;
     private const int UnsupportedMediaStates = 0xFC00;
+    private const int CdRewritableMediaType = 0x3;
     private const int DvdPlusRw = 0x7;
     private const int DvdMinusRw = 0xA;
+    private const int DvdPlusRwDualLayer = 0xD;
     // IMAPI_MEDIA_PHYSICAL_TYPE and IMAPI_PROFILE_TYPE (imapi2.h).
     // https://learn.microsoft.com/windows/win32/api/imapi2/ne-imapi2-imapi_media_physical_type
     // https://learn.microsoft.com/windows/win32/api/imapi2/ne-imapi2-imapi_profile_type
     private const int BluRayRecordableMedia = 0x12;
+    private const int BluRayRewritableMediaType = 0x13;
     private const int BluRaySequentialProfile = 0x41;
+    private const int BluRayRewritableProfile = 0x43;
     private const uint BluRaySingleLayerSectors = 12_219_392;
 
     public Task<IReadOnlyList<OpticalBurnDevice>> GetDevicesAsync(
@@ -55,7 +61,7 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
             format = ImapiCom.CreateComObject("IMAPI2.MsftDiscFormat2Data");
             format.Recorder = recorder;
             format.ClientName = "Disc Image Studio";
-            ValidateRequestedMedia(mediaKind, recorder, format);
+            int physicalMediaType = ValidateRequestedMedia(mediaKind, (object)recorder, (object)format);
             // These are media queries. PrepareMedia would enter a recording session.
             OpticalMediaCapacity capacity;
             if (mediaKind == OpticalBurnMediaKind.DvdData)
@@ -75,8 +81,11 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
             {
                 var transport = new ImapiMmcCommandTransport((object)recorder);
                 capacity = OpticalBurnMedia.UsesCdDao(mediaKind)
-                    ? ReadCdMediaCapacity(ReadCdAtipSectorCount(transport), Convert.ToBoolean(format.MediaPhysicallyBlank))
-                    : ReadBluRayMediaCapacity(transport);
+                    ? ReadCdMediaCapacity(ReadCdAtipSectorCount(transport),
+                        Convert.ToBoolean(format.MediaPhysicallyBlank), physicalMediaType)
+                    : physicalMediaType == BluRayRewritableMediaType
+                        ? BluRayRewritableBurn.ReadCapacity(transport)
+                        : ReadBluRayMediaCapacity(transport);
             }
             token.ThrowIfCancellationRequested();
             return capacity;
@@ -156,14 +165,17 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
         return true;
     }
 
-    internal static OpticalMediaCapacity ReadCdMediaCapacity(long atipSectors, bool physicallyBlank)
+    internal static OpticalMediaCapacity ReadCdMediaCapacity(long atipSectors, bool physicallyBlank, int physicalMediaType)
     {
         if (atipSectors <= 2)
             throw new IOException("光驱未报告有效的 CD 容量。");
         // A conservative single-track payload limit shared with TAO. The actual
         // recorder remains DAO and independently checks its lead-out before writing.
-        // A used CD is not writable by this application's blank-disc DAO workflow.
-        return new(atipSectors, physicallyBlank ? atipSectors - 2 : 0);
+        bool requiresErase = !physicallyBlank && physicalMediaType == CdRewritableMediaType;
+        return new(atipSectors, physicallyBlank || requiresErase ? atipSectors - 2 : 0)
+        {
+            RequiresErase = requiresErase,
+        };
     }
 
     internal static OpticalMediaCapacity ReadDvdMediaCapacity(int physicalMediaType, int mediaState,
@@ -286,25 +298,9 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
                 : ImapiCom.CreateComObject("IMAPI2.MsftDiscFormat2Data");
             format.Recorder = recorder;
             format.ClientName = "Disc Image Studio";
-            if (!(bool)format.IsRecorderSupported(recorder))
-            {
-                throw new InvalidOperationException("所选光驱不支持这种刻录方式。");
-            }
-
-            ValidateRequestedMedia(mediaKind, recorder, format);
-            if (mediaKind == OpticalBurnMediaKind.DvdData && DvdNeedsErase((object)format))
-            {
-                // Read the speeds after erasing, when the writer can use the medium.
-                cancellationToken.ThrowIfCancellationRequested();
-                return [];
-            }
-            if (!(bool)format.IsCurrentMediaSupported(recorder))
-            {
-                throw new InvalidOperationException("请放入与所选 CD/DVD/蓝光模式兼容的可写盘片。");
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            return ReadSupportedWriteSpeeds(format);
+            int physicalMediaType = ValidateRequestedMedia(mediaKind, (object)recorder, (object)format);
+            return ReadCurrentMediaWriteSpeeds(
+                mediaKind, physicalMediaType, (object)recorder, (object)format, cancellationToken);
         }
         catch (COMException exception)
         {
@@ -323,6 +319,30 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
         }
     }
 
+    internal static IReadOnlyList<OpticalWriteSpeed> ReadCurrentMediaWriteSpeeds(
+        OpticalBurnMediaKind mediaKind, int physicalMediaType, dynamic recorder, dynamic format,
+        CancellationToken cancellationToken)
+    {
+        // Rewritable media may report speeds while they still require erasing or formatting.
+        bool rewritable = mediaKind switch
+        {
+            OpticalBurnMediaKind.CdAudio or OpticalBurnMediaKind.CdData => physicalMediaType == CdRewritableMediaType,
+            OpticalBurnMediaKind.DvdData => physicalMediaType is DvdPlusRw or DvdMinusRw or DvdPlusRwDualLayer,
+            OpticalBurnMediaKind.BluRayData => physicalMediaType == BluRayRewritableMediaType,
+            _ => false,
+        };
+        if (!rewritable)
+        {
+            if (!(bool)format.IsRecorderSupported(recorder))
+                throw new InvalidOperationException("所选光驱不支持这种刻录方式。");
+            if (!(bool)format.IsCurrentMediaSupported(recorder))
+                throw new InvalidOperationException("请放入与所选 CD/DVD/蓝光模式兼容的可写盘片。");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return ReadSupportedWriteSpeeds(format);
+    }
+
     private static OpticalBurnResult Burn(
         OpticalBurnRequest request,
         IProgress<OpticalBurnProgress>? progress,
@@ -336,7 +356,7 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
         cancellationToken.ThrowIfCancellationRequested();
         progress?.Report(new OpticalBurnProgress(
             "device",
-            "正在检查刻录机和空白介质…",
+            "正在检查刻录机和当前盘片…",
             0,
             request.ContentLength));
         dynamic recorder = ImapiCom.CreateRecorder(request.DeviceId);
@@ -347,39 +367,54 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
         string? environmentDiagnostic = null;
         string? recorderDiagnostic = null;
         string? physicalMediaDiagnostic = null;
+        bool bluRayRewritable = false;
         try
         {
             BurnDeviceDiagnostics.Report(ReportDiagnostic, () => environmentDiagnostic = BurnDeviceDiagnostics.DescribeEnvironment(request));
             BurnDeviceDiagnostics.Report(ReportDiagnostic, () => recorderDiagnostic = BurnDeviceDiagnostics.DescribeRecorder((object)recorder));
             currentOperation = "创建刻录格式";
-            format = OpticalBurnMedia.UsesCdDao(request.MediaKind)
+            bool cdDao = OpticalBurnMedia.UsesCdDao(request.MediaKind);
+            format = cdDao
                 ? ImapiCom.CreateComObject("IMAPI2.MsftDiscFormat2RawCD")
                 : ImapiCom.CreateComObject("IMAPI2.MsftDiscFormat2Data");
             currentOperation = "连接刻录机";
             format.Recorder = recorder;
             format.ClientName = "Disc Image Studio";
             BurnDeviceDiagnostics.Report(ReportDiagnostic, () => physicalMediaDiagnostic = BurnDeviceDiagnostics.DescribePhysicalMedia((object)format));
-            currentOperation = "检查刻录机支持";
-            if (!(bool)format.IsRecorderSupported(recorder))
-            {
-                throw new InvalidOperationException("所选光驱不支持这种刻录方式。");
-            }
-
             currentOperation = "检查当前盘片兼容性";
-            ValidateRequestedMedia(request.MediaKind, recorder, format);
-            // Used DVD±RW can be erasable even when the data writer rejects its current state.
-            if (!(request.MediaKind == OpticalBurnMediaKind.DvdData && DvdNeedsErase((object)format))
-                && !(bool)format.IsCurrentMediaSupported(recorder))
+            int physicalMediaType = ValidateRequestedMedia(request.MediaKind, (object)recorder, (object)format);
+            bluRayRewritable = request.MediaKind == OpticalBurnMediaKind.BluRayData
+                && physicalMediaType == BluRayRewritableMediaType;
+            if (bluRayRewritable != request.BluRayRewritablePreparation.HasValue)
+                throw new InvalidOperationException("蓝光盘片已更换或尚未确认 BD-RE 格式化／覆写，请重新开始刻录。");
+
+            bool cdRwNeedsErase = !bluRayRewritable
+                && ValidateWriterSupportBeforeBurn(request, physicalMediaType, (object)recorder, (object)format);
+
+            using DynamicBluRaySequentialSession? rewritableSession = bluRayRewritable
+                ? CreateBluRaySession()
+                : null;
+            BluRayRewritableLayout? rewritableLayout = null;
+            Action<Stream, CancellationToken> produceContent = request.ProduceContent;
+            if (rewritableSession is not null)
             {
-                throw new InvalidOperationException("当前盘片与所选 CD/DVD/蓝光模式不兼容。");
+                ReportOperation("锁定并检查单层 BD-RE 盘片");
+                rewritableSession.Acquire();
+                BluRayRewritableLayout layout = BluRayRewritableBurn.Prepare(
+                    rewritableSession, request, cancellationToken, ReportOperation);
+                rewritableLayout = layout;
+                ReportDiagnostic($"BD-RE 无备用区：LBA 0 → PSN 0x{layout.FirstPhysicalSector:X8}，"
+                    + $"连续用户扇区={layout.SectorCount:N0}。");
+                var mappedProducer = request.ProduceMappedBluRayContent!;
+                produceContent = (output, token) => mappedProducer(output, layout.FirstPhysicalSector, layout.SectorCount, token);
             }
 
-            if (request.MediaKind != OpticalBurnMediaKind.DvdData)
+            if (request.MediaKind != OpticalBurnMediaKind.DvdData && !cdRwNeedsErase)
                 SelectAutomaticWriteSpeed();
 
             using GeneratedContentComStream content = new(
                 request.ContentLength,
-                request.ProduceContent,
+                produceContent,
                 (completed, total) => progress?.Report(new OpticalBurnProgress(
                     "transfer",
                     $"正在向刻录接口传输 {completed / (1024.0 * 1024.0):F1} / {total / (1024.0 * 1024.0):F1} MiB…",
@@ -403,7 +438,14 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
             BurnDeviceDiagnostics.Report(ReportDiagnostic, content.GetDiagnosticSummary);
             // Preparation may take time. Recheck the loaded medium before writing.
             currentOperation = "再次检查当前盘片兼容性";
-            try { ValidateRequestedMedia(request.MediaKind, recorder, format); }
+            try
+            {
+                if (rewritableSession is null
+                    && ValidateRequestedMedia(request.MediaKind, (object)recorder, (object)format) != physicalMediaType)
+                    throw new InvalidOperationException("盘片已更换，请重新开始刻录。");
+                if (rewritableSession is not null && rewritableSession.ReadRewritableLayout() != rewritableLayout)
+                    throw new InvalidOperationException("BD-RE 物理布局已变化，请重新开始刻录。");
+            }
             catch (Exception exception)
             {
                 try { exception.Data["Burn.ContentAtFailure"] = content.GetDiagnosticSummary(); } catch { }
@@ -411,8 +453,44 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
             }
 
             OpticalWriteSpeed? actualWriteSpeed;
-            if (OpticalBurnMedia.UsesCdDao(request.MediaKind))
+            if (cdDao)
             {
+                if (cdRwNeedsErase)
+                {
+                    ReportOperation("锁定并检查 CD-RW 盘片");
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var transport = new ImapiMmcCommandTransport((object)recorder);
+                    var commands = new BluRayMmcCommands(transport);
+                    commands.PreventRemoval(true);
+                    removalProtection = commands;
+
+                    PrepareCdRwForBurn(request, () =>
+                    {
+                        if (ValidateRequestedMedia(request.MediaKind, (object)recorder, (object)format!) != CdRewritableMediaType)
+                            throw new InvalidOperationException("盘片已更换，请重新开始刻录。");
+                        return ReadCdMediaCapacity(ReadCdAtipSectorCount(transport),
+                            Convert.ToBoolean(format!.MediaPhysicallyBlank), CdRewritableMediaType);
+                    }, () =>
+                    {
+                        ReportOperation("正在快速擦除 CD-RW，擦除完成后将继续刻录…");
+                        cancellationToken.ThrowIfCancellationRequested();
+                        EraseRewritableMedia((object)recorder, "CD-RW");
+                        cancellationToken.ThrowIfCancellationRequested();
+                        ReportOperation("重新检查已擦除的 CD-RW 盘片");
+                        ImapiCom.ReleaseComObject((object)format!);
+                        format = null;
+                        format = ImapiCom.CreateComObject("IMAPI2.MsftDiscFormat2RawCD");
+                        format.Recorder = recorder;
+                        format.ClientName = "Disc Image Studio";
+                    }, cancellationToken);
+
+                    if (!(bool)format.IsRecorderSupported(recorder))
+                        throw new InvalidOperationException("所选光驱不支持这种刻录方式。");
+                    if (!(bool)format.IsCurrentMediaSupported(recorder))
+                        throw new InvalidOperationException("当前 CD-RW 盘片无法进行 RAW DAO 刻录。");
+                    SelectAutomaticWriteSpeed();
+                }
+
                 using ICdRawImageSession imageSession = request.MediaKind == OpticalBurnMediaKind.CdData
                     ? new CdDataRawImageSession() : new DynamicCdRawImageSession();
                 actualWriteSpeed = BurnCdDao(
@@ -427,17 +505,41 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
                     message => cleanupWarnings.Add(message),
                     ReportDiagnostic);
             }
+            else if (rewritableSession is not null)
+            {
+                ReportOperation("设置 BD-RE 写入速度");
+                actualWriteSpeed = rewritableSession.ConfigureRewritableWrite(request.WriteSpeed);
+                if (actualWriteSpeed is not null)
+                    ReportWriteSpeed(progress, actualWriteSpeed, request);
+                else
+                    ReportDiagnostic("BD-RE：刻录接口未报告实际写入速度。");
+                using CancellationTokenRegistration registration = cancellationToken.Register(rewritableSession.CancelWrite);
+                cancellationToken.ThrowIfCancellationRequested();
+                ReportOperation("正在写入单层 BD-RE");
+                try
+                {
+                    rewritableSession.Write(content, checked((uint)(request.ContentLength / BluRaySequentialWriter.SectorBytes)));
+                }
+                catch (Exception exception)
+                {
+                    try { exception.Data["Burn.ContentAtFailure"] = content.GetDiagnosticSummary(); } catch { }
+                    CaptureFailure(exception);
+                    try { rewritableSession.Flush(); }
+                    catch (Exception flushError) { cleanupWarnings.Add($"BD-RE 缓存刷新失败：{flushError.Message}"); }
+                    throw;
+                }
+                ReportOperation("刷新 BD-RE 缓存（请等待完成）");
+                rewritableSession.Flush();
+                cancellationToken.ThrowIfCancellationRequested();
+                ReportOperation("释放 BD-RE 刻录机访问权");
+                rewritableSession.Release();
+            }
             else if (request.MediaKind == OpticalBurnMediaKind.BluRayData)
             {
                 // IDiscFormat2Data.Write formats virgin BD-R with spare areas.
                 // The lower-level write engine only sends WRITE commands, so
                 // the unformatted track keeps the LBA/physical-address mapping.
-                using DynamicBluRaySequentialSession session = new((object)recorder, (object)format,
-                    writeProgress.ReportAcceptedBytes,
-                    reportCleanupWarning: message => cleanupWarnings.Add(message),
-                    reportDiagnostics: message => progress?.Report(new OpticalBurnProgress(
-                        "diagnostic", message, 0, request.ContentLength)),
-                    reportRecordedLba: writeProgress.ReportRecordedSectors);
+                using DynamicBluRaySequentialSession session = CreateBluRaySession();
                 actualWriteSpeed = BurnBluRay(session, content, request,
                     cancellationToken, ReportOperation,
                     speed => ReportWriteSpeed(progress, speed, request),
@@ -478,7 +580,7 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
                             // A quick erase returns DVD-RW to the blank state, so the
                             // burn continues like any blank-disc session.
                             ReportOperation("正在擦除 DVD-RW，擦除完成后将继续刻录…");
-                            EraseDvd((object)recorder);
+                            EraseRewritableMedia((object)recorder, "DVD±RW");
                             cancellationToken.ThrowIfCancellationRequested();
                             ImapiCom.ReleaseComObject((object)format);
                             format = null;
@@ -543,7 +645,10 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
                 CompleteBurnCleanup(burnFailure, cleanupWarnings,
                     () => { if (format is not null) ImapiCom.ReleaseComObject((object)format); },
                     () => ImapiCom.ReleaseComObject((object)recorder),
-                    removalProtection is null ? null : () => removalProtection.PreventRemoval(false));
+                    allowRemoval: removalProtection is null ? null : () => removalProtection.PreventRemoval(false),
+                    ejectMedia: request.EjectOnSuccess && result is not null ? () => recorder.EjectMedia() : null,
+                    reportEjectDiagnostic: ReportDiagnostic,
+                    cancellationToken: cancellationToken);
             }
             catch (Exception exception)
             {
@@ -554,23 +659,33 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
 
         progress?.Report(new OpticalBurnProgress(
             "complete",
-            "刻录完成，盘片会话已关闭。",
+            bluRayRewritable ? "BD-RE 刻录完成，设备缓存已刷新。" : "刻录完成，盘片会话已关闭。",
             request.ContentLength,
             request.ContentLength));
         return result!;
+
+        DynamicBluRaySequentialSession CreateBluRaySession()
+            => new((object)recorder, (object)format!, writeProgress.ReportAcceptedBytes,
+                reportCleanupWarning: cleanupWarnings.Add,
+                reportDiagnostics: ReportDiagnostic,
+                reportRecordedLba: writeProgress.ReportRecordedSectors);
 
         void SelectAutomaticWriteSpeed()
         {
             if (request.WriteSpeed is not null)
                 return;
             currentOperation = "选择最低刻录速度";
-            IReadOnlyList<OpticalWriteSpeed> supportedSpeeds = ReadSupportedWriteSpeeds(format!);
+            IReadOnlyList<OpticalWriteSpeed> supportedSpeeds;
+            try { supportedSpeeds = ReadSupportedWriteSpeeds(format!); }
+            catch (COMException) when (bluRayRewritable) { supportedSpeeds = []; }
             BurnDeviceDiagnostics.Report(ReportDiagnostic, () => "可选写入速度："
                 + (supportedSpeeds.Count == 0 ? "none" : string.Join(" | ", supportedSpeeds.Select(BurnDeviceDiagnostics.DescribeSpeed))) + "。");
             request = request with { WriteSpeed = ResolveWriteSpeed(null, supportedSpeeds) };
             progress?.Report(new OpticalBurnProgress("speed",
                 request.WriteSpeed is null
-                    ? "当前盘片未报告可选速度，将使用刻录接口的保守回退设置…"
+                    ? bluRayRewritable
+                        ? "当前 BD-RE 未报告可选速度，将使用光驱当前设置…"
+                        : "当前盘片未报告可选速度，将使用刻录接口的保守回退设置…"
                     : $"自动选择最低写入速度：{request.WriteSpeed.GetMultiplier(request.MediaKind):0.#}×"
                         + $"（{request.WriteSpeed.GetMegabytesPerSecond(request.MediaKind):0.0} MB/s）…",
                 0, request.ContentLength));
@@ -612,11 +727,11 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
     internal static string GetBurnOperationStage(string operation) => operation switch
     {
         "CD 原始写入调用已返回" or "DVD 写入调用已返回" or "BD-R 数据传输调用已返回" => "write-complete",
-        "刷新 BD-R 缓存（请等待完成）" => "flush",
+        "刷新 BD-R 缓存（请等待完成）" or "刷新 BD-RE 缓存（请等待完成）" => "flush",
         "关闭 BD-R 轨道（请等待完成）" => "close-track",
         "封闭 BD-R 盘片（请等待完成）" => "close-disc",
         "关闭 CD 刻录会话" => "finalize",
-        "释放 BD-R 刻录机访问权" => "release",
+        "释放 BD-R 刻录机访问权" or "释放 BD-RE 刻录机访问权" => "release",
         _ when operation.Contains("校验", StringComparison.Ordinal) => "diagnostic",
         _ => "media",
     };
@@ -625,12 +740,29 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
     // Every caller-owned COM object gets its release attempt before we propagate
     // that exception or report an otherwise successful burn's cleanup failure.
     internal static void CompleteBurnCleanup(Exception? burnFailure, ICollection<string> cleanupWarnings,
-        Action releaseFormat, Action releaseRecorder, Action? allowRemoval = null)
+        Action releaseFormat, Action releaseRecorder, Action? allowRemoval = null, Action? ejectMedia = null,
+        Action<string>? reportEjectDiagnostic = null, CancellationToken cancellationToken = default)
     {
         Exception? firstCleanupFailure = null;
         if (allowRemoval is not null)
             ReleaseOne(allowRemoval, "解除盘片弹出保护");
         ReleaseOne(releaseFormat, "释放刻录格式 COM 对象");
+
+        // Eject through the same recorder while it is still available, after the writer and media lock are released.
+        if (ejectMedia is not null && burnFailure is null && cleanupWarnings.Count == 0
+            && !cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                ejectMedia();
+                BurnDeviceDiagnostics.Report(reportEjectDiagnostic, () => "刻录完成后已自动弹出盘片。");
+            }
+            catch (Exception exception)
+            {
+                BurnDeviceDiagnostics.Report(reportEjectDiagnostic,
+                    () => $"刻录已完成，自动弹出盘片失败（HRESULT 0x{exception.HResult:X8}）：{exception.Message}");
+            }
+        }
         ReleaseOne(releaseRecorder, "释放刻录机 COM 对象");
 
         string details = cleanupWarnings.Count == 0 ? string.Empty
@@ -1244,34 +1376,45 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
                 + $"ElapsedMs={(burnTimer.Elapsed - operationStarted).TotalMilliseconds:F0}。");
     }
 
-    private static void ValidateRequestedMedia(
+    private static int ValidateRequestedMedia(
         OpticalBurnMediaKind mediaKind,
         dynamic recorder,
         dynamic format)
     {
+        int? currentProfile = null;
+        if (mediaKind == OpticalBurnMediaKind.BluRayData)
+        {
+            // An unformatted BD-RE may not be usable through IMAPI's data writer.
+            // Its actual MMC profile selects the direct command path.
+            var commands = new BluRayMmcCommands(new ImapiMmcCommandTransport((object)recorder));
+            currentProfile = commands.ReadCurrentProfile();
+            if (currentProfile == BluRayRewritableProfile) return BluRayRewritableMediaType;
+        }
+
         object currentProfiles = recorder.CurrentProfiles;
         int[] profiles = currentProfiles is Array values
             ? values.Cast<object>().Select(value => Convert.ToInt32(value)).ToArray()
             : [];
         int physicalMediaType = Convert.ToInt32(format.CurrentPhysicalMediaType);
-        if (IsWritableMedia(mediaKind, physicalMediaType, profiles))
-            return;
+        if (mediaKind == OpticalBurnMediaKind.BluRayData
+            ? currentProfile == BluRaySequentialProfile && IsWritableBluRayMedia(physicalMediaType, profiles)
+            : IsWritableMedia(mediaKind, physicalMediaType, profiles))
+            return physicalMediaType;
 
-        int? currentProfile = null;
         if (mediaKind == OpticalBurnMediaKind.DvdData && IsRewritableDvd(physicalMediaType))
         {
             // Some drives omit the current profile from the IMAPI profile list.
             var commands = new BluRayMmcCommands(new ImapiMmcCommandTransport((object)recorder));
             currentProfile = commands.ReadCurrentProfile();
             if (IsWritableMedia(mediaKind, physicalMediaType, [currentProfile.Value]))
-                return;
+                return physicalMediaType;
         }
 
         string medium = mediaKind switch
         {
             OpticalBurnMediaKind.CdAudio or OpticalBurnMediaKind.CdData => "CD-R 或 CD-RW",
             OpticalBurnMediaKind.DvdData => "DVD",
-            OpticalBurnMediaKind.BluRayData => "未格式化的单层顺序 BD-R（无备用区）",
+            OpticalBurnMediaKind.BluRayData => "单层顺序 BD-R 或单层 BD-RE（无备用区绘图）",
             _ => throw new ArgumentOutOfRangeException(nameof(mediaKind)),
         };
         string reportedProfiles = string.Join(", ", profiles.Select(profile => $"0x{profile:X4}"));
@@ -1292,7 +1435,7 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
             OpticalBurnMediaKind.CdAudio or OpticalBurnMediaKind.CdData => physicalMediaType switch
             {
                 0x2 => currentProfiles.Contains(0x9), // CD-R
-                0x3 => currentProfiles.Contains(0xA), // CD-RW
+                CdRewritableMediaType => currentProfiles.Contains(0xA),
                 _ => false,
             },
             OpticalBurnMediaKind.DvdData => physicalMediaType switch
@@ -1303,10 +1446,12 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
                 0x9 => currentProfiles.Contains(0x11), // DVD-R
                 0xA => currentProfiles.Contains(0x13) || currentProfiles.Contains(0x14), // DVD-RW
                 0xB => currentProfiles.Contains(0x15) || currentProfiles.Contains(0x16), // DVD-R DL
-                0xD => currentProfiles.Contains(0x2A), // DVD+RW DL
+                DvdPlusRwDualLayer => currentProfiles.Contains(0x2A),
                 _ => false,
             },
-            OpticalBurnMediaKind.BluRayData => IsWritableBluRayMedia(physicalMediaType, currentProfiles),
+            OpticalBurnMediaKind.BluRayData => physicalMediaType == BluRayRewritableMediaType
+                ? currentProfiles.Contains(BluRayRewritableProfile)
+                : IsWritableBluRayMedia(physicalMediaType, currentProfiles),
             _ => throw new ArgumentOutOfRangeException(nameof(mediaKind)),
         };
     }
@@ -1334,13 +1479,80 @@ public sealed partial class WindowsImapiBurner : IOpticalDiscBurner
         => IsRewritableDvd(mediaType ?? Convert.ToInt32(format.CurrentPhysicalMediaType))
             && !IsDvdBlank((object)format, mediaState);
 
-    private static void EraseDvd(dynamic recorder)
+    internal static bool ValidateWriterSupportBeforeBurn(OpticalBurnRequest request, int physicalMediaType,
+        dynamic recorder, dynamic format)
+    {
+        bool cdDao = OpticalBurnMedia.UsesCdDao(request.MediaKind);
+        if (cdDao && request.ConfirmCdRwErase is not null && physicalMediaType != CdRewritableMediaType)
+            throw new InvalidOperationException("盘片已更换，请重新开始刻录。");
+        bool cdRwNeedsErase = cdDao && physicalMediaType == CdRewritableMediaType && !(bool)format.MediaPhysicallyBlank;
+        if (cdRwNeedsErase && request.ConfirmCdRwErase is null)
+            throw new InvalidOperationException("CD-RW 不是空白盘，需要确认擦除后才能刻录。");
+
+        try
+        {
+            if (!(bool)format.IsRecorderSupported(recorder))
+                throw new InvalidOperationException("所选光驱不支持这种刻录方式。");
+        }
+        catch (COMException exception) when (cdRwNeedsErase
+            && exception.HResult is RawCdMediaNotBlank or RawCdMediaNotSupported)
+        {
+            // RAW CD may reject the loaded disc even during the recorder support probe.
+            // Repeat the probe after the confirmed erase with the blank disc.
+            return true;
+        }
+        if (cdRwNeedsErase)
+            return true;
+
+        // The DVD writer can reject used media that the eraser will prepare later.
+        if (!(request.MediaKind == OpticalBurnMediaKind.DvdData && DvdNeedsErase((object)format))
+            && !(bool)format.IsCurrentMediaSupported(recorder))
+        {
+            throw new InvalidOperationException("当前盘片与所选 CD/DVD/蓝光模式不兼容。");
+        }
+
+        return false;
+    }
+
+    internal static void PrepareCdRwForBurn(OpticalBurnRequest request, Func<OpticalMediaCapacity> readCapacity,
+        Action eraseAndRefresh, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        long requiredSectors = request.ContentLength / OpticalBurnMedia.GetSectorBytes(request.MediaKind);
+        OpticalMediaCapacity capacity = readCapacity();
+        ValidateCapacity(capacity);
+        if (!capacity.RequiresErase)
+            return;
+
+        Func<bool> confirmErase = request.ConfirmCdRwErase
+            ?? throw new InvalidOperationException("CD-RW 不是空白盘，需要确认擦除后才能刻录。");
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!confirmErase())
+            throw new OperationCanceledException("已取消擦除 CD-RW 盘片。");
+        cancellationToken.ThrowIfCancellationRequested();
+        eraseAndRefresh();
+        cancellationToken.ThrowIfCancellationRequested();
+
+        capacity = readCapacity();
+        if (capacity.RequiresErase)
+            throw new InvalidOperationException("快速擦除后 CD-RW 仍不是空白盘，已取消刻录。");
+        ValidateCapacity(capacity);
+
+        void ValidateCapacity(OpticalMediaCapacity media)
+        {
+            if (media.WritableSectors < requiredSectors)
+                throw new InvalidOperationException(
+                    $"CD-RW 容量不足：需要 {requiredSectors:N0} 扇区，可写 {media.WritableSectors:N0} 扇区。");
+        }
+    }
+
+    private static void EraseRewritableMedia(dynamic recorder, string mediaName)
     {
         dynamic eraser = ImapiCom.CreateComObject("IMAPI2.MsftDiscFormat2Erase");
         try
         {
             if (!(bool)eraser.IsRecorderSupported(recorder) || !(bool)eraser.IsCurrentMediaSupported(recorder))
-                throw new InvalidOperationException("Windows 刻录接口无法擦除当前 DVD±RW。");
+                throw new InvalidOperationException($"Windows 刻录接口无法擦除当前 {mediaName}。");
             eraser.Recorder = recorder;
             eraser.ClientName = "Disc Image Studio";
             eraser.FullErase = false;
