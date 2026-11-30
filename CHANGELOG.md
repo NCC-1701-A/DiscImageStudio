@@ -61,6 +61,7 @@ The WinUI 3 edition: 11.1.4 with only the UI rewritten. Features, settings, proj
 - Windows 便携版启用单文件压缩，减小 EXE 下载体积。CI 单独运行耗时的标定边界测试，并合并重复的 DVD 校验。
 - 新增巴西葡萄牙语 README 和英文标定指南及教程。
 - 「刻录完成后弹出光盘」对带 CD-TEXT 的音频 CD 和 CD Extra 的实际刻录同样生效（模拟写入不弹出）。
+- CD Extra 刻录后的图案读回校验改为可选，默认不做：刻录页和 CD Extra 窗口各有一个「刻录后读回校验图案（较慢）」选项。不勾选时写完封盘即结束，省去再读一遍整条图案轨的时间，也减少光驱磨损；结果里会注明“本次未读回校验”。图案断点续写仍然会校验。CD-TEXT 的读回核对不受影响（只读导入区，很快）。
 
 ### English
 
@@ -75,6 +76,7 @@ The WinUI 3 edition: 11.1.4 with only the UI rewritten. Features, settings, proj
 - Enabled single-file compression to reduce the download size of Windows portable EXEs. CI runs slow calibration boundary tests separately and consolidates duplicate DVD checks.
 - Added a Brazilian Portuguese README and English calibration guide and tutorial.
 - "Eject disc after burning" also applies to audio CDs with CD-TEXT and to real CD Extra burns (never after a test write).
+- Reading the picture back after a CD Extra burn is now optional and off by default: the burn page and the CD Extra window each have a "Read the picture back and verify it after burning (slower)" option. Without it the burn ends once the disc is closed, saving a second pass over the whole picture track and some drive wear; the result says the disc was not read back. Resuming an interrupted picture still verifies. The CD-TEXT check is unaffected (it only reads the lead-in).
 
 ## [11.1.4] - 2026-11-28
 
