@@ -108,7 +108,7 @@ jobs:
           # overrides it, and the snapshot variable makes them save the window and exit.
           New-Item -ItemType Directory -Force out/setup-shots | Out-Null
           $programs = [ordered]@{ setup = (Get-ChildItem out/setup/*.exe).FullName; uninstall = (Resolve-Path out/app/DiscImageStudio.WinUI.Uninstall.exe).Path }
-          foreach ($language in 'zh-CN', 'zh-TW', 'en-US', 'ja-JP') {
+          foreach ($language in 'zh-CN', 'zh-TW', 'en-US', 'ja-JP', 'tr-TR', 'es-MX', 'cs-CZ', 'fr-FR') {
             foreach ($program in $programs.GetEnumerator()) {
               $shot = Join-Path $PWD "out/setup-shots/$($program.Key)-$language.png"
               $env:DISCIMAGESTUDIO_SYSTEM_LANGUAGE = $language

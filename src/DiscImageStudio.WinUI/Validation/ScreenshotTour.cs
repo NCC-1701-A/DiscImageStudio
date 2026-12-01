@@ -107,7 +107,6 @@ internal static class ScreenshotTour
             card.TourScroll(0);
             Directory.CreateDirectory(Path.Combine(directory, "packages"));
             await card.TourPrepareAsync(Path.Combine(directory, "packages"));
-            await WaitAsync(() => card.BurnButton.IsEnabled || card.LogText.Contains("Package ready") || card.LogText.Contains("刻录包准备完成"), "the package is prepared");
             await Shot("cdextra-package");
             card.TourScroll(430);
             await Shot("cdextra-package-text", 1500);

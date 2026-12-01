@@ -60,9 +60,8 @@ jobs:
       # every page for text that does not fit or colours that only work in one theme).
       - name: WinUI tour
         run: |
-          foreach ($variant in @(@{ name = 'winui'; theme = 'dark'; language = 'zh-CN' }, @{ name = 'winui-light-en'; theme = 'light'; language = 'en' })) {
+          foreach ($variant in @(@{ name = 'winui'; theme = 'dark'; language = 'zh-CN' }, @{ name = 'winui-light-en'; theme = 'light'; language = 'en' }, @{ name = 'winui-ja'; theme = 'light'; language = 'ja' }, @{ name = 'winui-cs'; theme = 'dark'; language = 'cs' }, @{ name = 'winui-zh-TW'; theme = 'light'; language = 'zh-TW' })) {
             $tour = Join-Path $PWD "out/shots/$($variant.name)"
-            $env:DISCIMAGESTUDIO_SYSTEM_LANGUAGE = $variant.language
             New-Item -ItemType Directory -Force $tour | Out-Null
             "{ `"schemaVersion`": 1, `"theme`": `"$($variant.theme)`", `"language`": `"$($variant.language)`" }" | Set-Content (Join-Path $tour 'settings.json') -Encoding utf8
             $run = Start-Process (Resolve-Path out/app/DiscImageStudio.WinUI.exe) -ArgumentList '--ui-tour', "`"$tour`"" -PassThru
@@ -78,7 +77,6 @@ jobs:
           $pages = [ordered]@{ home = 0; design = 1; preview = 2; export = 3; burn = 4; calibration = 5 }
           foreach ($variant in @(@{ name = 'wpf'; theme = 'dark'; language = 'zh-CN' }, @{ name = 'wpf-light-en'; theme = 'light'; language = 'en' })) {
             $wpf = Join-Path $PWD "out/shots/$($variant.name)"
-            $env:DISCIMAGESTUDIO_SYSTEM_LANGUAGE = $variant.language
             New-Item -ItemType Directory -Force $wpf | Out-Null
             $common = @('--width', '1024', '--height', '768', '--theme', $variant.theme, '--language', $variant.language)
             foreach ($page in $pages.GetEnumerator()) {
