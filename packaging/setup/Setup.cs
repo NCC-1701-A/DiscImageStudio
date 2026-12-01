@@ -65,21 +65,21 @@ static class Setup
     internal static string ResolveInstallDirectory(string picked)
     {
         if (String.IsNullOrWhiteSpace(picked))
-            throw new ArgumentException("请选择安装位置。");
+            throw new ArgumentException(Lang.T("请选择安装位置。", "Choose where to install."));
         string path = picked.Trim().Replace('/', '\\');
         if (path.StartsWith(@"\\", StringComparison.Ordinal))
-            throw new ArgumentException("不能安装到网络位置，请选择本机磁盘上的文件夹。");
+            throw new ArgumentException(Lang.T("不能安装到网络位置，请选择本机磁盘上的文件夹。", "Cannot install to a network location; choose a folder on a local disk."));
         if (path.Length == 2 && path[1] == ':')
             path += "\\";
         string full;
         try { full = Path.GetFullPath(path); }
         catch (Exception error) when (error is ArgumentException || error is NotSupportedException || error is PathTooLongException)
         {
-            throw new ArgumentException("这个路径无效：" + picked);
+            throw new ArgumentException(Lang.T("这个路径无效：", "This path is not valid: ") + picked);
         }
         string root = Path.GetPathRoot(full) ?? "";
         if (root.Length != 3 || root[1] != ':' || !Char.IsLetter(root[0]))
-            throw new ArgumentException("请选择本机磁盘上的文件夹。");
+            throw new ArgumentException(Lang.T("请选择本机磁盘上的文件夹。", "Choose a folder on a local disk."));
         string trimmed = full.TrimEnd('\\');
         return trimmed.Length == 2 ? Path.Combine(root, FolderName) : trimmed;
     }
@@ -89,13 +89,13 @@ static class Setup
     {
         DriveInfo drive;
         try { drive = new DriveInfo(Path.GetPathRoot(directory)); }
-        catch (ArgumentException) { return "请选择本机磁盘上的文件夹。"; }
+        catch (ArgumentException) { return Lang.T("请选择本机磁盘上的文件夹。", "Choose a folder on a local disk."); }
         if (drive.DriveType == DriveType.CDRom)
-            return "不能安装到光驱，请选择硬盘上的文件夹。";
+            return Lang.T("不能安装到光驱，请选择硬盘上的文件夹。", "Cannot install to an optical drive; choose a folder on a hard disk.");
         if (drive.DriveType == DriveType.Network)
-            return "不能安装到网络驱动器，请选择本机磁盘上的文件夹。";
+            return Lang.T("不能安装到网络驱动器，请选择本机磁盘上的文件夹。", "Cannot install to a network drive; choose a folder on a local disk.");
         if (!drive.IsReady)
-            return "磁盘 " + drive.Name + " 未就绪。";
+            return Lang.T("磁盘 ", "Drive ") + drive.Name + Lang.T(" 未就绪。", " is not ready.");
         return null;
     }
 
@@ -121,7 +121,7 @@ static class Setup
             using (FileStream output = new FileStream(msi, FileMode.CreateNew, FileAccess.Write))
                 input.CopyTo(output);
 
-            progress.Report("正在应用安装选项。Windows 可能会请求管理员权限。");
+            progress.Report(Lang.T("正在应用安装选项。Windows 可能会请求管理员权限。", "Applying the installation options. Windows may ask for administrator permission."));
             var start = new ProcessStartInfo
             {
                 FileName = Path.Combine(Environment.SystemDirectory, "msiexec.exe"),
@@ -170,7 +170,7 @@ sealed class SetupWindow
     internal SetupWindow(bool? dark = null)
     {
         using (Stream layout = InstallerTheme.Resource("DiscImageStudio.Setup.Layout"))
-            Window = (Window)XamlReader.Load(layout);
+            Window = (Window)Lang.LoadXaml(layout);
 
         InstallerTheme.Apply(Window, Find<Image>("AppIcon"), dark);
         Window.Loaded += delegate
@@ -198,8 +198,8 @@ sealed class SetupWindow
         shortcut.IsChecked = shortcutProduct != null && Setup.IsFeatureInstalled(shortcutProduct, "DesktopShortcut");
         if (installed)
         {
-            heading.Text = "更改安装选项";
-            install.Content = "应用";
+            heading.Text = Lang.T("更改安装选项", "Change installation options");
+            install.Content = Lang.T("应用", "Apply");
             LockLocation();
         }
         change.Click += delegate { ChooseDirectory(); };
@@ -230,10 +230,10 @@ sealed class SetupWindow
     private void ChooseDirectory()
     {
         string picked;
-        try { picked = PickFolder(Window, directory, "选择安装位置"); }
+        try { picked = PickFolder(Window, directory, Lang.T("选择安装位置", "Choose the installation folder")); }
         catch (Exception error) when (error is COMException || error is InvalidCastException || error is UnauthorizedAccessException)
         {
-            SetStatus("无法打开文件夹选择窗口：" + error.Message);
+            SetStatus(Lang.T("无法打开文件夹选择窗口：", "Could not open the folder picker: ") + error.Message);
             return;
         }
         if (picked == null)
@@ -254,7 +254,7 @@ sealed class SetupWindow
         directory = resolved;
         Find<TextBlock>("InstallPath").Text = directory;
         bool root = !String.Equals(picked.TrimEnd('\\', '/'), resolved, StringComparison.OrdinalIgnoreCase);
-        SetStatus(root ? "所选位置是磁盘根目录，将新建文件夹并安装到 " + directory + "。" : "将安装到 " + directory + "。");
+        SetStatus(root ? Lang.T("所选位置是磁盘根目录，将新建文件夹并安装到 ", "The chosen location is the root of a drive; a new folder is created and the app is installed to ") + directory + Lang.T("。", ".") : Lang.T("将安装到 ", "Will be installed to ") + directory + Lang.T("。", "."));
     }
 
     private T Find<T>(string name) where T : class
@@ -279,7 +279,7 @@ sealed class SetupWindow
         }
         string log = null;
         SetBusy(true);
-        SetStatus("正在准备安装。Windows 可能会请求管理员权限。");
+        SetStatus(Lang.T("正在准备安装。Windows 可能会请求管理员权限。", "Preparing to install. Windows may ask for administrator permission."));
         try
         {
             string logs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -295,24 +295,24 @@ sealed class SetupWindow
             if (result == 0 || result == 3010 || result == 1641)
             {
                 finished = true;
-                heading.Text = installed ? "安装选项已更新" : "安装完成";
+                heading.Text = installed ? Lang.T("安装选项已更新", "Installation options updated") : Lang.T("安装完成", "Installation complete");
                 SetStatus(result == 0
-                    ? (createShortcut ? "可以从桌面或「开始」菜单打开应用。" : "可以从「开始」菜单打开应用。")
-                    : "请重新启动 Windows 以完成安装。");
-                install.Content = "完成";
+                    ? (createShortcut ? Lang.T("可以从桌面或「开始」菜单打开应用。", "You can open the app from the desktop or the Start menu.") : Lang.T("可以从「开始」菜单打开应用。", "You can open the app from the Start menu."))
+                    : Lang.T("请重新启动 Windows 以完成安装。", "Restart Windows to finish the installation."));
+                install.Content = Lang.T("完成", "Finish");
                 cancel.Visibility = Visibility.Collapsed;
             }
             else
             {
-                string message = result == 1602 ? "安装已取消。"
-                    : result == 1618 ? "Windows 正在进行另一项安装，请稍后重试。"
-                    : "安装未完成，Windows Installer 返回错误 " + result + "。";
+                string message = result == 1602 ? Lang.T("安装已取消。", "Installation cancelled.")
+                    : result == 1618 ? Lang.T("Windows 正在进行另一项安装，请稍后重试。", "Windows is running another installation; try again later.")
+                    : Lang.T("安装未完成，Windows Installer 返回错误 ", "The installation did not finish; Windows Installer returned error ") + result + Lang.T("。", ".");
                 SetStatus(WithLog(message, log));
             }
         }
         catch (Win32Exception error)
         {
-            SetStatus(error.NativeErrorCode == 1223 ? "已取消管理员权限请求，可以重新点击安装。"
+            SetStatus(error.NativeErrorCode == 1223 ? Lang.T("已取消管理员权限请求，可以重新点击安装。", "The administrator permission request was cancelled; you can click Install again.")
                 : WithLog(error.Message, log));
         }
         catch (Exception error)
@@ -347,7 +347,7 @@ sealed class SetupWindow
 
     private static string WithLog(string message, string log)
     {
-        return File.Exists(log) ? message + Environment.NewLine + "安装日志  " + log : message;
+        return File.Exists(log) ? message + Environment.NewLine + Lang.T("安装日志  ", "Installation log  ") + log : message;
     }
 }
 
@@ -366,7 +366,7 @@ static class FolderPicker
         {
             dialog.SetOptions(PickFolders | ForceFileSystem | NoChangeDir | PathMustExist);
             dialog.SetTitle(title);
-            dialog.SetOkButtonLabel("选择文件夹");
+            dialog.SetOkButtonLabel(Lang.T("选择文件夹", "Select folder"));
             string start = initial;
             while (!String.IsNullOrEmpty(start) && !Directory.Exists(start))
                 start = Path.GetDirectoryName(start);

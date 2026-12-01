@@ -76,6 +76,22 @@ The WinUI 3 edition: 11.1.4 with only the UI rewritten. Features, settings, proj
 - All origin-anchored motion from the WPF app is kept: settings grow out of the title-bar gear, drive details out of the drive card, cards rise in and sink out, the save trail runs around the project header.
 - 10.1.13: the sidebar slide runs on the compositor, so opening a project no longer stutters it; confirmations are the WPF card again (Cancel focused, red button for destructive actions); two- and three-option switches have their sliding thumb back; buttons grey out when their action is unavailable; recent-project cards show a looping trail while loading; toasts slide in and out from the right; the title bar shows the project name; help hints, preset cards and modals are keyboard reachable; closing the window or signing out asks about an unsaved project.
 
+## [11.1.7] - 2026-12-01
+
+### 中文
+
+- CD Extra 窗口、在线查找专辑信息的窗口，以及 CD-Extra 刻录过程中的日志和提示，新增英文。显示哪种语言由 Windows 的显示语言决定，与程序里选的语言无关：系统首选语言是简体或繁体中文时显示中文，其他语言一律显示英文。
+- 安装程序和卸载程序新增英文界面，规则相同：系统首选语言是简体或繁体中文时显示中文，否则显示英文。卸载程序列出的文件类别、保留项和删除记录也随之显示英文。
+- 设计页音乐卡片的说明文字改为与 11.1.6 的行为一致（只读取长度，刻录或导出时才转换）。
+- 新增中英对照的用户手册 `docs/USER-MANUAL.md`。
+
+### English
+
+- The CD Extra window, the online album lookup window and the logs and prompts of a CD-Extra burn are now available in English. The language follows the Windows display language, not the language chosen in the app: Chinese when the preferred display language is Simplified or Traditional Chinese, English for every other language.
+- The installer and the uninstaller gain an English interface with the same rule. The uninstaller's file categories, kept items and deletion log are shown in English as well.
+- The music card's hint on the design page matches the 11.1.6 behaviour (only the length is read; conversion happens when burning or exporting).
+- A bilingual user manual is added at `docs/USER-MANUAL.md`.
+
 ## [11.1.6] - 2026-11-30
 
 ### 中文

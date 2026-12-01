@@ -212,7 +212,7 @@ sealed class UninstallBackend
     {
         Guid product;
         if (!Guid.TryParseExact(Field<string>(record, "Id"), "B", out product))
-            throw new InvalidDataException("无法识别安装记录。");
+            throw new InvalidDataException(Lang.T("无法识别安装记录。", "The installation record could not be read."));
 
         var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "msiexec.exe"),
             "/x " + product.ToString("B") + " /qn /norestart /L*v \"" + log + "\"")
@@ -281,7 +281,7 @@ sealed class UninstallItem : INotifyPropertyChanged
         string detail = "";
         try { detail = UninstallBackend.Field<string>(original, "Detail") ?? ""; }
         catch (NullReferenceException) { }
-        Note = String.Join("  ·  ", new[] { note, detail }.Where(part => !String.IsNullOrWhiteSpace(part)).ToArray());
+        Note = String.Join("  ·  ", new[] { Lang.Backend(note), Lang.Backend(detail) }.Where(part => !String.IsNullOrWhiteSpace(part)).ToArray());
         Folder = System.IO.Path.GetDirectoryName(Path.TrimEnd('\\', '/')) ?? "";
     }
 
@@ -366,7 +366,7 @@ sealed class UninstallGroup : INotifyPropertyChanged
         get
         {
             var chosen = Items.Where(item => item.Selected).ToList();
-            return String.Format("已选 {0} / {1} 个文件  ·  {2} / {3}", chosen.Count, Items.Count,
+            return String.Format(Lang.T("已选 {0} / {1} 个文件  ·  {2} / {3}", "{0} / {1} files selected  ·  {2} / {3}"), chosen.Count, Items.Count,
                 size(chosen.Sum(item => item.Size)), size(Items.Sum(item => item.Size)));
         }
     }
