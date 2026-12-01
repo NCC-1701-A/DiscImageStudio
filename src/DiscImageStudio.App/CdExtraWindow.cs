@@ -242,7 +242,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
     private long[]? CollectGaps()
     {
         if (_rows.Skip(1).FirstOrDefault(row => row.GapInvalid) is { } bad)
-            throw new ArgumentException(Zh.T($"第 {bad.Number} 首前的停顿要填 0 到 60 秒之间的数字。", $"The gap before track {bad.Number} must be a number from 0 to 60 seconds."));
+            throw new ArgumentException(Zh.F($"第 {bad.Number} 首前的停顿要填 0 到 60 秒之间的数字。", $"The gap before track {bad.Number} must be a number from 0 to 60 seconds."));
         long[] gaps = _rows.Skip(1).Select(row => row.GapSectors).ToArray();
         return CdExtraLayout.IsDefaultGaps(gaps) ? null : gaps;
     }
@@ -359,7 +359,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
         if (cdText is not null)
         {
             try { _ = CdTextPacks.Encode(cdText.ToAlbum()); }
-            catch (CdTextTooLongException e) { Append(Zh.T($"CD-TEXT 文字太长：需要 {e.Packs} 个数据包，一张盘最多 {CdTextPacks.MaximumTextPacks} 个。", $"The CD-TEXT is too long: it needs {e.Packs} packs and a disc holds at most {CdTextPacks.MaximumTextPacks}.")); return; }
+            catch (CdTextTooLongException e) { Append(Zh.F($"CD-TEXT 文字太长：需要 {e.Packs} 个数据包，一张盘最多 {CdTextPacks.MaximumTextPacks} 个。", $"The CD-TEXT is too long: it needs {e.Packs} packs and a disc holds at most {CdTextPacks.MaximumTextPacks}.")); return; }
         }
         string destination = Path.Combine(dialog.FolderName, "CDExtra-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N")[..6]);
         await RunAsync(Zh.T("准备刻录包", "Prepare package"), async (token, status) =>
@@ -390,7 +390,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
         if (_switchingSource || _text.Source == source) return;
         string name = source == ViewModels.CdExtraTextSource.Design ? Zh.T("“设计”页的信息", "the design page's information") : Zh.T("本窗口导入音源的标签", "the tags of the music added in this window");
         if (_text.IsEdited && !await CdTextConfirm.ShowAsync(Zh.T("更换 CD-TEXT 来源", "Change the CD-TEXT source"),
-                Zh.T($"改用{name}会替换专辑名、专辑艺术家和每首曲目的文字，包括已修改、查找或翻译的内容。", $"Switching to {name} replaces the album title, the album artist and every track's text, including anything you edited, looked up or translated."), Zh.T("替换", "Replace")))
+                Zh.F($"改用{name}会替换专辑名、专辑艺术家和每首曲目的文字，包括已修改、查找或翻译的内容。", $"Switching to {name} replaces the album title, the album artist and every track's text, including anything you edited, looked up or translated."), Zh.T("替换", "Replace")))
         {
             _switchingSource = true;
             (_text.Source == ViewModels.CdExtraTextSource.Design ? SourceDesignChoice : SourceWindowChoice).IsChecked = true;
@@ -407,9 +407,9 @@ public sealed partial class CdExtraWindow : TransitionWindow
         _text.SyncTracks(_music);
         IReadOnlyList<string> lines = _text.IssueLines();
         if (lines.Count == 0) return true;
-        string list = string.Join("\n", lines.Take(8)) + (lines.Count > 8 ? Zh.T($"\n……共 {lines.Count} 项", $"\n… {lines.Count} items in total") : string.Empty);
+        string list = string.Join("\n", lines.Take(8)) + (lines.Count > 8 ? Zh.F($"\n……共 {lines.Count} 项", $"\n… {lines.Count} items in total") : string.Empty);
         return await CdTextConfirm.ShowPrimaryAsync(Zh.T("检查 CD-TEXT", "Check the CD-TEXT"),
-            Zh.T($"以下文字不是纯拉丁字母，整张盘的 CD-TEXT 将用日文 MS-JIS 编码，Windows 媒体播放器、VLC 等可能显示乱码：\n\n{list}\n\n可先用“在线查找专辑信息”换成官方英文或罗马字名称，或直接修改标出的字段。", $"The text below is not plain Latin, so the whole disc's CD-TEXT will be encoded as Japanese MS-JIS, which Windows Media Player, VLC and others may show as garbage:\n\n{list}\n\nYou can use \"Look up album info online\" to get the official English or romanized names, or edit the marked fields."),
+            Zh.F($"以下文字不是纯拉丁字母，整张盘的 CD-TEXT 将用日文 MS-JIS 编码，Windows 媒体播放器、VLC 等可能显示乱码：\n\n{list}\n\n可先用“在线查找专辑信息”换成官方英文或罗马字名称，或直接修改标出的字段。", $"The text below is not plain Latin, so the whole disc's CD-TEXT will be encoded as Japanese MS-JIS, which Windows Media Player, VLC and others may show as garbage:\n\n{list}\n\nYou can use \"Look up album info online\" to get the official English or romanized names, or edit the marked fields."),
             Zh.T("仍然准备", "Prepare anyway"), MahApps.Metro.IconPacks.PackIconLucideKind.TriangleAlert);
     }
 
@@ -452,9 +452,9 @@ public sealed partial class CdExtraWindow : TransitionWindow
         ShowRanges(package, directory);
         double minutes = package.Tracks.Sum(t => t.Sectors) / 75.0 / 60;
         double radius = package.Geometry.RadiusFromByte(package.EstimatedStart * 2352);
-        _summary.Text = Zh.T($"已准备 {package.Tracks.Count} 首 · 音乐 {minutes:F2} 分钟", $"{package.Tracks.Count} tracks ready · {minutes:F2} min of music")
+        _summary.Text = Zh.F($"已准备 {package.Tracks.Count} 首 · 音乐 {minutes:F2} 分钟", $"{package.Tracks.Count} tracks ready · {minutes:F2} min of music")
             + (package.CdText is { } text ? $" · CD-TEXT：{text.AlbumTitle ?? text.Tracks[0].Title}" : string.Empty) + "\n"
-            + Zh.T($"估计绘图起始半径约 {radius:F2} mm（刻录时按实际会话起点重算）。\n刻录包：{directory}", $"The picture is estimated to start at a radius of about {radius:F2} mm (recalculated from the real session start when burning).\nPackage: {directory}");
+            + Zh.F($"估计绘图起始半径约 {radius:F2} mm（刻录时按实际会话起点重算）。\n刻录包：{directory}", $"The picture is estimated to start at a radius of about {radius:F2} mm (recalculated from the real session start when burning).\nPackage: {directory}");
     }
     /// <summary>Track rings from the package's plan (predicted session 2 start; the burn
     /// measures the real one). Clicking a ring selects the track in the list and back.</summary>
@@ -489,7 +489,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
         if (_devices.SelectedItem is not OpticalBurnDevice device) { Append(Zh.T("请选择刻录机。", "Select a recorder.")); return; }
         if (_speed.SelectedItem is not WriteSpeedChoice choice) return;
         if (!await CdTextConfirm.ShowAsync(Zh.T("确认 CD Extra 刻录", "Confirm the CD Extra burn"),
-            Zh.T($"即将写入 {device.DisplayName}：\n{_package.Tracks.Count} 首音乐＋外圈图案数据，最后封盘。\n\n", $"About to write to {device.DisplayName}:\n{_package.Tracks.Count} music tracks plus the picture data on the outer rings, then the disc is closed.\n\n")
+            Zh.F($"即将写入 {device.DisplayName}：\n{_package.Tracks.Count} 首音乐＋外圈图案数据，最后封盘。\n\n", $"About to write to {device.DisplayName}:\n{_package.Tracks.Count} music tracks plus the picture data on the outer rings, then the disc is closed.\n\n")
             + Zh.T("需要空白 CD-R。开始后取消或断电可能使盘片报废。是否开始？", "A blank CD-R is needed. Cancelling or losing power after the start may ruin the disc. Start?"), Zh.T("开始刻录", "Start burning"))) return;
         string directory = _directory;
         bool verifyPicture = VerifyPictureCheck.IsChecked == true;
@@ -497,7 +497,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
         await RunAsync(Zh.T("刻录 CD Extra", "Burn CD Extra"), async (token, status) =>
         {
             _refreshMediaAfterTask = true;
-            Append(Zh.T($"刻录机：{device.DisplayName}，请求 {choice.DisplayName}。刻录包：{directory}", $"Recorder: {device.DisplayName}, requested speed {choice.DisplayName}. Package: {directory}"));
+            Append(Zh.F($"刻录机：{device.DisplayName}，请求 {choice.DisplayName}。刻录包：{directory}", $"Recorder: {device.DisplayName}, requested speed {choice.DisplayName}. Package: {directory}"));
             CdExtraPackage package = await Task.Run(() => CdExtraPackage.Load(directory), token);
             IProgress<string> progress = new Progress<string>(Append);
             var request = await StaWorker.RunAsync(() => package.CreateBurnRequest(
@@ -546,7 +546,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
             if (result.VerifiedPictureSectors > 0)
             {
                 _milestones.Succeed(L.F($"图案轨 {result.VerifiedPictureSectors:N0} 个扇区读回一致"));
-                Append(Zh.T($"已封盘，图案轨 {result.VerifiedPictureSectors:N0} 个扇区全部读回校验通过。", $"Disc closed; all {result.VerifiedPictureSectors:N0} sectors of the picture track were read back and verified."));
+                Append(Zh.F($"已封盘，图案轨 {result.VerifiedPictureSectors:N0} 个扇区全部读回校验通过。", $"Disc closed; all {result.VerifiedPictureSectors:N0} sectors of the picture track were read back and verified."));
             }
             else
             {
@@ -563,7 +563,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
         if (_operation is not null || _devices.SelectedItem is not OpticalBurnDevice device) return;
         string? path = new FileDialogService(() => this).PickCdExtraCheckpoint(_directory);
         if (path is null || !await CdTextConfirm.ShowPrimaryAsync(Zh.T("图案断点续写与校验", "Resume / verify the picture"),
-            Zh.T($"{device.DisplayName}\n{path}\n\n确认原盘与已写数据后续写缺失部分。已封盘时只读校验。", $"{device.DisplayName}\n{path}\n\nThe original disc and the data already written are checked before the missing part is written. A closed disc is only verified."), Zh.T("开始", "Start"),
+            Zh.F($"{device.DisplayName}\n{path}\n\n确认原盘与已写数据后续写缺失部分。已封盘时只读校验。", $"{device.DisplayName}\n{path}\n\nThe original disc and the data already written are checked before the missing part is written. A closed disc is only verified."), Zh.T("开始", "Start"),
             PackIconLucideKind.Disc3)) return;
         await RunAsync(Zh.T("图案断点续写与校验", "Resume / verify the picture"), async (token, status) =>
         {
@@ -588,7 +588,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
             }
 
             _milestones.Succeed(L.F($"图案轨全部 {sectors:N0} 个扇区读回一致"));
-            Append(Zh.T($"图案轨 {sectors:N0} 个扇区全部读回校验通过。", $"All {sectors:N0} sectors of the picture track were read back and verified."));
+            Append(Zh.F($"图案轨 {sectors:N0} 个扇区全部读回校验通过。", $"All {sectors:N0} sectors of the picture track were read back and verified."));
         });
     }
 
@@ -598,12 +598,12 @@ public sealed partial class CdExtraWindow : TransitionWindow
         if (_speed.SelectedItem is not WriteSpeedChoice choice) return;
         await RunAsync(Zh.T("检查空白盘", "Check the blank disc"), async (token, _) =>
         {
-            Append(Zh.T($"刻录机：{device.DisplayName}，请求 {choice.DisplayName}。", $"Recorder: {device.DisplayName}, requested speed {choice.DisplayName}."));
+            Append(Zh.F($"刻录机：{device.DisplayName}，请求 {choice.DisplayName}。", $"Recorder: {device.DisplayName}, requested speed {choice.DisplayName}."));
             OpticalMediaCapacity medium = await new WindowsImapiBurner().GetMediaCapacityAsync(
                 device.Id, OpticalBurnMediaKind.CdAudio, token);
             if (medium.WritableSectors <= 0)
                 throw new IOException(Zh.T("当前盘片没有可用的空白 CD 容量。", "This disc has no blank CD capacity."));
-            Append(Zh.T($"设备报告可写 {medium.WritableSectors:N0} 扇区。", $"The device reports {medium.WritableSectors:N0} writable sectors."));
+            Append(Zh.F($"设备报告可写 {medium.WritableSectors:N0} 扇区。", $"The device reports {medium.WritableSectors:N0} writable sectors."));
             Append(Zh.T("空白盘容量检查通过。开始刻录时将核对音频和图案的写入格式。", "The blank disc has enough room. The write formats for audio and picture are checked when the burn starts."));
         });
     }
@@ -614,7 +614,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
         using CancellationTokenSource cancellation = new();
         _operation = cancellation; _editing.IsEnabled = false; _burn.IsEnabled = false; _cancel.IsEnabled = true;
         _progress.Value = 0;
-        SetProgress(new(Zh.T($"正在{task}…", $"{task}…")));
+        SetProgress(new(Zh.F($"正在{task}…", $"{task}…")));
         IProgress<CdExtraProgress> status = new Progress<CdExtraProgress>(update =>
         {
             if (_operation == cancellation) SetProgress(update);
@@ -625,7 +625,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
         {
             StartHistory(task);
             string? version = typeof(CdExtraWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-            Append(Zh.T($"开始任务：{task}（{version}）", $"Task started: {task} ({version})"));
+            Append(Zh.F($"开始任务：{task}（{version}）", $"Task started: {task} ({version})"));
             await action(cancellation.Token, status);
         }
         catch (OperationCanceledException) { finished = false; result = Zh.T("任务已取消", "Task cancelled"); }

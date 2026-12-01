@@ -2,9 +2,8 @@ using System.Windows.Markup;
 
 namespace DiscImageStudio.Localization;
 
-/// <summary>XAML text of the Chinese/English-only windows (CD Extra and its album lookup):
-/// <c>{loc:Zh '中文'}</c> shows the Chinese text on a Chinese Windows and its English
-/// counterpart from <see cref="English"/> otherwise. See <see cref="DiscImageStudio.Zh"/>.</summary>
+/// <summary>XAML text of the CD Extra window and its album lookup: <c>{loc:Zh '中文'}</c> is
+/// <see cref="DiscImageStudio.Zh.T"/> with the English counterpart from <see cref="English"/>.</summary>
 [MarkupExtensionReturnType(typeof(string))]
 public sealed class ZhExtension(string chinese) : MarkupExtension
 {
@@ -13,7 +12,7 @@ public sealed class ZhExtension(string chinese) : MarkupExtension
     public override object ProvideValue(IServiceProvider serviceProvider) => Text(Chinese);
 
     internal static string Text(string chinese)
-        => DiscImageStudio.Zh.IsChinese || !English.TryGetValue(chinese, out string? english) ? chinese : english;
+        => DiscImageStudio.Zh.T(chinese, English.TryGetValue(chinese, out string? english) ? english : chinese);
 
     internal static readonly IReadOnlyDictionary<string, string> English = new Dictionary<string, string>(StringComparer.Ordinal)
     {

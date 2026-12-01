@@ -39,7 +39,7 @@ public sealed class MusicBrainzClient
             int releases = OnlineHttp.Number(group, "count") ?? OnlineHttp.Array(group, "releases").Count();
             candidates.Add(new AlbumCandidate(AlbumSource.MusicBrainz, id, title, Credit(group),
                 OnlineHttp.Year(OnlineHttp.Text(group, "first-release-date")), null,
-                string.Join(" · ", new[] { type, releases > 0 ? Zh.T($"{releases} 个版本", $"{releases} releases") : "" }.Where(part => part.Length > 0)),
+                string.Join(" · ", new[] { type, releases > 0 ? Zh.F($"{releases} 个版本", $"{releases} releases") : "" }.Where(part => part.Length > 0)),
                 new Uri($"https://coverartarchive.org/release-group/{id}/front-250")));
         }
         return candidates;
@@ -73,7 +73,8 @@ public sealed class MusicBrainzClient
                 tracks.Add(new AlbumTrackInfo(number++, title, artist ?? albumArtist));
             }
         }
-        string note = latin ? Zh.T("使用拉丁字母版曲目表（", "Using the Latin-script track list (") + (OnlineHttp.Text(chosen, "status") ?? "Official") + "）"
+        string status = OnlineHttp.Text(chosen, "status") ?? "Official";
+        string note = latin ? Zh.F($"使用拉丁字母版曲目表（{status}）", $"Using the Latin-script track list ({status})")
             : Zh.T("MusicBrainz 上没有拉丁字母版曲目表", "MusicBrainz has no Latin-script track list");
         return new AlbumDetails(AlbumSource.MusicBrainz, OnlineHttp.Text(root, "title") ?? candidate.Title,
             albumArtist, tracks, note);
@@ -179,7 +180,7 @@ public sealed class MusicBrainzClient
             }
             if (reply.Status == HttpStatusCode.NotFound) throw new AlbumLookupException(Zh.T("MusicBrainz 上没有找到这个条目。", "The entry was not found on MusicBrainz."));
             throw new AlbumLookupException(reply.Status is HttpStatusCode.ServiceUnavailable or HttpStatusCode.TooManyRequests
-                ? Zh.T("MusicBrainz 正忙，请稍后再试。", "MusicBrainz is busy; try again later.") : Zh.T($"MusicBrainz 返回错误 {(int)reply.Status}。", $"MusicBrainz returned error {(int)reply.Status}."),
+                ? Zh.T("MusicBrainz 正忙，请稍后再试。", "MusicBrainz is busy; try again later.") : Zh.F($"MusicBrainz 返回错误 {(int)reply.Status}。", $"MusicBrainz returned error {(int)reply.Status}."),
                 retryable: reply.Status is HttpStatusCode.ServiceUnavailable or HttpStatusCode.TooManyRequests);
         }
     }

@@ -86,7 +86,7 @@ internal sealed record CdExtraPackage(int Version, CdDiscParameters Geometry, To
         for (int i = 0; i < music.Count; i++)
         {
             token.ThrowIfCancellationRequested();
-            progress(Zh.T($"转换音乐 {i + 1}/{music.Count}：{Path.GetFileName(music[i])}", $"Converting music {i + 1}/{music.Count}: {Path.GetFileName(music[i])}"));
+            progress(Zh.F($"转换音乐 {i + 1}/{music.Count}：{Path.GetFileName(music[i])}", $"Converting music {i + 1}/{music.Count}: {Path.GetFileName(music[i])}"));
             string name = $"track-{i + 1:D2}.wav";
             string path = Path.Combine(directory, name);
             long sectors = ConvertAudio(music[i], path, geometry.TotalBytes, token);
@@ -94,7 +94,7 @@ internal sealed record CdExtraPackage(int Version, CdDiscParameters Geometry, To
                 i > 0 && trackGaps is not null ? trackGaps[i - 1] : null));
             _ = CdExtraLayout.Plan(geometry, tracks.Select(t => t.Sectors).ToArray(),
                 trackGaps: trackGaps?.Take(tracks.Count - 1).ToArray());
-            status?.Report(new(Zh.T($"已转换音乐 {i + 1}/{music.Count}", $"Converted music {i + 1}/{music.Count}"), (i + 1.0) / music.Count));
+            status?.Report(new(Zh.F($"已转换音乐 {i + 1}/{music.Count}", $"Converted music {i + 1}/{music.Count}"), (i + 1.0) / music.Count));
         }
         CdExtraPackage package = new(1, geometry, tone, Hash(Path.Combine(directory, "artwork.png")), tracks, cdText);
         File.WriteAllText(Path.Combine(directory, ManifestName), JsonSerializer.Serialize(package, Json));
@@ -162,7 +162,7 @@ internal sealed record CdExtraPackage(int Version, CdDiscParameters Geometry, To
             token.ThrowIfCancellationRequested();
             string iso = Path.Combine(session, "artwork-data.iso");
             string partial = iso + ".partial";
-            log(Zh.T($"第二会话从 LBA {layout.Session2StartLba} 开始，生成 {data.Sectors} 扇区的图案镜像。", $"Session 2 starts at LBA {layout.Session2StartLba}; generating a picture image of {data.Sectors} sectors."));
+            log(Zh.F($"第二会话从 LBA {layout.Session2StartLba} 开始，生成 {data.Sectors} 扇区的图案镜像。", $"Session 2 starts at LBA {layout.Session2StartLba}; generating a picture image of {data.Sectors} sectors."));
             try
             {
                 using (FileStream output = new(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None))

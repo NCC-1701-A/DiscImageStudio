@@ -14,7 +14,7 @@ internal sealed partial class CdMmcCommands
         BinaryPrimitives.WriteUInt16BigEndian(read.AsSpan(7, 2), checked((ushort)blocks));
         int bytes = checked(blocks * CdTaoWriter.DataBlockBytes);
         byte[] data = (waitForReady ? ExecuteWhenReady(read, bytes, 30, token) : Execute(read, bytes, 30)).Data;
-        if (data.Length != bytes) throw new IOException(Zh.T($"LBA {lba} 读回 {data.Length} 字节，应为 {bytes}。", $"LBA {lba} read back {data.Length} bytes; expected {bytes}."));
+        if (data.Length != bytes) throw new IOException(Zh.F($"LBA {lba} 读回 {data.Length} 字节，应为 {bytes}。", $"LBA {lba} read back {data.Length} bytes; expected {bytes}."));
         return data;
     }
 
@@ -44,12 +44,12 @@ internal sealed partial class CdMmcCommands
                     token.ThrowIfCancellationRequested();
                     try { ReadPicture(lba + index, 1, waitForReady: true, token).CopyTo(data, index * block); }
                     catch (Exception single) when (single is IOException or COMException or TimeoutException)
-                    { throw new IOException(Zh.T($"图案校验无法读取 LBA {lba + index}：{single.Message}", $"The picture check could not read LBA {lba + index}: {single.Message}"), single); }
+                    { throw new IOException(Zh.F($"图案校验无法读取 LBA {lba + index}：{single.Message}", $"The picture check could not read LBA {lba + index}: {single.Message}"), single); }
                 }
             }
             int common = expected.AsSpan(0, bytes).CommonPrefixLength(data);
             if (common != bytes)
-                throw new InvalidDataException(Zh.T($"图案校验不一致：LBA {lba + common / block}，扇区内字节 {common % block}。", $"The picture does not match: LBA {lba + common / block}, byte {common % block} within the sector."));
+                throw new InvalidDataException(Zh.F($"图案校验不一致：LBA {lba + common / block}，扇区内字节 {common % block}。", $"The picture does not match: LBA {lba + common / block}, byte {common % block} within the sector."));
             verified += count;
             if (verified >= nextReport || verified == sectors)
             {
