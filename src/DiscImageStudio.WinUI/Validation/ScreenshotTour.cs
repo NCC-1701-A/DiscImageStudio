@@ -92,7 +92,26 @@ internal static class ScreenshotTour
             window.OpenCdExtraCommand.Execute(null);
             await WaitAsync(() => Pages.CdExtra.CdExtraCard.Shown is { IsLoaded: true }, "the CD Extra card opens");
             await Shot("cdextra", 3000);
-            Pages.CdExtra.CdExtraCard.Shown!.TryClose();
+            // The manual's CD Extra walk-through: music and gaps, CD-TEXT, the album lookup, a prepared package.
+            Pages.CdExtra.CdExtraCard card = Pages.CdExtra.CdExtraCard.Shown!;
+            card.TourAddMusic(tracks);
+            await Shot("cdextra-music");
+            card.TourWriteCdText();
+            await Task.Delay(1500);
+            card.TourScroll(430);
+            await Shot("cdextra-cdtext");
+            Task lookUp = card.TourLookUpAsync();
+            await Shot("cdextra-lookup", 3000);
+            card.TourCloseLookUp();
+            await WaitAsync(() => lookUp.IsCompleted, "the album lookup closes");
+            card.TourScroll(0);
+            Directory.CreateDirectory(Path.Combine(directory, "packages"));
+            await card.TourPrepareAsync(Path.Combine(directory, "packages"));
+            await WaitAsync(() => card.BurnButton.IsEnabled || card.LogText.Contains("Package ready") || card.LogText.Contains("刻录包准备完成"), "the package is prepared");
+            await Shot("cdextra-package");
+            card.TourScroll(430);
+            await Shot("cdextra-package-text", 1500);
+            card.TryClose();
             await WaitAsync(() => !window.Modal.IsOpen, "the CD Extra card closes");
 
             window.Shell.SelectWorkspace(Workspace.Home);

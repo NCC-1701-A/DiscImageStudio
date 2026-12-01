@@ -292,7 +292,7 @@ internal sealed class CdExtraCard : UserControl
         editing.Children.Add(right);
         _editing.Content = editing;
         page.Children.Add(_editing);
-        var scroll = new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        ScrollViewer scroll = _scroll = new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         Grid.SetRow(scroll, 1);
         root.Children.Add(scroll);
 
@@ -872,12 +872,37 @@ internal sealed class CdExtraCard : UserControl
 
     // ---- Package ----
 
-    private async Task PrepareAsync()
+    private ScrollViewer? _scroll;
+
+    // Screenshot tour only: what a person does through the file and folder pickers, and the
+    // scrolling that brings each part of the card into view.
+    internal void TourAddMusic(IEnumerable<string> paths)
+    {
+        foreach (string path in paths) _music.Add(path);
+        InvalidatePackage();
+    }
+
+    internal void TourWriteCdText()
+    {
+        _cdTextCheck.IsChecked = true;
+        if (_sourceDesign.IsEnabled) _sourceDesign.IsChecked = true;
+    }
+
+    internal void TourScroll(double offset) => _scroll?.ChangeView(null, offset, null, true);
+
+    internal Task TourLookUpAsync() => LookUpAlbumAsync();
+
+    internal void TourCloseLookUp() => _overlay.Close();
+
+    internal Task TourPrepareAsync(string folder) => PrepareAsync(folder);
+
+    private async Task PrepareAsync(string? folder = null)
     {
         if (_artwork is null && _artworkSource is null) { Append(Zh.T("请先在设计页导入图案。", "Import a picture on the design page first.")); return; }
         if (_cdTextCheck.IsChecked == true && !await ConfirmCdTextIssuesAsync()) return;
         OpenFolderDialog dialog = new() { Title = Zh.T("选择刻录包的保存目录（将在其中新建子目录）", "Choose where to save the package (a subfolder is created there)") };
-        if (dialog.ShowDialog(_owner()) != true) return;
+        if (folder is not null) dialog.FolderName = folder;
+        else if (dialog.ShowDialog(_owner()) != true) return;
         string[] music = _music.ToArray();
         long[]? gaps;
         try { gaps = CollectGaps(); }
