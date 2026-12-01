@@ -61,7 +61,7 @@ public sealed class AppleMusicClient
             .ThenBy(song => OnlineHttp.Number(song, "trackNumber") ?? 0)
             .ToArray();
         if (songs.Length == 0)
-            throw new AlbumLookupException(Zh.T($"Apple {StoreName(store)}没有返回这张专辑的曲目，可换个区域再试。", $"The Apple {StoreName(store)} returned no tracks for this album; try another region."));
+            throw new AlbumLookupException(Zh.F($"Apple {StoreName(store)}没有返回这张专辑的曲目，可换个区域再试。", $"The Apple {StoreName(store)} returned no tracks for this album; try another region."));
         string albumArtist = collection is { } c ? OnlineHttp.Text(c, "artistName") ?? candidate.Artist : candidate.Artist;
         List<AlbumTrackInfo> tracks = songs.Select((song, index) => new AlbumTrackInfo(index + 1,
             OnlineHttp.Text(song, "trackName") ?? $"Track {index + 1}", OnlineHttp.Text(song, "artistName") ?? albumArtist)).ToList();
@@ -75,7 +75,7 @@ public sealed class AppleMusicClient
         if (reply.Status != HttpStatusCode.OK)
         {
             throw new AlbumLookupException((int)reply.Status is 403 or 429
-                ? Zh.T("Apple 暂时限制了查询次数，请稍后再试。", "Apple is limiting requests for the moment; try again later.") : Zh.T($"Apple 返回错误 {(int)reply.Status}。", $"Apple returned error {(int)reply.Status}."),
+                ? Zh.T("Apple 暂时限制了查询次数，请稍后再试。", "Apple is limiting requests for the moment; try again later.") : Zh.F($"Apple 返回错误 {(int)reply.Status}。", $"Apple returned error {(int)reply.Status}."),
                 retryable: (int)reply.Status is 403 or 429 or 503);
         }
         try { return JsonDocument.Parse(reply.Body); }

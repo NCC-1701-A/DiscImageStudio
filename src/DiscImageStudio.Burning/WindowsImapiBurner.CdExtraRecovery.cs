@@ -37,7 +37,7 @@ public sealed partial class WindowsImapiBurner
         catch (Exception e) when ((uint)e.HResult is 0x80070002 or 0x80070003 or 0x80070057)
         {
             // This ID was enumerated just above. It can disappear between enumeration and InitializeDiscRecorder.
-            throw new IOException(Zh.T($"原光驱尚未能重新打开（0x{e.HResult:X8}）：{e.Message}", $"The original drive could not be reopened yet (0x{e.HResult:X8}): {e.Message}"), unchecked((int)0x8007048f));
+            throw new IOException(Zh.F($"原光驱尚未能重新打开（0x{e.HResult:X8}）：{e.Message}", $"The original drive could not be reopened yet (0x{e.HResult:X8}): {e.Message}"), unchecked((int)0x8007048f));
         }
         dynamic? format = null;
         Exception? failure = null;
@@ -87,7 +87,7 @@ internal sealed partial class DynamicCdExtraSession
                 }
                 long prefix = RecordedPrefix(job, track);
                 job.UncertainCommand?.CheckPosition(job.StartLba + prefix);
-                tracker.Stage("verify", Zh.T($"正在核对断点前已写入的 {prefix:N0} 个扇区…", $"Checking the {prefix:N0} sectors written before the checkpoint…"));
+                tracker.Stage("verify", Zh.F($"正在核对断点前已写入的 {prefix:N0} 个扇区…", $"Checking the {prefix:N0} sectors written before the checkpoint…"));
                 tracker.Verify(0, prefix);
                 VerifyPicture(image, job.StartLba, prefix, done => tracker.Verify(done, prefix), token);
                 token.ThrowIfCancellationRequested();
@@ -99,7 +99,7 @@ internal sealed partial class DynamicCdExtraSession
                     catch (Exception e) when (e is ArgumentOutOfRangeException || (uint)e.HResult is 0xc0aa0208 or 0xc0aa020f or 0x80070057)
                     {
                         // Some recorders cannot change or report speed in the middle of a TAO track.
-                        tracker.Stage("diagnostic", Zh.T($"光驱未接受或未报告重连后的设置速度，将使用设备当前速度：{e.Message}", $"The drive did not accept or report the speed set after reconnecting; its current speed is used: {e.Message}"));
+                        tracker.Stage("diagnostic", Zh.F($"光驱未接受或未报告重连后的设置速度，将使用设备当前速度：{e.Message}", $"The drive did not accept or report the speed set after reconnecting; its current speed is used: {e.Message}"));
                         speed = null;
                     }
                 }
@@ -112,7 +112,7 @@ internal sealed partial class DynamicCdExtraSession
                 if (remaining > 0)
                 {
                     long lba = job.StartLba + prefix;
-                    tracker.Stage("diagnostic", Zh.T($"已逐字节核对 {prefix:N0} 个扇区，从 LBA {lba} 续写图案。", $"{prefix:N0} sectors checked byte for byte; resuming the picture at LBA {lba}."));
+                    tracker.Stage("diagnostic", Zh.F($"已逐字节核对 {prefix:N0} 个扇区，从 LBA {lba} 续写图案。", $"{prefix:N0} sectors checked byte for byte; resuming the picture at LBA {lba}."));
                     tracker.SetDataBytes(job.Sectors * CdTaoWriter.DataBlockBytes);
                     tracker.BeginPhase(Zh.T("续写图案", "Resuming the picture"), tracker.AudioBytes + prefix * CdTaoWriter.DataBlockBytes, CdTaoWriter.DataBlockBytes);
                     image.Position = prefix * CdTaoWriter.DataBlockBytes;
@@ -143,7 +143,7 @@ internal sealed partial class DynamicCdExtraSession
             tracker.Verify(0, job.Sectors);
             try { VerifyPicture(image, job.StartLba, job.Sectors, done => tracker.Verify(done, job.Sectors), token); }
             catch (Exception e) when (e is IOException or InvalidDataException or TimeoutException or System.Runtime.InteropServices.COMException)
-            { throw new IOException(Zh.T($"盘片已封盘，图案校验未通过：{e.Message}", $"The disc is closed, but the picture did not verify: {e.Message}"), e); }
+            { throw new IOException(Zh.F($"盘片已封盘，图案校验未通过：{e.Message}", $"The disc is closed, but the picture did not verify: {e.Message}"), e); }
             verified = true;
             return speed;
         }
@@ -168,7 +168,7 @@ internal sealed partial class DynamicCdExtraSession
             CdTrackInformation audio = _commands.ReadTrackInformation(index + 1);
             if (audio.SessionNumber != 1 || audio.Blank || (audio.TrackMode & 4) != 0
                 || audio.TrackStartAddress != job.AudioStarts[index])
-                throw new IOException(Zh.T($"第 {index + 1} 条音乐轨与断点不符。", $"Music track {index + 1} does not match the checkpoint."));
+                throw new IOException(Zh.F($"第 {index + 1} 条音乐轨与断点不符。", $"Music track {index + 1} does not match the checkpoint."));
         }
         CdTrackInformation track = awaitingSecond ? _commands.ReadNextWritableTrack() : _commands.ReadTrackInformation(number);
         if (track.TrackNumber != number || track.SessionNumber != 2 || track.TrackStartAddress != job.StartLba
@@ -206,7 +206,7 @@ internal sealed partial class DynamicCdExtraSession
         }
         long prefix = track.NextWritableAddress - job.StartLba;
         if (prefix < 0 || prefix > job.Sectors || track.Blank && prefix != 0 || track.FreeBlocks < job.Sectors - prefix)
-            throw new IOException(Zh.T($"断点地址或剩余容量不符（光驱报告 LBA {track.NextWritableAddress}）。", $"The checkpoint address or the remaining capacity does not match (the drive reports LBA {track.NextWritableAddress})."));
+            throw new IOException(Zh.F($"断点地址或剩余容量不符（光驱报告 LBA {track.NextWritableAddress}）。", $"The checkpoint address or the remaining capacity does not match (the drive reports LBA {track.NextWritableAddress})."));
         return prefix;
     }
 }

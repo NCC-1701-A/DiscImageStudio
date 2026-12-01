@@ -260,8 +260,8 @@ public sealed partial class CdExtraCdTextModel : ObservableObject
         Add(Zh.T("专辑艺术家", "Album artist"), AlbumPerformer, AlbumPerformerIssue);
         foreach (CdExtraTextRow row in Rows)
         {
-            Add(Zh.T($"第 {row.NumberText} 首曲名", $"Track {row.NumberText} title"), row.Title, row.TitleIssue);
-            Add(Zh.T($"第 {row.NumberText} 首艺术家", $"Track {row.NumberText} artist"), row.Performer, row.PerformerIssue);
+            Add(Zh.F($"第 {row.NumberText} 首曲名", $"Track {row.NumberText} title"), row.Title, row.TitleIssue);
+            Add(Zh.F($"第 {row.NumberText} 首艺术家", $"Track {row.NumberText} artist"), row.Performer, row.PerformerIssue);
         }
         return lines;
     }
@@ -272,7 +272,7 @@ public sealed partial class CdExtraCdTextModel : ObservableObject
         if (string.IsNullOrWhiteSpace(text) || CdTextPacks.IsLatin1Text(text.Trim())) return null;
         IReadOnlyList<string> missing = CdTextPacks.MsJisUnrepresentable(text.Trim());
         return missing.Count > 0
-            ? Zh.T($"“{string.Join(" ", missing.Take(8))}”无法写入，将显示为“？”", $"\"{string.Join(" ", missing.Take(8))}\" cannot be written and will show as \"?\"")
+            ? Zh.F($"“{string.Join(" ", missing.Take(8))}”无法写入，将显示为“？”", $"\"{string.Join(" ", missing.Take(8))}\" cannot be written and will show as \"?\"")
             : Zh.T("含非拉丁字母：整张盘将改用日文 MS-JIS，许多播放器会显示乱码", "Contains non-Latin characters: the whole disc switches to Japanese MS-JIS, which many players show as garbage");
     }
 
@@ -369,10 +369,10 @@ public sealed partial class CdExtraCdTextModel : ObservableObject
             {
                 CdTextEncoding encoding = CdTextPacks.Encode(Collect().ToAlbum());
                 string code = encoding.CharacterCode == CdTextCharacterCode.MsJis ? Zh.T("日文 MS-JIS", "Japanese MS-JIS") : "ISO-8859-1";
-                StatusText = Zh.T($"{code} · {encoding.PackCount} 个数据包（上限 {CdTextPacks.MaximumTextPacks + 3}）· 刻录时需要光驱支持 SAO", $"{code} · {encoding.PackCount} packs (limit {CdTextPacks.MaximumTextPacks + 3}) · the drive must support SAO to burn it");
+                StatusText = Zh.F($"{code} · {encoding.PackCount} 个数据包（上限 {CdTextPacks.MaximumTextPacks + 3}）· 刻录时需要光驱支持 SAO", $"{code} · {encoding.PackCount} packs (limit {CdTextPacks.MaximumTextPacks + 3}) · the drive must support SAO to burn it");
                 if (issues > 0)
                 {
-                    WarningText = Zh.T($"{issues} 个字段（已标出）含非拉丁字母：整张盘将用日文 MS-JIS 编码，Windows 媒体播放器、VLC 等可能显示乱码", $"{issues} marked fields contain non-Latin characters: the whole disc will be encoded as Japanese MS-JIS, which Windows Media Player, VLC and others may show as garbage")
+                    WarningText = Zh.F($"{issues} 个字段（已标出）含非拉丁字母：整张盘将用日文 MS-JIS 编码，Windows 媒体播放器、VLC 等可能显示乱码", $"{issues} marked fields contain non-Latin characters: the whole disc will be encoded as Japanese MS-JIS, which Windows Media Player, VLC and others may show as garbage")
                         + (encoding.Unrepresentable.Count > 0
                             ? Zh.T("；其中 ", "; of these, ") + string.Join(" ", encoding.Unrepresentable.Distinct().Take(12)) + Zh.T(" 无法写入，将显示为“？”", " cannot be written and will show as \"?\"")
                             : string.Empty)
@@ -382,7 +382,7 @@ public sealed partial class CdExtraCdTextModel : ObservableObject
             catch (CdTextTooLongException exception)
             {
                 HasError = true;
-                StatusText = Zh.T($"文字太长：需要 {exception.Packs} 个数据包，一张盘最多 {CdTextPacks.MaximumTextPacks} 个。请缩短标题。", $"The text is too long: it needs {exception.Packs} packs and a disc holds at most {CdTextPacks.MaximumTextPacks}. Shorten the titles.");
+                StatusText = Zh.F($"文字太长：需要 {exception.Packs} 个数据包，一张盘最多 {CdTextPacks.MaximumTextPacks} 个。请缩短标题。", $"The text is too long: it needs {exception.Packs} packs and a disc holds at most {CdTextPacks.MaximumTextPacks}. Shorten the titles.");
             }
         }
         Changed?.Invoke();

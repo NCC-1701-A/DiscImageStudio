@@ -4,6 +4,22 @@
 
 This fork's versions start at 10.0.1; entries for 1.6.0 and earlier come from upstream. The WinUI edition (10.1.x) is recorded on the `winui/10.1` branch.
 
+## [11.1.8] - 2026-12-01
+
+### 中文
+
+- CD Extra 窗口、在线查找专辑信息的窗口和 CD-Extra 刻录日志，现在有程序支持的全部七种语言（简体中文、繁體中文、English、日本語、Türkçe、Español、Čeština），并且和其他页面一样跟随“设置 → 通用 → 语言”，不再按 Windows 显示语言只分中英文。
+- 设计页音乐卡片、CD-TEXT、设置的清理页里原来只有中英文的文字，补齐了其余语言。
+- 安装程序和卸载程序也有这七种语言：按 Windows 显示语言选择，其他语言显示英文。
+- 新增的译文未经母语者审校，欢迎指正。
+
+### English
+
+- The CD Extra window, the online album lookup window and the CD-Extra burn log are now available in all seven languages of the app (Simplified Chinese, Traditional Chinese, English, Japanese, Turkish, Spanish, Czech) and follow Settings → General → Language like every other page, instead of choosing between Chinese and English by the Windows display language.
+- Text of the design page's music card, CD-TEXT and the clean-up page that existed in Chinese and English only is translated into the remaining languages.
+- The installer and the uninstaller have the same seven languages, chosen by the Windows display language; any other language shows English.
+- The new translations have not been reviewed by native speakers; corrections are welcome.
+
 ## [11.1.7] - 2026-12-01
 
 ### 中文

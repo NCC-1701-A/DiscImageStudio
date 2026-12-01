@@ -56,14 +56,12 @@ internal sealed class CdExtraProgressTracker
         _lastReport = now;
         double seconds = (now - _rateStart.Value.Time).TotalSeconds;
         double? rate = seconds >= 1 ? (_completed - _rateStart.Value.Bytes) / seconds : null;
-        Publish(new("write", Zh.T(
-            string.Create(CultureInfo.InvariantCulture, $"{_label}：刻录机已接收 {_completed / 1048576.0:F1} / {_totalBytes / 1048576.0:F1} MiB…"),
-            string.Create(CultureInfo.InvariantCulture, $"{_label}: the recorder has accepted {_completed / 1048576.0:F1} / {_totalBytes / 1048576.0:F1} MiB…")),
+        Publish(new("write", Zh.FI($"{_label}：刻录机已接收 {_completed / 1048576.0:F1} / {_totalBytes / 1048576.0:F1} MiB…", $"{_label}: the recorder has accepted {_completed / 1048576.0:F1} / {_totalBytes / 1048576.0:F1} MiB…"),
             _completed, _totalBytes, rate, _sectorBytes));
     }
 
     internal void Verify(long sectors, long total)
-        => Publish(new("verify", Zh.T($"正在读回校验图案：{sectors:N0} / {total:N0} 扇区", $"Reading back and verifying the picture: {sectors:N0} / {total:N0} sectors"),
+        => Publish(new("verify", Zh.F($"正在读回校验图案：{sectors:N0} / {total:N0} 扇区", $"Reading back and verifying the picture: {sectors:N0} / {total:N0} sectors"),
             sectors * CdExtraDataContent.SectorBytes, total * CdExtraDataContent.SectorBytes,
             SectorBytes: CdExtraDataContent.SectorBytes));
 
@@ -134,7 +132,7 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
         catch (COMException exception)
         {
             failure = new InvalidOperationException(
-                Zh.T($"Windows 刻录接口返回错误 0x{exception.HResult:X8}：{exception.Message}", $"The Windows burning interface returned error 0x{exception.HResult:X8}: {exception.Message}"), exception);
+                Zh.F($"Windows 刻录接口返回错误 0x{exception.HResult:X8}：{exception.Message}", $"The Windows burning interface returned error 0x{exception.HResult:X8}: {exception.Message}"), exception);
         }
         catch (Exception exception)
         {
@@ -172,7 +170,7 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
             ? Zh.T("模拟写入完成：光驱接受了全部写入命令，盘片没有被改变。", "Test write finished: the drive accepted every write command and the disc was not changed.")
             : result!.VerifiedPictureSectors == 0
                 ? Zh.T("盘片已封盘；按设置没有读回校验图案。", "The disc is closed; as set, the picture was not read back.")
-                : Zh.T($"盘片已封盘，图案轨全部 {result!.VerifiedPictureSectors:N0} 个扇区读回校验通过。", $"The disc is closed; all {result!.VerifiedPictureSectors:N0} sectors of the picture track were read back and verified."));
+                : Zh.F($"盘片已封盘，图案轨全部 {result!.VerifiedPictureSectors:N0} 个扇区读回校验通过。", $"The disc is closed; all {result!.VerifiedPictureSectors:N0} sectors of the picture track were read back and verified."));
         return result!;
     }
 
@@ -208,7 +206,7 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
             cancellationToken.ThrowIfCancellationRequested();
             Set("media", Zh.T("检查空白 CD 与 Track-at-Once 写入能力", "Checking the blank CD and Track-at-Once support"));
             CdExtraMediaInfo media = session.ReadMedia();
-            Diagnose(Zh.T($"CD-Extra 介质：Profile=0x{media.Profile:X4}；DiscStatus={media.DiscStatus}；", $"CD-Extra medium: Profile=0x{media.Profile:X4}; DiscStatus={media.DiscStatus}; ")
+            Diagnose(Zh.F($"CD-Extra 介质：Profile=0x{media.Profile:X4}；DiscStatus={media.DiscStatus}；", $"CD-Extra medium: Profile=0x{media.Profile:X4}; DiscStatus={media.DiscStatus}; ")
                 + $"LastSessionState={media.LastSessionState}；AtipLeadoutStart={media.AtipLeadoutStart}；"
                 + $"TAO Current={media.TaoFeature.Current}；BUF={media.TaoFeature.BufferUnderrunFree}；"
                 + $"TestWrite={media.TaoFeature.TestWrite}；DataTypes=0x{media.TaoFeature.DataTypes:X4}；"
@@ -224,7 +222,7 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
 
             Set("speed", Zh.T("设置写入速度", "Setting the write speed"));
             speed = session.ConfigureWrite(request.WriteSpeed);
-            tracker.Stage("speed", Zh.T($"设备设置速度={speed.GetMultiplier(OpticalBurnMediaKind.CdAudio):0.#}×（设备返回的设置值）。", $"Device speed set to {speed.GetMultiplier(OpticalBurnMediaKind.CdAudio):0.#}× (the value the device returned)."));
+            tracker.Stage("speed", Zh.F($"设备设置速度={speed.GetMultiplier(OpticalBurnMediaKind.CdAudio):0.#}×（设备返回的设置值）。", $"Device speed set to {speed.GetMultiplier(OpticalBurnMediaKind.CdAudio):0.#}× (the value the device returned)."));
 
             // CD-TEXT needs the lead-in and gaps other than the Track-at-Once two seconds need
             // the host-written pre-gaps, both of which only Session-at-Once allows. Every check
@@ -257,7 +255,7 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     CdExtraAudioTrack track = request.AudioTracks[index];
-                    string label = Zh.T($"第 1 区段：写入第 {index + 1}/{request.AudioTracks.Count} 首音乐", $"Session 1: writing music track {index + 1}/{request.AudioTracks.Count}");
+                    string label = Zh.F($"第 1 区段：写入第 {index + 1}/{request.AudioTracks.Count} 首音乐", $"Session 1: writing music track {index + 1}/{request.AudioTracks.Count}");
                     Set("write", label);
                     tracker.BeginPhase(label, audioBase);
                     using GeneratedContentComStream pcm = new(track.ContentLength, track.ProducePcm, null,
@@ -300,20 +298,20 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
                 Set("media", Zh.T("读取第 2 区段起始地址", "Reading the start address of session 2"));
                 (long nwa, long free) = session.ReadNextSessionStart();
                 start = new CdExtraSessionStart(nwa, free, media.AtipLeadoutStart, trackStarts.AsReadOnly());
-                Diagnose(Zh.T($"CD-Extra 第 2 区段：预测 LBA {request.PredictedSession2StartLba}，光驱报告 LBA {nwa}", $"CD-Extra session 2: predicted LBA {request.PredictedSession2StartLba}, the drive reports LBA {nwa}")
-                    + Zh.T($"（相差 {nwa - request.PredictedSession2StartLba}），可写 {free} 扇区；音轨起点=", $" (difference {nwa - request.PredictedSession2StartLba}), {free} sectors writable; track starts=")
+                Diagnose(Zh.F($"CD-Extra 第 2 区段：预测 LBA {request.PredictedSession2StartLba}，光驱报告 LBA {nwa}", $"CD-Extra session 2: predicted LBA {request.PredictedSession2StartLba}, the drive reports LBA {nwa}")
+                    + Zh.F($"（相差 {nwa - request.PredictedSession2StartLba}），可写 {free} 扇区；音轨起点=", $" (difference {nwa - request.PredictedSession2StartLba}), {free} sectors writable; track starts=")
                     + string.Join(",", trackStarts) + "。");
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            Set("media", Zh.T($"按 LBA {start.NextWritableAddress:N0} 生成第 2 区段图片", $"Generating the session 2 picture for LBA {start.NextWritableAddress:N0}"));
+            Set("media", Zh.F($"按 LBA {start.NextWritableAddress:N0} 生成第 2 区段图片", $"Generating the session 2 picture for LBA {start.NextWritableAddress:N0}"));
             CdExtraDataContent data = request.CreateData(start)
                 ?? throw new InvalidOperationException(Zh.T("没有生成第 2 区段的图片数据。", "No picture data was generated for session 2."));
             ArgumentNullException.ThrowIfNull(data.Produce);
             if (data.Sectors < CdExtraAudioTrack.MinimumSectors)
-                throw new InvalidOperationException(Zh.T($"第 2 区段图片数据只有 {data.Sectors:N0} 扇区，至少需要 {CdExtraAudioTrack.MinimumSectors} 扇区。", $"The session 2 picture data is only {data.Sectors:N0} sectors; at least {CdExtraAudioTrack.MinimumSectors} are needed."));
+                throw new InvalidOperationException(Zh.F($"第 2 区段图片数据只有 {data.Sectors:N0} 扇区，至少需要 {CdExtraAudioTrack.MinimumSectors} 扇区。", $"The session 2 picture data is only {data.Sectors:N0} sectors; at least {CdExtraAudioTrack.MinimumSectors} are needed."));
             if (!request.TestWrite && data.Sectors > start.FreeBlocks)
-                throw new InvalidOperationException(Zh.T($"第 2 区段图片数据需要 {data.Sectors:N0} 扇区，光驱报告只剩 {start.FreeBlocks:N0} 扇区。", $"The session 2 picture data needs {data.Sectors:N0} sectors, but the drive reports only {start.FreeBlocks:N0} left."));
+                throw new InvalidOperationException(Zh.F($"第 2 区段图片数据需要 {data.Sectors:N0} 扇区，光驱报告只剩 {start.FreeBlocks:N0} 扇区。", $"The session 2 picture data needs {data.Sectors:N0} sectors, but the drive reports only {start.FreeBlocks:N0} left."));
             dataBytes = data.ContentLength;
             tracker.SetDataBytes(dataBytes);
 
@@ -327,7 +325,7 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
                 picture = snapshot.Job;
                 reference = snapshot.Image;
                 produce = (output, token) => CdExtraCheckpoint.CopyImage(snapshot.Image, output, token);
-                Diagnose(Zh.T($"图案断点：{checkpoint}", $"Picture checkpoint: {checkpoint}"));
+                Diagnose(Zh.F($"图案断点：{checkpoint}", $"Picture checkpoint: {checkpoint}"));
             }
 
             string dataLabel = Zh.T("第 2 区段：写入图片数据轨", "Session 2: writing the picture data track");
@@ -355,7 +353,7 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
                     tracker.Verify(0, data.Sectors);
                     session.VerifyPicture(reference!, start.NextWritableAddress, data.Sectors,
                         done => tracker.Verify(done, data.Sectors), cancellationToken);
-                    Diagnose(Zh.T($"图案校验通过：LBA {start.NextWritableAddress} 起的 {data.Sectors} 个扇区与源镜像逐字节一致。", $"Picture verified: the {data.Sectors} sectors from LBA {start.NextWritableAddress} match the source image byte for byte."));
+                    Diagnose(Zh.F($"图案校验通过：LBA {start.NextWritableAddress} 起的 {data.Sectors} 个扇区与源镜像逐字节一致。", $"Picture verified: the {data.Sectors} sectors from LBA {start.NextWritableAddress} match the source image byte for byte."));
                     verified = true;
                 }
                 else Diagnose(Zh.T("按设置跳过图案读回校验：盘片已封盘，光驱接受了全部写入命令。", "As set, the picture readback is skipped: the disc is closed and the drive accepted every write command."));
@@ -379,11 +377,11 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
                 : writeStarted && !request.TestWrite
                     ? Zh.T("第 1 区段没有关闭，这张盘可能无法在 CD 机上播放。", "Session 1 was not closed; this disc may not play in a CD player.")
                     : Zh.T("尚未向盘片写入数据。", "Nothing has been written to the disc yet.");
-            if (checkpoint is not null) state += Zh.T($" 图案断点：{checkpoint}", $" Picture checkpoint: {checkpoint}");
+            if (checkpoint is not null) state += Zh.F($" 图案断点：{checkpoint}", $" Picture checkpoint: {checkpoint}");
             try
             {
                 exception.Data["Burn.Operation"] = operation;
-                exception.Data["Burn.CdExtraContext"] = Zh.T($"CD-Extra 失败：Operation={operation}；", $"CD-Extra failed: Operation={operation}; ")
+                exception.Data["Burn.CdExtraContext"] = Zh.F($"CD-Extra 失败：Operation={operation}；", $"CD-Extra failed: Operation={operation}; ")
                     + $"ElapsedMs={timer.Elapsed.TotalMilliseconds:F0}；WriteStarted={writeStarted}；"
                     + $"Session1Closed={session1Closed}；TrackStarts={string.Join(",", trackStarts)}；"
                     + $"CancellationRequested={cancellationToken.IsCancellationRequested}。";
@@ -392,9 +390,9 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
             var uncertain = picture is null ? null : CdExtraWriteWindow.FromCommand(exception, picture);
             if (uncertain is not null) picture = picture!.WithUncertainCommand(checkpoint!, uncertain);
             if (exception is OperationCanceledException || cancellationToken.IsCancellationRequested)
-                throw new OperationCanceledException(Zh.T($"CD-Extra 刻录已取消（{operation}）。{state}", $"The CD-Extra burn was cancelled ({operation}). {state}"), exception,
+                throw new OperationCanceledException(Zh.F($"CD-Extra 刻录已取消（{operation}）。{state}", $"The CD-Extra burn was cancelled ({operation}). {state}"), exception,
                     cancellationToken);
-            string message = Zh.T($"CD-Extra 刻录在“{operation}”时失败：{exception.Message}{state}", $"The CD-Extra burn failed during \"{operation}\": {exception.Message}{state}");
+            string message = Zh.F($"CD-Extra 刻录在“{operation}”时失败：{exception.Message}{state}", $"The CD-Extra burn failed during \"{operation}\": {exception.Message}{state}");
             if (picture is not null && (uncertain is not null || CdExtraReconnect.IsTransportFailure(exception)))
                 throw new CdExtraPictureInterrupted(message, exception, picture, checkpoint!, speed!);
             throw new InvalidOperationException(message, exception);
@@ -411,13 +409,13 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
                     try { session.Flush(); }
                     catch (Exception flushFailure)
                     {
-                        Diagnose(Zh.T($"CD-Extra 失败后清理：Flush failed；HRESULT=0x{flushFailure.HResult:X8}；{flushFailure.Message}", $"CD-Extra cleanup after failure: Flush failed; HRESULT=0x{flushFailure.HResult:X8}; {flushFailure.Message}"));
+                        Diagnose(Zh.F($"CD-Extra 失败后清理：Flush failed；HRESULT=0x{flushFailure.HResult:X8}；{flushFailure.Message}", $"CD-Extra cleanup after failure: Flush failed; HRESULT=0x{flushFailure.HResult:X8}; {flushFailure.Message}"));
                     }
                 }
                 try { session.Release(); }
                 catch (Exception releaseFailure) when (failure is not null)
                 {
-                    Diagnose(Zh.T($"CD-Extra 失败后清理：Release failed；HRESULT=0x{releaseFailure.HResult:X8}；{releaseFailure.Message}", $"CD-Extra cleanup after failure: Release failed; HRESULT=0x{releaseFailure.HResult:X8}; {releaseFailure.Message}"));
+                    Diagnose(Zh.F($"CD-Extra 失败后清理：Release failed；HRESULT=0x{releaseFailure.HResult:X8}；{releaseFailure.Message}", $"CD-Extra cleanup after failure: Release failed; HRESULT=0x{releaseFailure.HResult:X8}; {releaseFailure.Message}"));
                 }
             }
             if (failure is null && checkpoint is not null) CdExtraCheckpoint.RemoveScratch(checkpoint);
@@ -453,7 +451,7 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
         try
         {
             CdSaoCapability capability = session.ReadSaoCapability();
-            diagnose(Zh.T($"CD-TEXT 写入能力：{capability.Describe()}。", $"CD-TEXT write capability: {capability.Describe()}."));
+            diagnose(Zh.F($"CD-TEXT 写入能力：{capability.Describe()}。", $"CD-TEXT write capability: {capability.Describe()}."));
             if (!capability.CanWriteCdText)
                 refusal = Zh.T("所选光驱没有报告 Session-at-Once（SAO）写入，无法写入 CD-TEXT。", "The selected drive does not report Session-at-Once (SAO) writing, so it cannot write CD-TEXT.");
             else if (testWrite && !capability.TestWrite)
@@ -463,27 +461,27 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
                 leadIn = session.ReadLeadInStart();
                 byte[] cue = layout.BuildCueSheet();
                 if (leadoutLimit is { } limit && layout.LeadoutLba > limit)
-                    refusal = Zh.T($"SAO 布局的导出区 LBA {layout.LeadoutLba:N0} 超出盘片可写范围（LBA {limit:N0}）。", $"The lead-out of the SAO layout at LBA {layout.LeadoutLba:N0} is beyond the writable range of the disc (LBA {limit:N0}).");
+                    refusal = Zh.F($"SAO 布局的导出区 LBA {layout.LeadoutLba:N0} 超出盘片可写范围（LBA {limit:N0}）。", $"The lead-out of the SAO layout at LBA {layout.LeadoutLba:N0} is beyond the writable range of the disc (LBA {limit:N0}).");
                 else if (capability.MaximumCueSheetLength > 0 && cue.Length > capability.MaximumCueSheetLength)
-                    refusal = Zh.T($"光驱的 cue sheet 上限为 {capability.MaximumCueSheetLength} 字节，本盘需要 {cue.Length} 字节。", $"The drive accepts a cue sheet of at most {capability.MaximumCueSheetLength} bytes; this disc needs {cue.Length}.");
+                    refusal = Zh.F($"光驱的 cue sheet 上限为 {capability.MaximumCueSheetLength} 字节，本盘需要 {cue.Length} 字节。", $"The drive accepts a cue sheet of at most {capability.MaximumCueSheetLength} bytes; this disc needs {cue.Length}.");
                 else
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     session.BeginSessionAtOnce(cue, finalize, testWrite);
-                    diagnose(Zh.T($"已发送 SAO cue sheet：{cue.Length / 8} 项；导入区起点 LBA {leadIn}；CD-TEXT {cdText.PackCount} 个数据包；", $"SAO cue sheet sent: {cue.Length / 8} entries; lead-in starts at LBA {leadIn}; CD-TEXT {cdText.PackCount} packs; ")
-                        + Zh.T($"音轨起点 {string.Join(",", layout.TrackStarts)}；导出区 LBA {layout.LeadoutLba}。", $"track starts {string.Join(",", layout.TrackStarts)}; lead-out at LBA {layout.LeadoutLba}."));
+                    diagnose(Zh.F($"已发送 SAO cue sheet：{cue.Length / 8} 项；导入区起点 LBA {leadIn}；CD-TEXT {cdText.PackCount} 个数据包；", $"SAO cue sheet sent: {cue.Length / 8} entries; lead-in starts at LBA {leadIn}; CD-TEXT {cdText.PackCount} packs; ")
+                        + Zh.F($"音轨起点 {string.Join(",", layout.TrackStarts)}；导出区 LBA {layout.LeadoutLba}。", $"track starts {string.Join(",", layout.TrackStarts)}; lead-out at LBA {layout.LeadoutLba}."));
                     return (layout, leadIn, null);
                 }
             }
         }
         catch (Exception exception) when (exception is IOException or COMException or TimeoutException or NotSupportedException)
         {
-            refusal = Zh.T($"光驱拒绝了带 CD-TEXT 的 Session-at-Once 写入：{exception.Message}", $"The drive refused the Session-at-Once write with CD-TEXT: {exception.Message}");
+            refusal = Zh.F($"光驱拒绝了带 CD-TEXT 的 Session-at-Once 写入：{exception.Message}", $"The drive refused the Session-at-Once write with CD-TEXT: {exception.Message}");
         }
 
         diagnose(refusal + Zh.T(" 尚未向盘片写入任何数据。", " Nothing has been written to the disc yet."));
         if (confirmWithoutCdText?.Invoke(refusal) != true)
-            throw new OperationCanceledException(Zh.T($"{refusal} 已按你的选择取消刻录，盘片未被写入。", $"{refusal} The burn was cancelled as you chose; the disc was not written."));
+            throw new OperationCanceledException(Zh.F($"{refusal} 已按你的选择取消刻录，盘片未被写入。", $"{refusal} The burn was cancelled as you chose; the disc was not written."));
         diagnose(Zh.T("已确认不带 CD-TEXT 继续，改用原有写入方式。", "Continuing without CD-TEXT as confirmed, using the original write method."));
         return (null, 0, refusal);
     }
@@ -507,7 +505,7 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
         try
         {
             CdSaoCapability capability = session.ReadSaoCapability();
-            diagnose(Zh.T($"Session-at-Once 写入能力：{capability.Describe()}。", $"Session-at-Once write capability: {capability.Describe()}."));
+            diagnose(Zh.F($"Session-at-Once 写入能力：{capability.Describe()}。", $"Session-at-Once write capability: {capability.Describe()}."));
             if (!capability.CanWriteCdText)
                 refusal = Zh.T("所选光驱没有报告 Session-at-Once（SAO）写入。", "The selected drive does not report Session-at-Once (SAO) writing.");
             else if (request.TestWrite && !capability.TestWrite)
@@ -517,21 +515,21 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
                 long leadIn = wantText ? session.ReadLeadInStart() : 0;
                 byte[] cue = layout.BuildCueSheet();
                 if (capability.MaximumCueSheetLength > 0 && cue.Length > capability.MaximumCueSheetLength)
-                    refusal = Zh.T($"光驱的 cue sheet 上限为 {capability.MaximumCueSheetLength} 字节，本盘需要 {cue.Length} 字节。", $"The drive accepts a cue sheet of at most {capability.MaximumCueSheetLength} bytes; this disc needs {cue.Length}.");
+                    refusal = Zh.F($"光驱的 cue sheet 上限为 {capability.MaximumCueSheetLength} 字节，本盘需要 {cue.Length} 字节。", $"The drive accepts a cue sheet of at most {capability.MaximumCueSheetLength} bytes; this disc needs {cue.Length}.");
                 else
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     session.BeginSessionAtOnce(cue, finalize: false, request.TestWrite);
-                    diagnose(Zh.T($"已发送 SAO cue sheet：{cue.Length / 8} 项；", $"SAO cue sheet sent: {cue.Length / 8} entries; ")
-                        + (wantText ? Zh.T($"导入区起点 LBA {leadIn}；CD-TEXT {request.CdText!.PackCount} 个数据包；", $"lead-in starts at LBA {leadIn}; CD-TEXT {request.CdText!.PackCount} packs; ") : Zh.T("无 CD-TEXT；", "no CD-TEXT; "))
-                        + Zh.T($"音轨起点 {string.Join(",", layout.TrackStarts)}；导出区 LBA {layout.LeadoutLba}。", $"track starts {string.Join(",", layout.TrackStarts)}; lead-out at LBA {layout.LeadoutLba}."));
+                    diagnose(Zh.F($"已发送 SAO cue sheet：{cue.Length / 8} 项；", $"SAO cue sheet sent: {cue.Length / 8} entries; ")
+                        + (wantText ? Zh.F($"导入区起点 LBA {leadIn}；CD-TEXT {request.CdText!.PackCount} 个数据包；", $"lead-in starts at LBA {leadIn}; CD-TEXT {request.CdText!.PackCount} packs; ") : Zh.T("无 CD-TEXT；", "no CD-TEXT; "))
+                        + Zh.F($"音轨起点 {string.Join(",", layout.TrackStarts)}；导出区 LBA {layout.LeadoutLba}。", $"track starts {string.Join(",", layout.TrackStarts)}; lead-out at LBA {layout.LeadoutLba}."));
                     return (layout, leadIn, null);
                 }
             }
         }
         catch (Exception exception) when (exception is IOException or COMException or TimeoutException or NotSupportedException)
         {
-            refusal = Zh.T($"光驱拒绝了 Session-at-Once 写入：{exception.Message}", $"The drive refused the Session-at-Once write: {exception.Message}");
+            refusal = Zh.F($"光驱拒绝了 Session-at-Once 写入：{exception.Message}", $"The drive refused the Session-at-Once write: {exception.Message}");
         }
 
         diagnose(refusal + Zh.T(" 尚未向盘片写入任何数据。", " Nothing has been written to the disc yet."));
@@ -539,14 +537,14 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
         {
             string reason = refusal + Zh.T("无法写入 CD-TEXT。", "CD-TEXT cannot be written.");
             if (request.ConfirmWithoutCdText?.Invoke(reason) != true)
-                throw new OperationCanceledException(Zh.T($"{reason} 已按你的选择取消刻录，盘片未被写入。", $"{reason} The burn was cancelled as you chose; the disc was not written."));
+                throw new OperationCanceledException(Zh.F($"{reason} 已按你的选择取消刻录，盘片未被写入。", $"{reason} The burn was cancelled as you chose; the disc was not written."));
             diagnose(Zh.T("已确认不带 CD-TEXT 继续。", "Continuing without CD-TEXT as confirmed."));
         }
         if (wantGaps)
         {
             string reason = refusal + Zh.T("无法按所选的曲间停顿写入，只能用光驱默认的约 2 秒停顿。", "The chosen track gaps cannot be written; only the drive's default gap of about 2 seconds is possible.");
             if (request.ConfirmDefaultTrackGaps?.Invoke(reason) != true)
-                throw new OperationCanceledException(Zh.T($"{reason} 已按你的选择取消刻录，盘片未被写入。", $"{reason} The burn was cancelled as you chose; the disc was not written."));
+                throw new OperationCanceledException(Zh.F($"{reason} 已按你的选择取消刻录，盘片未被写入。", $"{reason} The burn was cancelled as you chose; the disc was not written."));
             diagnose(Zh.T("已确认改用约 2 秒的默认曲间停顿。", "Using the default track gap of about 2 seconds as confirmed."));
         }
         diagnose(Zh.T("改用 Track-at-Once 写入音乐区段。", "Writing the music session Track-at-Once instead."));
@@ -579,7 +577,8 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
                 using (cancellationToken.Register(session.CancelWrite))
                     session.WriteSaoSilence(starts[index] - gap, gap);
             }
-            string label = Zh.T($"第 1 区段：写入第 {index + 1}/{tracks.Count} 首音乐（SAO{(cdText is null ? "" : "，含 CD-TEXT")}）", $"Session 1: writing music track {index + 1}/{tracks.Count} (SAO{(cdText is null ? "" : ", with CD-TEXT")})");
+            string withText = cdText is null ? "" : Zh.T("，含 CD-TEXT", ", with CD-TEXT");
+            string label = Zh.F($"第 1 区段：写入第 {index + 1}/{tracks.Count} 首音乐（SAO{withText}）", $"Session 1: writing music track {index + 1}/{tracks.Count} (SAO{withText})");
             set("write", label);
             tracker.BeginPhase(label, audioBase);
             using GeneratedContentComStream pcm = new(tracks[index].Bytes, tracks[index].Produce, null,
@@ -605,12 +604,12 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
         try
         {
             byte[] packs = session.ReadCdTextPacks();
-            diagnose(Zh.T($"CD-TEXT 读回：{packs.Length / CdTextLeadIn.PackBytes} 个数据包。", $"CD-TEXT read back: {packs.Length / CdTextLeadIn.PackBytes} packs."));
+            diagnose(Zh.F($"CD-TEXT 读回：{packs.Length / CdTextLeadIn.PackBytes} 个数据包。", $"CD-TEXT read back: {packs.Length / CdTextLeadIn.PackBytes} packs."));
             return new CdTextBurnOutcome(true, packs, packs.Length == 0 ? Zh.T("光驱没有从盘片读出 CD-TEXT。", "The drive read no CD-TEXT from the disc.") : null);
         }
         catch (Exception exception) when (exception is IOException or COMException or TimeoutException)
         {
-            diagnose(Zh.T($"CD-TEXT 读回失败：{exception.Message}", $"Reading the CD-TEXT back failed: {exception.Message}"));
+            diagnose(Zh.F($"CD-TEXT 读回失败：{exception.Message}", $"Reading the CD-TEXT back failed: {exception.Message}"));
             return new CdTextBurnOutcome(true, null, exception.Message);
         }
     }
@@ -618,7 +617,7 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
     internal static void ValidateCdExtraMedia(CdExtraBurnRequest request, CdExtraMediaInfo media)
     {
         if (!DynamicCdExtraSession.IsRecordableCdProfile(media.Profile))
-            throw new InvalidOperationException(Zh.T($"CD-Extra 需要 CD-R 或 CD-RW 盘片（当前 Profile 0x{media.Profile:X4}）。", $"CD-Extra needs a CD-R or CD-RW disc (current Profile 0x{media.Profile:X4})."));
+            throw new InvalidOperationException(Zh.F($"CD-Extra 需要 CD-R 或 CD-RW 盘片（当前 Profile 0x{media.Profile:X4}）。", $"CD-Extra needs a CD-R or CD-RW disc (current Profile 0x{media.Profile:X4})."));
         if (media.DiscStatus != CdDiscInformation.Empty)
             throw new InvalidOperationException(Zh.T("CD-Extra 需要全新的空白 CD-R 或已擦除的 CD-RW，当前盘片已有数据，已取消刻录。", "CD-Extra needs a new blank CD-R or an erased CD-RW; this disc already holds data, so the burn was cancelled."));
         CdTaoFeature tao = media.TaoFeature;
@@ -631,7 +630,7 @@ public sealed partial class WindowsImapiBurner : ICdExtraBurner
         long available = media.AtipLeadoutStart - CdExtraBurnRequest.RunOutSectors - request.PredictedSession2StartLba;
         if (available < CdExtraAudioTrack.MinimumSectors + CdExtraBurnRequest.DataPostgapSectors)
             throw new InvalidOperationException(
-                Zh.T($"盘片容量不足：音乐结束后第 2 区段预计从 LBA {request.PredictedSession2StartLba:N0} 开始，", $"Not enough room on the disc: after the music, session 2 is expected to start at LBA {request.PredictedSession2StartLba:N0}, ")
-                + Zh.T($"到预刻槽引出区 LBA {media.AtipLeadoutStart:N0} 只剩 {Math.Max(0, available):N0} 扇区。", $"leaving only {Math.Max(0, available):N0} sectors before the pregroove lead-out at LBA {media.AtipLeadoutStart:N0}."));
+                Zh.F($"盘片容量不足：音乐结束后第 2 区段预计从 LBA {request.PredictedSession2StartLba:N0} 开始，", $"Not enough room on the disc: after the music, session 2 is expected to start at LBA {request.PredictedSession2StartLba:N0}, ")
+                + Zh.F($"到预刻槽引出区 LBA {media.AtipLeadoutStart:N0} 只剩 {Math.Max(0, available):N0} 扇区。", $"leaving only {Math.Max(0, available):N0} sectors before the pregroove lead-out at LBA {media.AtipLeadoutStart:N0}."));
     }
 }

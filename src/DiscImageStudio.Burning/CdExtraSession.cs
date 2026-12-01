@@ -191,7 +191,7 @@ internal sealed partial class DynamicCdExtraSession : ICdExtraSession
         RequireMedia();
         CdDiscInformation disc = _commands.ReadDiscInformation();
         if (!disc.IsAppendableAfterClose)
-            throw new IOException(Zh.T($"第 1 区段关闭后盘片状态异常（DiscStatus={disc.DiscStatus}，LastSessionState={disc.LastSessionState}）。", $"Unexpected disc state after closing session 1 (DiscStatus={disc.DiscStatus}, LastSessionState={disc.LastSessionState})."));
+            throw new IOException(Zh.F($"第 1 区段关闭后盘片状态异常（DiscStatus={disc.DiscStatus}，LastSessionState={disc.LastSessionState}）。", $"Unexpected disc state after closing session 1 (DiscStatus={disc.DiscStatus}, LastSessionState={disc.LastSessionState})."));
         SelectWriteParameters(CdWriteParameters.FinalDataSession(_media!.TaoFeature.BufferUnderrunFree, testWrite: false));
         CdTrackInformation track = RequireWritableTrack();
         return (track.NextWritableAddress, track.FreeBlocks);
@@ -203,13 +203,13 @@ internal sealed partial class DynamicCdExtraSession : ICdExtraSession
         SelectWriteParameters(CdWriteParameters.FinalDataSession(_media!.TaoFeature.BufferUnderrunFree, testWrite));
         CdTrackInformation track = RequireWritableTrack();
         if (!testWrite && track.NextWritableAddress != expectedStartLba)
-            throw new IOException(Zh.T($"图片数据轨的起始地址已变化：生成时为 LBA {expectedStartLba:N0}，光驱报告 LBA {track.NextWritableAddress:N0}。", $"The start address of the picture data track has changed: LBA {expectedStartLba:N0} when generated, the drive reports LBA {track.NextWritableAddress:N0}."));
+            throw new IOException(Zh.F($"图片数据轨的起始地址已变化：生成时为 LBA {expectedStartLba:N0}，光驱报告 LBA {track.NextWritableAddress:N0}。", $"The start address of the picture data track has changed: LBA {expectedStartLba:N0} when generated, the drive reports LBA {track.NextWritableAddress:N0}."));
         if (track.FreeBlocks < sectors)
-            throw new IOException(Zh.T($"图片数据轨需要 {sectors:N0} 扇区，光驱报告可写 {track.FreeBlocks:N0} 扇区。", $"The picture data track needs {sectors:N0} sectors; the drive reports {track.FreeBlocks:N0} writable."));
+            throw new IOException(Zh.F($"图片数据轨需要 {sectors:N0} 扇区，光驱报告可写 {track.FreeBlocks:N0} 扇区。", $"The picture data track needs {sectors:N0} sectors; the drive reports {track.FreeBlocks:N0} writable."));
         CdTaoWriter.Write(_transport, data, track.NextWritableAddress, sectors, CdTaoWriter.DataBlockBytes,
             _reportAcceptedBytes, () => Volatile.Read(ref _cancelRequested) != 0, _sleep,
             testWrite ? null : (lba, bytes) => _commands.CheckPictureWrite(track, lba, bytes), _reportDiagnostic);
-        _reportDiagnostic?.Invoke(Zh.T($"图案轨最后一批已被光驱接收（末扇区 LBA {track.NextWritableAddress + sectors - 1}），正在刷写光驱缓存。", $"The drive accepted the last batch of the picture track (final sector LBA {track.NextWritableAddress + sectors - 1}); flushing the drive cache."));
+        _reportDiagnostic?.Invoke(Zh.F($"图案轨最后一批已被光驱接收（末扇区 LBA {track.NextWritableAddress + sectors - 1}），正在刷写光驱缓存。", $"The drive accepted the last batch of the picture track (final sector LBA {track.NextWritableAddress + sectors - 1}); flushing the drive cache."));
         _commands.SynchronizeCache(picture: !testWrite);
         _reportDiagnostic?.Invoke(Zh.T("图案轨缓存已刷写完成。", "The picture track cache has been flushed."));
         return track.NextWritableAddress;
@@ -222,7 +222,7 @@ internal sealed partial class DynamicCdExtraSession : ICdExtraSession
         try { return (null, _commands.AudioFingerprint(audioStarts)); }
         catch (Exception e) when (e is IOException or System.Runtime.InteropServices.COMException or TimeoutException)
         {
-            _reportDiagnostic?.Invoke(Zh.T($"光驱未提供盘片标识且无法读取音轨指纹，重新打开断点时仅支持已封盘校验：{e.Message}", $"The drive gave no disc identity and the track fingerprint could not be read; reopening this checkpoint can only verify a closed disc: {e.Message}"));
+            _reportDiagnostic?.Invoke(Zh.F($"光驱未提供盘片标识且无法读取音轨指纹，重新打开断点时仅支持已封盘校验：{e.Message}", $"The drive gave no disc identity and the track fingerprint could not be read; reopening this checkpoint can only verify a closed disc: {e.Message}"));
             return (null, null);
         }
     }
@@ -321,12 +321,12 @@ internal sealed partial class DynamicCdExtraSession : ICdExtraSession
             _commands.ModeSelectWriteParameters(selection);
             byte[] current = _commands.ModeSenseWriteParameters();
             if (!parameters.Matches(current))
-                throw new IOException(Zh.T($"05h 模式页的读回值与请求不符（{Convert.ToHexString(current)}）。", $"Mode page 05h read back differently from what was requested ({Convert.ToHexString(current)})."));
+                throw new IOException(Zh.F($"05h 模式页的读回值与请求不符（{Convert.ToHexString(current)}）。", $"Mode page 05h read back differently from what was requested ({Convert.ToHexString(current)})."));
             _writeParametersPage = current;
         }
         catch (Exception e) when (e is IOException or System.Runtime.InteropServices.COMException or TimeoutException)
         {
-            throw new IOException(Zh.T($"光驱未能确认 {format} 写入参数：{e.Message}", $"The drive could not confirm the {format} write parameters: {e.Message}"), e);
+            throw new IOException(Zh.F($"光驱未能确认 {format} 写入参数：{e.Message}", $"The drive could not confirm the {format} write parameters: {e.Message}"), e);
         }
     }
 
@@ -334,7 +334,7 @@ internal sealed partial class DynamicCdExtraSession : ICdExtraSession
     {
         CdTrackInformation track = _commands.ReadNextWritableTrack();
         if (!track.NextWritableAddressValid || !track.Blank)
-            throw new IOException(Zh.T($"光驱未报告可写入的空白轨道（轨道 {track.TrackNumber}，NWA_V={track.NextWritableAddressValid}，Blank={track.Blank}）。", $"The drive reports no writable blank track (track {track.TrackNumber}, NWA_V={track.NextWritableAddressValid}, Blank={track.Blank})."));
+            throw new IOException(Zh.F($"光驱未报告可写入的空白轨道（轨道 {track.TrackNumber}，NWA_V={track.NextWritableAddressValid}，Blank={track.Blank}）。", $"The drive reports no writable blank track (track {track.TrackNumber}, NWA_V={track.NextWritableAddressValid}, Blank={track.Blank})."));
         return track;
     }
 
