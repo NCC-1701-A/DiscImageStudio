@@ -27,6 +27,8 @@ Disc Image Studio is a multi-platform disc-surface image generation and burning 
 
 This is a fork of [JiaFeiMiao-K-Cat/DiscImageStudio](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio). Upstream draws a visible picture on the disc; this fork completes the **music side** of the same disc: players show the album and track titles, you choose the gaps between tracks, and album info can be looked up online. Everything upstream does is still here.
 
+**User manual (Chinese / English):** [docs/USER-MANUAL.md](docs/USER-MANUAL.md)
+
 ### Download
 
 | Edition | UI | Notes | Download |

@@ -27,6 +27,8 @@ Disc Image Studio 是一个多平台的光盘盘面图像生成与刻录工具�
 
 这里是 [JiaFeiMiao-K-Cat/DiscImageStudio](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio) 的分支（fork）。上游能在盘面上刻出图案；这个分支把同一张盘的**音乐部分**也补全了：CD 机能显示专辑名和曲名，曲间停顿可以自己定，专辑信息可以联网查。上游原有的功能都保留。
 
+**用户手册（中英对照）：** [docs/USER-MANUAL.md](docs/USER-MANUAL.md)
+
 ### 下载
 
 | 版本 | 界面 | 说明 | 下载 |
