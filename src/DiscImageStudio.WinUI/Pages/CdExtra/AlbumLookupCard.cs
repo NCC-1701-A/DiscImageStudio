@@ -1,3 +1,4 @@
+using DiscImageStudio.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -31,20 +32,20 @@ internal sealed class AlbumLookupCard : UserControl
 
     private readonly TextBox _albumBox = new();
     private readonly TextBox _artistBox = new();
-    private readonly RadioButton _musicBrainzChoice = new() { Content = "MusicBrainz（推荐）", GroupName = "LookupSource", IsChecked = true, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
-    private readonly RadioButton _appleChoice = new() { Content = "Apple Music（备选）", GroupName = "LookupSource", Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly RadioButton _musicBrainzChoice = new() { Content = ZhExtension.Text("MusicBrainz（推荐）"), GroupName = "LookupSource", IsChecked = true, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly RadioButton _appleChoice = new() { Content = ZhExtension.Text("Apple Music（备选）"), GroupName = "LookupSource", Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly ComboBox _storeBox = new() { MinWidth = 96, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly AppleStore[] _stores = Enum.GetValues<AppleStore>();
-    private readonly Button _searchButton = new() { Content = "搜索…", VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _searchButton = new() { Content = ZhExtension.Text("搜索…"), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _sourceHint = PageChrome.Hint(string.Empty);
     private readonly ListView _resultList = new() { SelectionMode = ListViewSelectionMode.Single };
-    private readonly TextBlock _resultHint = PageChrome.Hint("填写专辑名或艺术家后点“搜索…”。\n每次搜索前都会先询问。");
-    private readonly TextBlock _compareTitle = PageChrome.CardTitle("对照");
+    private readonly TextBlock _resultHint = PageChrome.Hint(ZhExtension.Text("填写专辑名或艺术家后点“搜索…”。\n每次搜索前都会先询问。"));
+    private readonly TextBlock _compareTitle = PageChrome.CardTitle(Zh.T("对照", "Compare"));
     private readonly TextBlock _compareNote = PageChrome.Hint(string.Empty);
-    private readonly CheckBox _performerCheck = new() { Content = "同时替换每首的艺术家", IsChecked = true, Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed };
+    private readonly CheckBox _performerCheck = new() { Content = ZhExtension.Text("同时替换每首的艺术家"), IsChecked = true, Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed };
     private readonly StackPanel _compareList = new();
     private readonly TextBlock _statusText = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-    private readonly Button _applyButton = new() { Content = "填入勾选项", IsEnabled = false };
+    private readonly Button _applyButton = new() { Content = ZhExtension.Text("填入勾选项"), IsEnabled = false };
     private IReadOnlyList<AlbumCandidate> _results = [];
     private List<CompareRow>? _rows;
     private readonly List<Binder> _rowBinds = new();
@@ -58,11 +59,11 @@ internal sealed class AlbumLookupCard : UserControl
         _applyButton.Style = Ui.ButtonStyle("AccentButtonStyle");
         _albumBox.Text = model.AlbumTitle;
         _artistBox.Text = model.AlbumPerformer;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_albumBox, "搜索专辑名");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_artistBox, "搜索艺术家");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_storeBox, "Apple 区域");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_resultList, "搜索结果");
-        ToolTipService.SetToolTip(_musicBrainzChoice, "优先使用拉丁字母版曲目表与艺术家英文名");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_albumBox, ZhExtension.Text("搜索专辑名"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_artistBox, ZhExtension.Text("搜索艺术家"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_storeBox, ZhExtension.Text("Apple 区域"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_resultList, ZhExtension.Text("搜索结果"));
+        ToolTipService.SetToolTip(_musicBrainzChoice, ZhExtension.Text("优先使用拉丁字母版曲目表与艺术家英文名"));
         foreach (AppleStore store in _stores) _storeBox.Items.Add(new ComboBoxItem { Content = AppleMusicClient.StoreName(store) });
         _storeBox.SelectedIndex = 0;
         _musicBrainzChoice.Checked += (_, _) => UpdateSourceHint();
@@ -73,7 +74,7 @@ internal sealed class AlbumLookupCard : UserControl
         _performerCheck.Checked += (_, _) => UpdateApply();
         _performerCheck.Unchecked += (_, _) => UpdateApply();
         _applyButton.Click += (_, _) => ApplySelection();
-        _statusText.Text = $"窗口中有 {model.Rows.Count} 首。查到的文字只填入 CD Extra 窗口，不改动设计页。";
+        _statusText.Text = Zh.T($"窗口中有 {model.Rows.Count} 首。查到的文字只填入 CD Extra 窗口，不改动设计页。", $"This window has {model.Rows.Count} tracks. What is found is filled into the CD Extra window only; the design page is not changed.");
         ClearComparison();
         Content = Build();
     }
@@ -88,17 +89,17 @@ internal sealed class AlbumLookupCard : UserControl
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.Children.Add(CdExtraCard.TitleRow("在线查找专辑信息", () => _close(false)));
+        root.Children.Add(CdExtraCard.TitleRow(ZhExtension.Text("在线查找专辑信息"), () => _close(false)));
 
         var search = new StackPanel { Margin = new Thickness(20, 14, 20, 10) };
         var album = new StackPanel();
-        album.Children.Add(PageChrome.FieldLabel("专辑名", 4));
+        album.Children.Add(PageChrome.FieldLabel(Zh.T("专辑名", "Album title"), 4));
         album.Children.Add(_albumBox);
         var artist = new StackPanel();
-        artist.Children.Add(PageChrome.FieldLabel("艺术家", 4));
+        artist.Children.Add(PageChrome.FieldLabel(ZhExtension.Text("艺术家"), 4));
         artist.Children.Add(_artistBox);
         search.Children.Add(PageChrome.Columns(10, album, artist));
-        var sourceLabel = new TextBlock { Text = "来源", FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+        var sourceLabel = new TextBlock { Text = ZhExtension.Text("来源"), FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
         var row = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
         foreach (FrameworkElement item in new FrameworkElement[] { sourceLabel, _musicBrainzChoice, _appleChoice, _storeBox, _searchButton }) row.Children.Add(item);
         search.Children.Add(row);
@@ -131,7 +132,7 @@ internal sealed class AlbumLookupCard : UserControl
         head.Children.Add(_compareNote);
         head.Children.Add(_performerCheck);
         compare.Children.Add(head);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_compareList, "逐项对照");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_compareList, ZhExtension.Text("逐项对照"));
         var scroll = new ScrollViewer { Content = _compareList, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         Grid.SetRow(scroll, 1);
         compare.Children.Add(scroll);
@@ -146,7 +147,7 @@ internal sealed class AlbumLookupCard : UserControl
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         footer.Children.Add(_statusText);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        var close = new Button { Content = "关闭" };
+        var close = new Button { Content = ZhExtension.Text("关闭") };
         close.Click += (_, _) => _close(false);
         buttons.Children.Add(close);
         buttons.Children.Add(_applyButton);
@@ -176,8 +177,8 @@ internal sealed class AlbumLookupCard : UserControl
     {
         _storeBox.IsEnabled = _appleChoice.IsChecked == true;
         _sourceHint.Text = SelectedSource == AlbumSource.MusicBrainz
-            ? "MusicBrainz 是开放的音乐数据库：日文专辑常有罗马字或英文曲目表，华语艺术家常有英文名；中文曲名通常只有原文。"
-            : "Apple Music 公开目录：返回所选区域商店的原文，不翻译曲名。中国大陆区不提供专辑与曲目数据，因此未列出。";
+            ? Zh.T("MusicBrainz 是开放的音乐数据库：日文专辑常有罗马字或英文曲目表，华语艺术家常有英文名；中文曲名通常只有原文。", "MusicBrainz is an open music database: Japanese albums often have a romanized or English track list and Chinese artists often have an English name; Chinese titles are usually listed in the original only.")
+            : Zh.T("Apple Music 公开目录：返回所选区域商店的原文，不翻译曲名。中国大陆区不提供专辑与曲目数据，因此未列出。", "The public Apple Music catalogue returns the text of the chosen regional store and does not translate titles. The mainland China store offers no album or track data, so it is not listed.");
     }
 
     /// <summary>Sends nothing unless the user agrees to this exact search.</summary>
@@ -186,19 +187,19 @@ internal sealed class AlbumLookupCard : UserControl
         string album = _albumBox.Text.Trim(), artist = _artistBox.Text.Trim();
         if (album.Length == 0 && artist.Length == 0)
         {
-            _statusText.Text = "请填写专辑名或艺术家。";
+            _statusText.Text = Zh.T("请填写专辑名或艺术家。", "Enter an album title or an artist.");
             return;
         }
         AlbumSource source = SelectedSource;
         AppleStore store = SelectedStore;
         string host = source == AlbumSource.MusicBrainz ? "MusicBrainz（musicbrainz.org）" : $"Apple（itunes.apple.com，{AppleMusicClient.StoreName(store)}）";
-        string question = $"将把以下文字发送到 {host}：\n\n专辑名：{(album.Length > 0 ? album : "（空）")}\n艺术家：{(artist.Length > 0 ? artist : "（空）")}\n\n不会发送文件、路径或其他信息。";
+        string question = Zh.T($"将把以下文字发送到 {host}：\n\n专辑名：{(album.Length > 0 ? album : "（空）")}\n艺术家：{(artist.Length > 0 ? artist : "（空）")}\n\n不会发送文件、路径或其他信息。", $"The following text will be sent to {host}:\n\nAlbum: {(album.Length > 0 ? album : "(empty)")}\nArtist: {(artist.Length > 0 ? artist : "(empty)")}\n\nNo files, paths or other information are sent.");
         _searchButton.IsEnabled = false;
         bool agreed;
-        try { agreed = await _confirm("联网搜索专辑", question, "搜索"); }
+        try { agreed = await _confirm(Zh.T("联网搜索专辑", "Search for the album online"), question, Zh.T("搜索", "Search")); }
         finally { _searchButton.IsEnabled = _request is null; }
         if (!agreed) return;
-        CancellationToken token = Begin("正在搜索…");
+        CancellationToken token = Begin(Zh.T("正在搜索…", "Searching…"));
         SetResults([]);
         ClearComparison();
         try
@@ -211,13 +212,13 @@ internal sealed class AlbumLookupCard : UserControl
             SetResults(results);
             PageChrome.Show(_resultHint, results.Count == 0);
             _resultHint.Text = source == AlbumSource.MusicBrainz
-                ? "没有找到。可改写关键词，或换用 Apple Music。"
-                : "没有找到。可改写关键词，或换个区域。";
-            _statusText.Text = results.Count == 0 ? "没有找到匹配的专辑。" : $"找到 {results.Count} 个结果。点选一个查看曲目。";
+                ? Zh.T("没有找到。可改写关键词，或换用 Apple Music。", "Nothing found. Try other keywords, or switch to Apple Music.")
+                : Zh.T("没有找到。可改写关键词，或换个区域。", "Nothing found. Try other keywords, or another region.");
+            _statusText.Text = results.Count == 0 ? Zh.T("没有找到匹配的专辑。", "No matching album found.") : Zh.T($"找到 {results.Count} 个结果。点选一个查看曲目。", $"{results.Count} results. Select one to see its tracks.");
         }
         catch (AlbumLookupException exception)
         {
-            _statusText.Text = exception.Message + (source == AlbumSource.MusicBrainz && exception.Retryable ? " 也可换用 Apple Music。" : string.Empty);
+            _statusText.Text = exception.Message + (source == AlbumSource.MusicBrainz && exception.Retryable ? Zh.T(" 也可换用 Apple Music。", " You can also switch to Apple Music.") : string.Empty);
         }
         catch (OperationCanceledException) { }
         finally { End(token); }
@@ -233,7 +234,7 @@ internal sealed class AlbumLookupCard : UserControl
             item.Children.Add(new TextBlock { Text = candidate.Title, FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             string detail = string.Join(" · ", new[]
             {
-                candidate.Artist, candidate.Year, candidate.TrackCount is int count ? $"{count} 首" : null, candidate.Note,
+                candidate.Artist, candidate.Year, candidate.TrackCount is int count ? Zh.T($"{count} 首", $"{count} tracks") : null, candidate.Note,
             }.Where(part => !string.IsNullOrWhiteSpace(part)));
             item.Children.Add(new TextBlock { Text = detail, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = Ui.Brush("TextFillColorSecondaryBrush") });
             _resultList.Items.Add(item);
@@ -245,7 +246,7 @@ internal sealed class AlbumLookupCard : UserControl
         int index = _resultList.SelectedIndex;
         if (index < 0 || index >= _results.Count) return;
         AlbumCandidate candidate = _results[index];
-        CancellationToken token = Begin("正在读取曲目…");
+        CancellationToken token = Begin(Zh.T("正在读取曲目…", "Reading the tracks…"));
         ClearComparison();
         try
         {
@@ -265,15 +266,15 @@ internal sealed class AlbumLookupCard : UserControl
         _details = details;
         List<CompareRow> rows =
         [
-            new(CompareKind.AlbumTitle, -1, "专辑名", _model.AlbumTitle, details.Title, null),
-            new(CompareKind.AlbumPerformer, -1, "专辑艺术家", _model.AlbumPerformer, details.Artist, null),
+            new(CompareKind.AlbumTitle, -1, Zh.T("专辑名", "Album title"), _model.AlbumTitle, details.Title, null),
+            new(CompareKind.AlbumPerformer, -1, Zh.T("专辑艺术家", "Album artist"), _model.AlbumPerformer, details.Artist, null),
         ];
         int count = Math.Min(details.Tracks.Count, _model.Rows.Count);
         for (int index = 0; index < count; index++)
         {
             CdExtraTextRow current = _model.Rows[index];
             AlbumTrackInfo found = details.Tracks[index];
-            rows.Add(new(CompareKind.Track, index, "第 " + current.NumberText + " 首",
+            rows.Add(new(CompareKind.Track, index, Zh.T("第 ", "Track ") + current.NumberText + Zh.T(" 首", ""),
                 Join(current.Title, current.Performer), found.Title, found.Artist));
         }
         foreach (CompareRow row in rows)
@@ -284,8 +285,8 @@ internal sealed class AlbumLookupCard : UserControl
         SetComparison(rows);
         _compareTitle.Text = $"{details.Title} — {details.Artist}";
         string counts = details.Tracks.Count == _model.Rows.Count
-            ? $"{details.Tracks.Count} 首，与窗口一致。"
-            : $"专辑 {details.Tracks.Count} 首，窗口 {_model.Rows.Count} 首：按顺序对应前 {count} 首，请核对。";
+            ? Zh.T($"{details.Tracks.Count} 首，与窗口一致。", $"{details.Tracks.Count} tracks, the same as this window.")
+            : Zh.T($"专辑 {details.Tracks.Count} 首，窗口 {_model.Rows.Count} 首：按顺序对应前 {count} 首，请核对。", $"The album has {details.Tracks.Count} tracks and this window {_model.Rows.Count}: the first {count} are matched in order; please check them.");
         _compareNote.Text = (details.Note is null ? string.Empty : details.Note + "。") + counts;
         PageChrome.Show(_performerCheck, count > 0);
         UpdateApply();
@@ -315,11 +316,11 @@ internal sealed class AlbumLookupCard : UserControl
             grid.Children.Add(apply);
             grid.Children.Add(Cell(new TextBlock { Text = row.Label, FontSize = 11, Margin = new Thickness(4, 2, 0, 0), Foreground = Ui.Brush("TextFillColorSecondaryBrush") }, 1));
             var current = new TextBlock { Text = row.Current, FontSize = 13, TextWrapping = TextWrapping.Wrap, Foreground = Ui.Brush("TextFillColorSecondaryBrush") };
-            ToolTipService.SetToolTip(current, "当前");
+            ToolTipService.SetToolTip(current, ZhExtension.Text("当前"));
             grid.Children.Add(Cell(current, 2));
             grid.Children.Add(Cell(new TextBlock { Text = "→", FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center }, 3));
             var display = new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap };
-            ToolTipService.SetToolTip(display, "查到的");
+            ToolTipService.SetToolTip(display, ZhExtension.Text("查到的"));
             bind.On(row, () => display.Text = row.Display, nameof(CompareRow.Display));
             grid.Children.Add(Cell(display, 4));
             _compareList.Children.Add(grid);
@@ -370,8 +371,8 @@ internal sealed class AlbumLookupCard : UserControl
     {
         _details = null;
         SetComparison(null);
-        _compareTitle.Text = "对照";
-        _compareNote.Text = "左侧点选一个结果后，这里逐项列出当前文字与查到的文字。";
+        _compareTitle.Text = Zh.T("对照", "Compare");
+        _compareNote.Text = Zh.T("左侧点选一个结果后，这里逐项列出当前文字与查到的文字。", "Select a result on the left to compare the current text with what was found, item by item.");
         PageChrome.Show(_performerCheck, false);
         _applyButton.IsEnabled = false;
     }

@@ -10,9 +10,17 @@ static class WinUiProduct
 {
     internal const string UpgradeCode = "{E49DCE46-6935-4E28-976B-9ECB1ED7140C}";
 
-    internal const string SharedDataNote =
-        "Disc Image Studio（WPF 版）仍安装在此电脑上，并与 WinUI 版共用工程、设置和其他数据。"
-        + "如果删除数据，WPF 版的这些数据也会一起删除；通常选择“保留我的数据”。";
+    internal static string SharedDataNote
+    {
+        get
+        {
+            return Lang.T(
+                "Disc Image Studio（WPF 版）仍安装在此电脑上，并与 WinUI 版共用工程、设置和其他数据。"
+                + "如果删除数据，WPF 版的这些数据也会一起删除；通常选择“保留我的数据”。",
+                "Disc Image Studio (the WPF edition) is still installed on this computer and shares projects, settings and other data with the WinUI edition. "
+                + "Deleting the data deletes it for the WPF edition as well; \u201CKeep my data\u201D is usually the right choice.");
+        }
+    }
 
     [DllImport("msi.dll", CharSet = CharSet.Unicode)]
     private static extern uint MsiEnumRelatedProducts(string upgradeCode, uint reserved, uint index, StringBuilder productCode);

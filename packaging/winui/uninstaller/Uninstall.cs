@@ -70,7 +70,7 @@ static class Uninstall
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Disc Image Studio (WinUI) 卸载程序", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ex.Message, Lang.T("Disc Image Studio (WinUI) 卸载程序", "Disc Image Studio (WinUI) Uninstaller"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -143,7 +143,7 @@ sealed class UninstallWindow
     internal UninstallWindow(bool? dark = null)
     {
         using (Stream layout = InstallerTheme.Resource("DiscImageStudio.Uninstall.Layout"))
-            Window = (Window)XamlReader.Load(layout);
+            Window = (Window)Lang.LoadXaml(layout);
         Window.MaxHeight = SystemParameters.WorkArea.Height;
         InstallerTheme.Apply(Window, Find<Image>("AppIcon"), dark);
         backend = new UninstallBackend();
@@ -170,8 +170,8 @@ sealed class UninstallWindow
         confirm.Unchecked += delegate { UpdateActions(); };
         Find<Button>("SelectAll").Click += delegate { SetSelection(true); };
         Find<Button>("SelectNone").Click += delegate { SetSelection(false); };
-        Find<Button>("AddProjects").Click += async delegate { await AddFolder(projects, "选择包含 Disc Image Studio 工程的目录"); };
-        Find<Button>("AddPackage").Click += async delegate { await AddFolder(packages, "选择 CD Extra 刻录包目录"); };
+        Find<Button>("AddProjects").Click += async delegate { await AddFolder(projects, Lang.T("选择包含 Disc Image Studio 工程的目录", "Choose a folder that contains Disc Image Studio projects")); };
+        Find<Button>("AddPackage").Click += async delegate { await AddFolder(packages, Lang.T("选择 CD Extra 刻录包目录", "Choose a CD Extra package folder")); };
         Find<Button>("ViewKept").Click += delegate { ToggleKept(); };
         next.Click += async delegate { await Advance(); };
         back.Click += delegate { ShowChoice(); };
@@ -189,11 +189,11 @@ sealed class UninstallWindow
     {
         choice.Visibility = Visibility.Visible;
         planPage.Visibility = details.Visibility = Visibility.Collapsed;
-        heading.Text = record == null ? "清理 Disc Image Studio 数据" : "卸载 Disc Image Studio (WinUI)";
+        heading.Text = record == null ? Lang.T("清理 Disc Image Studio 数据", "Clean up Disc Image Studio data") : Lang.T("卸载 Disc Image Studio (WinUI)", "Uninstall Disc Image Studio (WinUI)");
         keep.IsEnabled = record != null;
         if (!keep.IsEnabled)
             delete.IsChecked = true;
-        SetStatus(record == null ? "未找到已安装的 Disc Image Studio (WinUI)。仍可查看此用户的数据清单。"
+        SetStatus(record == null ? Lang.T("未找到已安装的 Disc Image Studio (WinUI)。仍可查看此用户的数据清单。", "No installed Disc Image Studio (WinUI) was found. You can still review this user's data.")
             : wpfInstalled ? WinUiProduct.SharedDataNote : "");
         UpdateActions();
     }
@@ -216,7 +216,7 @@ sealed class UninstallWindow
             return;
         if (WinUiProduct.IsAnyAppRunning(backend))
         {
-            SetStatus("Disc Image Studio 正在运行。请先保存工作并关闭应用，然后重试。");
+            SetStatus(Lang.T("Disc Image Studio 正在运行。请先保存工作并关闭应用，然后重试。", "Disc Image Studio is running. Save your work and close the app, then try again."));
             return;
         }
         await RunUninstall(planPage.Visibility == Visibility.Visible && rows.Any(row => row.Selected));
@@ -225,7 +225,7 @@ sealed class UninstallWindow
     private async Task Scan()
     {
         SetBusy(true);
-        SetStatus("正在查找此用户的工程、应用数据和刻录输出。");
+        SetStatus(Lang.T("正在查找此用户的工程、应用数据和刻录输出。", "Looking for this user's projects, app data and burn output."));
         try
         {
             string[] projectFolders = projects.ToArray();
@@ -259,7 +259,7 @@ sealed class UninstallWindow
             list.ItemsSource = groups;
             choice.Visibility = details.Visibility = Visibility.Collapsed;
             planPage.Visibility = Visibility.Visible;
-            heading.Text = "检查将要删除的文件";
+            heading.Text = Lang.T("检查将要删除的文件", "Review the files to delete");
             confirm.IsChecked = false;
             var warnings = UninstallBackend.Field<List<string>>(plan, "Warnings");
             SetStatus(String.Join(Environment.NewLine, warnings));
@@ -282,7 +282,7 @@ sealed class UninstallWindow
     private void ToggleKept()
     {
         var kept = UninstallBackend.Field<List<string>>(plan, "Kept");
-        details.Text = kept.Count == 0 ? "清单中没有单独列出的保留项。" : String.Join(Environment.NewLine, kept);
+        details.Text = kept.Count == 0 ? Lang.T("清单中没有单独列出的保留项。", "Nothing is listed as kept.") : String.Join(Environment.NewLine, kept.Select(Lang.Backend).ToArray());
         details.Visibility = details.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -326,7 +326,7 @@ sealed class UninstallWindow
         return titles
             .OrderBy(title => Rank(title))
             .ThenBy(title => titles.IndexOf(title))
-            .Select(title => new UninstallGroup(title, items.Where(item => item.Category == title).ToList(), backend.Size)
+            .Select(title => new UninstallGroup(Lang.Backend(title), items.Where(item => item.Category == title).ToList(), backend.Size)
             {
                 SetAll = (group, selected) => SetSelection(group.Items, selected)
             })
@@ -347,63 +347,64 @@ sealed class UninstallWindow
     {
         SetBusy(true);
         details.Visibility = Visibility.Collapsed;
-        SetStatus("正在卸载。Windows 可能会请求管理员权限。");
+        SetStatus(Lang.T("正在卸载。Windows 可能会请求管理员权限。", "Uninstalling. Windows may ask for administrator permission."));
         string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N");
         string log = Path.Combine(Path.GetTempPath(), "DiscImageStudio.WinUI-msiexec-" + stamp + ".log");
         string report = Path.Combine(Path.GetTempPath(), "DiscImageStudio.WinUI-Uninstall-" + stamp + ".log");
-        var logLines = new List<string> { deleteData ? "删除已勾选的数据" : "保留数据" };
+        var logLines = new List<string> { deleteData ? Lang.T("删除已勾选的数据", "Delete the ticked data") : Lang.T("保留数据", "Keep data") };
         try
         {
             int exitCode = record == null ? 0 : await Task.Run(() => UninstallBackend.RemoveProduct(record, log));
             if (record != null)
-                logLines.Add("Windows Installer 返回代码 " + exitCode + "。详细日志  " + log);
+                logLines.Add(Lang.T("Windows Installer 返回代码 ", "Windows Installer returned code ") + exitCode + Lang.T("。详细日志  ", ". Detailed log  ") + log);
             if (exitCode == 1602)
             {
-                SetStatus("已取消卸载。");
+                SetStatus(Lang.T("已取消卸载。", "Uninstall cancelled."));
                 return;
             }
             if (exitCode != 0 && exitCode != 3010 && exitCode != 1641 && exitCode != 1605)
             {
-                SetStatus("Windows Installer 返回错误 " + exitCode + "，已保留数据。");
+                SetStatus(Lang.T("Windows Installer 返回错误 ", "Windows Installer returned error ") + exitCode + Lang.T("，已保留数据。", "; your data was kept."));
                 ShowLog(log);
                 return;
             }
 
             bool removedProgram = record != null;
             record = null;
-            string result = "卸载完成。你的数据已保留。";
+            string result = Lang.T("卸载完成。你的数据已保留。", "Uninstall complete. Your data was kept.");
             if (deleteData)
             {
                 if (WinUiProduct.IsAnyAppRunning(backend))
                 {
-                    SetStatus("检测到 Disc Image Studio 正在运行。请关闭应用后重试清理。");
+                    SetStatus(Lang.T("检测到 Disc Image Studio 正在运行。请关闭应用后重试清理。", "Disc Image Studio is running. Close the app and try the clean-up again."));
                     return;
                 }
-                SetStatus("正在删除已确认的文件。");
-                IProgress<int> updates = new Progress<int>(count => { if (busy && !finished) SetStatus("已处理 " + count + " 个文件。"); });
+                SetStatus(Lang.T("正在删除已确认的文件。", "Deleting the confirmed files."));
+                IProgress<int> updates = new Progress<int>(count => { if (busy && !finished) SetStatus(Lang.T("已处理 ", "Processed ") + count + Lang.T(" 个文件。", " files.")); });
                 object deleted = await Task.Run(() => backend.Delete(plan, (index, total) => updates.Report(index)));
                 int failed = UninstallBackend.Field<int>(deleted, "Failed");
                 var deletionLog = UninstallBackend.Field<List<string>>(deleted, "Log");
+                deletionLog = deletionLog.Select(Lang.Backend).ToList();
                 logLines.AddRange(deletionLog);
-                result = String.Format("已删除 {0} 个文件，释放 {1}。", UninstallBackend.Field<int>(deleted, "Deleted"),
+                result = String.Format(Lang.T("已删除 {0} 个文件，释放 {1}。", "Deleted {0} files, freeing {1}."), UninstallBackend.Field<int>(deleted, "Deleted"),
                     backend.Size(UninstallBackend.Field<long>(deleted, "BytesFreed")));
                 if (failed > 0)
                 {
-                    result += " 有 " + failed + " 个文件删除失败。";
+                    result += Lang.T(" 有 ", " ") + failed + Lang.T(" 个文件删除失败。", " files could not be deleted.");
                     details.Text = String.Join(Environment.NewLine, deletionLog);
                     details.Visibility = Visibility.Visible;
                 }
             }
             if (exitCode == 3010 || exitCode == 1641)
-                result += " 请重新启动 Windows 以完成卸载。";
+                result += Lang.T(" 请重新启动 Windows 以完成卸载。", " Restart Windows to finish uninstalling.");
             finished = true;
             choice.Visibility = planPage.Visibility = Visibility.Collapsed;
-            heading.Text = removedProgram ? "卸载完成" : "数据清理完成";
+            heading.Text = removedProgram ? Lang.T("卸载完成", "Uninstall complete") : Lang.T("数据清理完成", "Data clean-up complete");
             SetStatus(result);
         }
         catch (Win32Exception ex)
         {
-            SetStatus(ex.NativeErrorCode == 1223 ? "已取消管理员权限请求，可以重新点击卸载。" : ex.Message);
+            SetStatus(ex.NativeErrorCode == 1223 ? Lang.T("已取消管理员权限请求，可以重新点击卸载。", "The administrator permission request was cancelled; you can click Uninstall again.") : ex.Message);
         }
         catch (Exception ex)
         {
@@ -416,7 +417,7 @@ sealed class UninstallWindow
             try
             {
                 File.WriteAllLines(report, logLines, Encoding.UTF8);
-                SetStatus(status.Text + Environment.NewLine + "卸载日志  " + report);
+                SetStatus(status.Text + Environment.NewLine + Lang.T("卸载日志  ", "Uninstall log  ") + report);
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -428,7 +429,7 @@ sealed class UninstallWindow
     {
         if (File.Exists(path))
         {
-            details.Text = "卸载日志  " + path;
+            details.Text = Lang.T("卸载日志  ", "Uninstall log  ") + path;
             details.Visibility = Visibility.Visible;
         }
     }
@@ -453,13 +454,13 @@ sealed class UninstallWindow
         int count = preview ? rows.Count(row => row.Selected) : 0;
         if (preview)
         {
-            summary.Text = String.Format("{0} 类，已勾选 {1} / {2} 个文件 · 预计释放 {3}", groups.Count, count, rows.Count,
+            summary.Text = String.Format(Lang.T("{0} 类，已勾选 {1} / {2} 个文件 · 预计释放 {3}", "{0} categories, {1} / {2} files ticked · about {3} to be freed"), groups.Count, count, rows.Count,
                 backend.Size(rows.Where(row => row.Selected).Sum(row => row.Size)));
         }
         bool destructive = preview && count > 0;
-        next.Content = finished ? "完成" : preview
-            ? (destructive ? (record == null ? "删除文件" : "卸载并删除") : "卸载")
-            : delete.IsChecked == true ? "查看文件清单" : "卸载";
+        next.Content = finished ? Lang.T("完成", "Finish") : preview
+            ? (destructive ? (record == null ? Lang.T("删除文件", "Delete files") : Lang.T("卸载并删除", "Uninstall and delete")) : Lang.T("卸载", "Uninstall"))
+            : delete.IsChecked == true ? Lang.T("查看文件清单", "Review the file list") : Lang.T("卸载", "Uninstall");
         next.SetResourceReference(Control.BackgroundProperty, destructive ? "Danger" : "Accent");
         next.SetResourceReference(Control.BorderBrushProperty, destructive ? "Danger" : "Accent");
         next.SetResourceReference(Control.ForegroundProperty, destructive ? "DangerText" : "AccentText");
