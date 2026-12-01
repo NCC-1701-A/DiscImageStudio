@@ -72,6 +72,10 @@ WPF 11.1.5 and later and WinUI 10.1.15 and later pass the automated tests but **
 
 #### 中文
 
+![安装程序（图为 WinUI 版；WPF 版相同，只是名称不带“(WinUI)”）](images/manual/zh-setup.png)
+
+*安装程序（图为 WinUI 版；WPF 版相同，只是名称不带“(WinUI)”）*
+
 1. 从本分支的 Releases 页面下载安装程序并运行。
 2. 窗口里显示“安装位置”。要换位置，点“更改…”，或直接点路径文字，然后选一个本机硬盘上的文件夹。选磁盘根目录（如 `D:\`）时，程序会在其中新建“Disc Image Studio”文件夹。不能装到光驱或网络位置。
 3. 需要桌面图标就勾选“创建桌面快捷方式”（会加到这台电脑所有用户的桌面）。
@@ -81,6 +85,10 @@ WPF 11.1.5 and later and WinUI 10.1.15 and later pass the automated tests but **
 升级时沿用上次的安装位置。同一版本已经安装时再次运行安装程序，安装位置不能更改；要换位置，请先卸载再重新安装。
 
 #### English
+
+![The installer (WinUI edition shown; the WPF one is the same without "(WinUI)" in the name)](images/manual/en-setup.png)
+
+*The installer (WinUI edition shown; the WPF one is the same without "(WinUI)" in the name)*
 
 1. Download the installer from this fork's Releases page and run it.
 2. The window shows the "Install location". To change it, click "Change…" or click the path itself, then pick a folder on a local hard disk. If you pick the root of a drive (such as `D:\`), a "Disc Image Studio" folder is created in it. Optical drives and network locations are refused.
@@ -93,6 +101,10 @@ An upgrade keeps the previous install location. If you run the installer again w
 ### 2.4 卸载 / Uninstalling
 
 #### 中文
+
+![卸载程序的第一页（图中这台电脑没有安装程序，所以只能清理数据）](images/manual/zh-uninstall.png)
+
+*卸载程序的第一页（图中这台电脑没有安装程序，所以只能清理数据）*
 
 先保存工作并关闭 Disc Image Studio，然后从 Windows 的“设置 → 应用”卸载。卸载程序给出两个选择：
 
@@ -111,6 +123,10 @@ An upgrade keeps the previous install location. If you run the installer again w
 你自己保存到文档目录或其他位置的输出文件，只有在清单里勾选了才会被删除。
 
 #### English
+
+![First page of the uninstaller (no installed app on this computer, so only the data clean-up is offered)](images/manual/en-uninstall.png)
+
+*First page of the uninstaller (no installed app on this computer, so only the data clean-up is offered)*
 
 Save your work and close Disc Image Studio, then uninstall it from Windows "Settings → Apps". The uninstaller offers two choices:
 
@@ -172,6 +188,10 @@ Use a disc you can afford to lose for the first try. If the picture comes out be
 
 ### 中文
 
+![主页](images/manual/zh-home.png)
+
+*主页*
+
 | 界面元素 | 作用 |
 | --- | --- |
 | 新建工程 | 打开新建工程对话框：选盘型、预设，填工程名和保存位置。 |
@@ -185,6 +205,10 @@ Use a disc you can afford to lose for the first try. If the picture comes out be
 蓝光只支持 25 GB 单层盘。
 
 ### English
+
+![Home page](images/manual/en-home.png)
+
+*Home page*
 
 | Element | What it does |
 | --- | --- |
@@ -206,6 +230,10 @@ Blu-ray is limited to 25 GB single-layer discs.
 
 #### 中文
 
+![设计页](images/manual/zh-design.png)
+
+*设计页*
+
 - **导入图片**：支持 PNG、JPEG、BMP、TIFF、GIF，以及不超过 32 MiB 的 SVG。可以一次导入多张，也可以直接拖进设计页。SVG 里的滤镜、遮罩和复杂样式可能被简化或忽略。
 - **图层**：每张图片是一个图层。可以“显示 / 隐藏”或“删除图层”。
 - **属性**：在画布上点一个图层后，可以修改“图层名”、位置、“旋转 (°)”和“缩放 (%)”。
@@ -213,6 +241,10 @@ Blu-ray is limited to 25 GB single-layer discs.
 - **键盘**：方向键每按一次把选中的图层移动 1 mm；Delete 删除选中的图层；Esc 取消选中；旋转时按住 Shift 会吸附到直角。
 
 #### English
+
+![Design page](images/manual/en-design.png)
+
+*Design page*
 
 - **Import images**: PNG, JPEG, BMP, TIFF, GIF, and SVG up to 32 MiB. Import several at once, or drag them onto the Design page. Filters, masks and complex styles in an SVG may be simplified or ignored.
 - **Layers**: each picture is a layer. Use "Show / Hide" or "Delete layer".
@@ -301,6 +333,10 @@ These two cards matter only in CD projects.
 
 ### 中文
 
+![预览页](images/manual/zh-preview.png)
+
+*预览页*
+
 预览页在电脑上模拟盘面效果，不会碰盘片。
 
 | 模式 | 作用 |
@@ -316,6 +352,10 @@ These two cards matter only in CD projects.
 预览只是模拟，实际效果要以刻出来的盘为准。
 
 ### English
+
+![Preview page](images/manual/en-preview.png)
+
+*Preview page*
 
 The Preview page simulates the disc surface on the computer and never touches a disc.
 
@@ -337,6 +377,10 @@ The preview is only a simulation; the burned disc is what counts.
 
 ### 中文
 
+![导出页](images/manual/zh-export.png)
+
+*导出页*
+
 导出页把设计页的合成图生成为可刻录的文件，供其他刻录软件使用。几何参数（半径、扇区、轨距）在“工程设置”里修改。
 
 | 工程类型 | 输出 |
@@ -356,6 +400,10 @@ The preview is only a simulation; the burned disc is what counts.
 生成完成后，可以点“查看读回预览”在预览页检查，或点“打开输出位置”。
 
 ### English
+
+![Export page](images/manual/en-export.png)
+
+*Export page*
 
 The Export page turns the design composite into a burnable file for other burning software. Geometry (radii, sectors, track pitch) is edited in "Project settings".
 
@@ -380,6 +428,10 @@ When generation finishes you can click "Preview output" to check it on the Previ
 ## 8. 刻录 / Burn
 
 ### 中文
+
+![刻录页（已放入空白 CD-R）](images/manual/zh-burn.png)
+
+*刻录页（已放入空白 CD-R）*
 
 刻录页把数据直接写入光盘，不需要先生成镜像文件。
 
@@ -419,6 +471,10 @@ When generation finishes you can click "Preview output" to check it on the Previ
 - 刻完后提示“刻录完成，可以取出光盘”。
 
 ### English
+
+![Burn page (with a blank CD-R inserted)](images/manual/en-burn.png)
+
+*Burn page (with a blank CD-R inserted)*
 
 The Burn page streams data straight to the disc, without generating an image file first.
 
@@ -463,6 +519,10 @@ The Burn page streams data straight to the disc, without generating an image fil
 
 ### 中文
 
+![标定页](images/manual/zh-calibration.png)
+
+*标定页*
+
 不同品牌、不同批次的盘片，实际的内外半径和轨距都略有差别。参数不准时，图案会转动、弯曲或错位。标定就是先刻一张特殊图案的盘，拍照，在照片上取点，让程序反推出这张盘的真实参数。使用的盘片有内置预设且效果满意时，不需要标定。
 
 标定分三个阶段，可以从粗标定开始，也可以在已有合适参数时直接做后面的阶段：
@@ -488,6 +548,10 @@ The Burn page streams data straight to the disc, without generating an image fil
 完整说明和带实拍图的教程见仓库的 `docs/CALIBRATION.md` 和 `docs/CALIBRATION_TUTORIAL.md`。
 
 ### English
+
+![Calibration page](images/manual/en-calibration.png)
+
+*Calibration page*
 
 Discs of different brands and batches differ slightly in their real inner and outer radii and track pitch. With inaccurate values the picture comes out rotated, bent or misplaced. Calibration means burning a disc with a special pattern, photographing it, marking points on the photo and letting the app work out the real values for that disc. If your disc has a built-in preset and the result looks right, you do not need it.
 
@@ -519,6 +583,10 @@ The full guide and a walkthrough with real photos are in the repository: `docs/C
 
 ### 中文
 
+![设置 · 常规](images/manual/zh-settings-general.png)
+
+*设置 · 常规*
+
 点右上角的设置按钮或按 Ctrl+, 打开。修改后点“保存”才生效；有未保存的修改时关闭，会先问你是否保存。
 
 | 页面 | 内容 |
@@ -543,6 +611,10 @@ The full guide and a walkthrough with real photos are in the repository: `docs/C
 **关于“检查更新”：** 这个按钮读取的是原项目（上游）的发布，不会提示本分支的新版本；接受更新会把程序换成上游的版本。本分支的新版本请到本仓库的 Releases 页面查看。
 
 ### English
+
+![Settings · General](images/manual/en-settings-general.png)
+
+*Settings · General*
 
 Open it with the settings button at the top right or Ctrl+,. Changes take effect when you click "Save"; closing with unsaved changes asks whether to save them.
 
@@ -575,6 +647,10 @@ Only files the app wrote are removed. Files you put into a package folder yourse
 
 #### 中文
 
+![CD Extra 窗口（图为 WinUI 版；WPF 版内容相同，是独立窗口）](images/manual/zh-cdextra.png)
+
+*CD Extra 窗口（图为 WinUI 版；WPF 版内容相同，是独立窗口）*
+
 CD Extra 盘的内圈是音乐（CD 机只播放这一部分），外圈是图案。请使用空白 CD-R。有两种做法：
 
 | 做法 | 适合 |
@@ -589,6 +665,10 @@ CD Extra 盘的内圈是音乐（CD 机只播放这一部分），外圈是图�
 这个窗口的语言跟随 Windows 显示语言（见 2.5 节）。
 
 #### English
+
+![The CD Extra window (WinUI edition shown; the WPF edition has the same content in a separate window)](images/manual/en-cdextra.png)
+
+*The CD Extra window (WinUI edition shown; the WPF edition has the same content in a separate window)*
 
 A CD Extra disc has music on the inner rings (the only part a CD player plays) and the picture on the outer rings. Use a blank CD-R. There are two ways to make one:
 
