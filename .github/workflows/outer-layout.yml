@@ -1,0 +1,76 @@
+name: CD Extra layout feasibility
+on:
+  push:
+    branches: [codex/outer-feasibility-1213]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Test actual CD Extra geometry and capacity without a recorder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory probe | Out-Null
+          @'
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <OutputType>Exe</OutputType>
+              <TargetFramework>net10.0-windows</TargetFramework>
+              <ImplicitUsings>enable</ImplicitUsings>
+              <UseWPF>true</UseWPF>
+            </PropertyGroup>
+            <ItemGroup>
+              <ProjectReference Include="../src/DiscImageStudio.Cd/DiscImageStudio.Cd.csproj" />
+            </ItemGroup>
+          </Project>
+          '@ | Set-Content probe/probe.csproj
+          @'
+          using DiscImageStudio.Cd;
+          using System.IO;
+          using System.Globalization;
+          CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+          var p = new CdDiscParameters(24.5,56.8,359849,UsableSectors:359847);
+          var rows = new List<string> { "tracks,musicSeconds,gapSectors,firstMusicLba,endMusicExclusive,session2Lba,firstDrawingLba,musicStartMm,musicEndMm,drawingStartMm,drawingSectors" };
+          foreach (int n in new[]{1,4,12,98})
+          foreach (int seconds in new[]{600,1800,3600})
+          foreach (int gap in n==1 ? new[]{0} : new[]{0,152,375})
+          {
+              long total = seconds * 75L;
+              long[] tracks = Enumerable.Repeat(total/n,n).ToArray();
+              tracks[^1] += total%n;
+              long[] gaps = Enumerable.Repeat((long)gap,n-1).ToArray();
+              var l = CdExtraLayout.Plan(p, tracks, trackGaps:gaps);
+              var data = CdDataImageGenerator.PrepareSessionLayout(p,l.Session2StartLba,l.DataTrackSectors);
+              if(l.Tracks[0].StartLba!=0 || l.MusicEndLbaExclusive!=total+gap*(n-1) ||
+                 l.Session2StartLba <= l.MusicEndLbaExclusive || data.DrawingStartLba<l.Session2StartLba)
+                  throw new Exception("unexpected session placement");
+              rows.Add($"{n},{seconds},{gap},{l.Tracks[0].StartLba},{l.MusicEndLbaExclusive},{l.Session2StartLba},{data.DrawingStartLba},{l.MusicInnerRadiusMm:F4},{l.MusicOuterRadiusMm:F4},{l.RadiusAtLba(data.DrawingStartLba):F4},{data.DrawingSectors}");
+          }
+          long limit = p.OutputSectors - CdExtraLayout.MinimumDataTrackSectors - CdExtraLayout.SessionGapSectors - CdExtraLayout.RunOutSectors;
+          var edge = CdExtraLayout.Plan(p,[limit]);
+          Console.WriteLine($"Max music end (exclusive) {limit}, {edge.MusicOuterRadiusMm:F4} mm, data sectors {edge.DataTrackSectors}");
+          try { CdExtraLayout.Plan(p,[limit+1]); throw new Exception("capacity overflow accepted"); }
+          catch (CdExtraCapacityException) { Console.WriteLine("Over capacity by one sector rejected"); }
+          try { CdExtraLayout.Plan(p,[135000],measuredSession2StartLba:1); throw new Exception("overlap accepted"); }
+          catch (ArgumentOutOfRangeException) { Console.WriteLine("Session 2 inside session 1 rejected"); }
+          File.WriteAllLines("layout.csv",rows);
+          Console.WriteLine(string.Join(Environment.NewLine,rows));
+          '@ | Set-Content probe/Program.cs
+          dotnet run --project probe -c Release -p:NuGetAudit=false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: geometry
+          path: layout.csv
+      - name: Existing CD Extra layout, simulated recorder, package and UI tests
+        run: dotnet run --project tests/DiscImageStudio.ArchitectureTests -c Release -p:NuGetAudit=false -- --test-cd-extra
+      - name: Existing SAO, CD-TEXT and track gap tests
+        run: dotnet run --project tests/DiscImageStudio.ArchitectureTests -c Release --no-build -- --test-cd-text
