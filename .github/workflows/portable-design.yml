@@ -1,0 +1,76 @@
+name: Embedded artwork on Windows
+on:
+  push:
+    branches: [codex/portable-design-1213]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exchange:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: WPF project store, drag and drop, missing originals, SVG pixels
+        run: |
+          New-Item -ItemType Directory out/share -Force | Out-Null
+          $env:DIS_PORTABLE_TEST_DIR = (Resolve-Path out/share).Path
+          dotnet run --project tests/DiscImageStudio.ArchitectureTests -c Release -p:NuGetAudit=false -- --test-image-drop
+          if ($LASTEXITCODE) { throw 'WPF image tests failed' }
+          if (!(Test-Path out/share/from-wpf.discproj)) { throw 'WPF did not save its design' }
+      - name: Build WPF and WinUI for Windows x64
+        run: |
+          dotnet publish src/DiscImageStudio.App -c Release -r win-x64 --self-contained true -p:NuGetAudit=false -p:EnableCompressionInSingleFile=true -o out/wpf
+          if ($LASTEXITCODE) { throw 'WPF publish failed' }
+          dotnet publish src/DiscImageStudio.WinUI -c Release -r win-x64 --self-contained true -p:NuGetAudit=false -o out/winui
+          if ($LASTEXITCODE) { throw 'WinUI publish failed' }
+      - name: Windows App Runtime 2.7
+        run: |
+          $installer = Join-Path $PWD 'out/runtime.exe'
+          Invoke-WebRequest 'https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe' -OutFile $installer
+          $signature = Get-AuthenticodeSignature $installer
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'unexpected runtime installer signature' }
+          & $installer --quiet
+      - name: Open WPF SVG in WinUI and reopen PNG without the source
+        run: |
+          $env:DIS_PORTABLE_TEST_DIR = (Resolve-Path out/share).Path
+          $tour = Join-Path $PWD 'out/tour'
+          New-Item -ItemType Directory -Force $tour | Out-Null
+          '{"schemaVersion":1,"theme":"dark","language":"zh-CN"}' | Set-Content out/tour/settings.json -Encoding utf8
+          $run = Start-Process (Resolve-Path out/winui/DiscImageStudio.WinUI.exe) -ArgumentList '--ui-tour', $tour -PassThru
+          if (!$run.WaitForExit(200000)) { $run.Kill(); throw 'WinUI timed out' }
+          Get-Content out/tour/tour.json
+          if ((Get-Content out/tour/tour.json -Raw | ConvertFrom-Json).result -ne 'passed') { throw 'WinUI failed' }
+          if (Test-Path out/tour/media/artwork.png) { throw 'original still present' }
+      - name: Render the WinUI project in WPF with only the shared file
+        run: |
+          $project = (Resolve-Path out/share/from-winui.discproj).Path
+          $image = Join-Path $PWD 'out/tour/wpf.png'
+          $run = Start-Process (Resolve-Path out/wpf/DiscImageStudio.exe) -ArgumentList 'ui-snapshot','--output',$image,'--tab','1','--project',$project,'--width','1024','--height','768','--theme','dark','--language','zh-CN' -PassThru
+          if (!$run.WaitForExit(120000)) { $run.Kill(); throw 'WPF timed out' }
+          if ($run.ExitCode -ne 0 -or !(Test-Path $image)) { throw 'WPF failed' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portable-evidence
+          path: |
+            out/share/*.discproj
+            out/tour/*.png
+            out/tour/*.json
+            out/tour/*.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WPF-embedded-images
+          path: out/wpf/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WinUI-embedded-images
+          path: out/winui/

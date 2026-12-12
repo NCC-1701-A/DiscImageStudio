@@ -75,6 +75,28 @@ internal static class ScreenshotTour
             }
 
             await Shot("design", 1500);
+            if (Environment.GetEnvironmentVariable("DIS_PORTABLE_TEST_DIR") is { } share)
+            {
+                string copy = Path.Combine(share, "from-winui.discproj");
+                File.Copy(projectPath, copy, true);
+                byte[] source = File.ReadAllBytes(picture);
+                File.Delete(picture);
+                if (window.Shell.IsDirty) throw new InvalidOperationException("save is still dirty");
+                await window.Shell.OpenProjectFromAsync(Path.Combine(share, "from-wpf.discproj"));
+                await WaitAsync(() => window.DesignPage?.Surface.VisibleImageCount == 1, "WPF vector on canvas");
+                var layer = window.Shell.Design.Layers.Single();
+                if (layer.Image is not System.Windows.Media.DrawingImage || layer.RotationDeg != 27.5)
+                    throw new InvalidDataException("WPF SVG or transform lost");
+                await Shot("wpf-in-winui");
+                await window.Shell.OpenProjectFromAsync(copy);
+                await WaitAsync(() => window.DesignPage?.Surface.VisibleImageCount == 1, "PNG restored on canvas");
+                if (window.Shell.Design.Layers.Single().OriginalImage is not { } bytes || !bytes.SequenceEqual(source))
+                    throw new InvalidDataException("PNG does not match original");
+                window.Shell.Design.SelectedLayer = null;
+                await Shot("reopened");
+                Write(directory, true, null, shots);
+                return;
+            }
             window.Shell.SelectWorkspace(Workspace.Preview);
             await WaitAsync(() => window.PreviewPage is { IsLoaded: true }, "preview loads");
             await Shot("preview", 8000);
