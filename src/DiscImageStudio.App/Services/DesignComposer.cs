@@ -9,6 +9,8 @@ using SharpVectors.Renderers.Wpf;
 
 namespace DiscImageStudio.Services;
 
+public sealed record DecodedLayerImage(ImageSource? Image, ImageSource? Thumbnail, byte[]? Original);
+
 /// <summary>One layer flattened for rendering: physical placement in millimetres relative to
 /// the disc centre plus the decoded image source. <paramref name="BaseWidthMm"/>/
 /// <paramref name="BaseHeightMm"/> are the layer's physical size at scale 1.</summary>
@@ -101,20 +103,49 @@ internal static class DesignComposer
     internal static bool IsSvgPath(string path) =>
         string.Equals(Path.GetExtension(path), ".svg", StringComparison.OrdinalIgnoreCase);
 
+    // Decode and save the same snapshot, even when the source is moved or overwritten
+    // between the file drop and the first Save. SVG remains a vector drawing.
+    internal static DecodedLayerImage DecodeLayer(string path, byte[]? original = null)
+    {
+        try
+        {
+            if (original is null)
+            {
+                using FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                if (file.Length > Array.MaxLength || (IsSvgPath(path) && file.Length > MaxSvgFileBytes))
+                    return new(null, null, null);
+                original = new byte[(int)file.Length];
+                file.ReadExactly(original);
+            }
+            ImageSource? image = DecodeFrozenImage(path, original);
+            if (image is null) return new(null, null, null);
+            return new(image, image is DrawingImage ? image : DecodeThumbnail(path, original), original);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException
+            or NotSupportedException or ArgumentException or OutOfMemoryException)
+        {
+            return new(null, null, null);
+        }
+    }
+
+    private static Stream OpenImage(string path, byte[]? original)
+        => original is null ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)
+            : new MemoryStream(original, writable: false);
+
     /// <summary>Decodes an image frozen for cross-thread reads. Raster inputs are capped at
     /// <see cref="MaxDecodeWidth"/>; SVG inputs decode to a frozen vector <see cref="DrawingImage"/>
     /// without pre-rasterizing. Any decode failure returns null; WPF reports damaged
     /// image data as OutOfMemoryException, so that is caught on purpose.</summary>
-    public static ImageSource? DecodeFrozenImage(string path)
+    public static ImageSource? DecodeFrozenImage(string path, byte[]? original = null)
     {
         if (IsSvgPath(path))
         {
-            return DecodeFrozenSvg(path);
+            return DecodeFrozenSvg(path, original);
         }
 
         try
         {
-            using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using Stream stream = OpenImage(path, original);
             BitmapImage bitmap = new();
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
@@ -136,16 +167,16 @@ internal static class DesignComposer
 
     /// <summary>Small decode for the layer panel's list row. Kept next to the full decode so
     /// both can run on the same background thread while a project is opening.</summary>
-    public static ImageSource? DecodeThumbnail(string path)
+    public static ImageSource? DecodeThumbnail(string path, byte[]? original = null)
     {
         if (IsSvgPath(path))
         {
-            return DecodeFrozenSvg(path);
+            return DecodeFrozenSvg(path, original);
         }
 
         try
         {
-            using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using Stream stream = OpenImage(path, original);
             BitmapImage bitmap = new();
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
@@ -163,11 +194,11 @@ internal static class DesignComposer
         }
     }
 
-    private static DrawingImage? DecodeFrozenSvg(string path)
+    private static DrawingImage? DecodeFrozenSvg(string path, byte[]? original)
     {
         try
         {
-            using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using Stream stream = OpenImage(path, original);
             if (stream.Length <= 0 || stream.Length > MaxSvgFileBytes)
             {
                 return null;

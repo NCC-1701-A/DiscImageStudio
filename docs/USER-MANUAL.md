@@ -196,6 +196,7 @@ Use a disc you can afford to lose for the first try. If the picture comes out be
 | --- | --- |
 | 新建工程 | 打开新建工程对话框：选盘型、预设，填工程名和保存位置。 |
 | 打开工程 | 打开已有的工程文件（`.discproj`）。 |
+| 分享设计 | 导入图片后保存工程，发送这一个 `.discproj` 即可。收件人需使用支持内嵌图片的 WPF 或 WinUI 版本。旧工程请在原图仍可读取时打开，确认图层齐全后另存为新文件。隐藏图层也会保存，音乐、随盘文件和外部标定文件仍需另行提供。 |
 | 返回工程 | 已有工程打开时，回到该工程的设计页。 |
 | 从模板开始 | 按某个盘型或预设直接新建。 |
 | 最近工程 | 最近打开过的工程。可以“从列表中移除”某一项；“清空”会在确认后移除全部记录，工程文件本身不受影响。 |
@@ -214,6 +215,7 @@ Use a disc you can afford to lose for the first try. If the picture comes out be
 | --- | --- |
 | New project | Opens the new-project dialog: choose the disc type and preset, enter the project name and save location. |
 | Open project | Opens an existing project file (`.discproj`). |
+| Share a design | Save after importing artwork and send the single `.discproj` file. The recipient needs a WPF or WinUI version that supports embedded images. For older projects, open them with the originals available, check all layers and use Save As. Hidden layers are included. Music, disc files and external calibration files must be shared separately. |
 | Back to project | When a project is open, returns to its Design page. |
 | Start from a template | Creates a project directly from a disc type or a preset. |
 | Recent projects | Projects opened recently. "Remove from list" drops one entry; "Clear" removes every entry after a confirmation and leaves the project files alone. |

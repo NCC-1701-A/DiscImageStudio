@@ -1,5 +1,7 @@
 using System.IO;
 using System.Reflection;
+using System.Text.Json.Nodes;
+using DiscImageStudio.Core;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -93,12 +95,60 @@ internal static class ImageDropTests
             Wait(shell.Design.ActiveImportTask);
             Wait(shell.Design.ImportImagesAsync([first]));
             Require(shell.Design.Layers.Count == 2, "busy drop and shared import leave layers unchanged");
+            shell.SetBusy(false);
+            CheckPortableDesign(shell, root, first, second);
         }
         finally
         {
             shell.Design.ClearLayers();
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    private static void CheckPortableDesign(ShellViewModel shell, string root, string first, string second)
+    {
+        // A second first.PNG from another directory must never shadow the first.
+        string other = Path.Combine(Directory.CreateDirectory(Path.Combine(root, "other")).FullName, "first.PNG");
+        PngBitmapEncoder encoder = new();
+        encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(
+            2, 4, 96, 96, PixelFormats.Bgra32, null, new byte[32], 8)));
+        using (var output = File.Create(other)) encoder.Save(output);
+        Wait(shell.Design.ImportImagesAsync([other]));
+        shell.Design.Layers[1].IsVisible = false;
+        shell.Design.Layers[1].RotationDeg = 23;
+        byte[] expected = File.ReadAllBytes(first);
+        File.Delete(first);
+        File.Delete(second);
+        File.Delete(other);
+        var project = new ProjectDocument(ProjectJsonStore.CurrentSchemaVersion, "Portable", ProjectDocument.CdFamily,
+            new ProjectGeometry(24, 58, 359849), shell.Design.CaptureLayers(),
+            new ProjectOutputs(Path.Combine(root, "out.wav"), false, "", "TEST", false),
+            null, null, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+        string file = Path.Combine(root, "shared.discproj");
+        ProjectJsonStore.Save(file, project);
+        var json = JsonNode.Parse(File.ReadAllText(file))!;
+        Require((int)json["schemaVersion"]! == 5 && json["images"]!.AsObject().Count == 2,
+            "three layers store only two distinct originals");
+        var loaded = ProjectJsonStore.Load(file);
+        Require(loaded.Layers.All(layer => !Path.IsPathRooted(layer.ImagePath))
+            && loaded.Layers[0].ImageBytes!.SequenceEqual(expected), "original bytes survive without source paths");
+        var preload = shell.Design.PreloadLayerImagesAsync(loaded.Layers);
+        Wait(preload);
+        shell.Design.LoadLayers(loaded.Layers, preload.Result);
+        var layers = shell.Design.Layers;
+        Require(layers.Count == 3 && layers[0].BaseHeightMm > layers[0].BaseWidthMm
+            && layers[2].BaseWidthMm > layers[2].BaseHeightMm
+            && !layers[1].IsVisible && layers[1].RotationDeg == 23, "same-name images and hidden layers reopen correctly");
+        layers.RemoveAt(0);
+        ProjectJsonStore.Save(file, loaded with { Layers = shell.Design.CaptureLayers() });
+        Require(ProjectJsonStore.Load(file).Layers.Count == 2
+            && JsonNode.Parse(File.ReadAllText(file))!["images"]!.AsObject().Count == 1,
+            "resave keeps used artwork and removes unreferenced images");
+        json["images"]![json["images"]!.AsObject().First().Key] = "AQID";
+        File.WriteAllText(file, json.ToJsonString());
+        try { ProjectJsonStore.Load(file); }
+        catch (InvalidDataException) { return; }
+        throw new InvalidOperationException("damaged embedded image was accepted");
     }
 
     private static void Wait(Task task)

@@ -1,4 +1,31 @@
 {
+  "不支持 schemaVersion={0}；当前支持 {1} 到 {2}。": {
+    "zh-CN": "不支持 schemaVersion={0}；当前支持 {1} 到 {2}。",
+    "en": "Unsupported schemaVersion={0}. Supported versions range from {1} to {2}.",
+    "zh-TW": "不支援 schemaVersion={0}，目前支援 {1} 到 {2}。",
+    "ja": "schemaVersion={0} は未対応です。対応バージョンは {1}～{2} です。",
+    "tr": "schemaVersion={0} desteklenmiyor. Desteklenen sürümler {1} ile {2} arasındadır.",
+    "es": "schemaVersion={0} no es compatible. Se admiten las versiones de {1} a {2}.",
+    "cs": "Nepodporovaná verze schemaVersion={0}. Podporovány jsou verze {1} až {2}."
+  },
+  "工程内容需要 schemaVersion {0}。": {
+    "zh-CN": "工程内容需要 schemaVersion {0}。",
+    "en": "This project requires schemaVersion {0}.",
+    "zh-TW": "此專案需要 schemaVersion {0}。",
+    "ja": "このプロジェクトには schemaVersion {0} が必要です。",
+    "tr": "Bu proje için schemaVersion {0} gerekiyor.",
+    "es": "Este proyecto requiere schemaVersion {0}.",
+    "cs": "Tento projekt vyžaduje schemaVersion {0}."
+  },
+  "工程中的图片缺失或已损坏：{0}": {
+    "zh-CN": "工程中的图片缺失或已损坏：{0}",
+    "en": "Missing or damaged image in the project: {0}",
+    "zh-TW": "專案中的圖片遺失或損毀：{0}",
+    "ja": "プロジェクト内の画像が見つからないか、破損しています：{0}",
+    "tr": "Projedeki görsel eksik veya bozuk: {0}",
+    "es": "Falta una imagen del proyecto o está dañada: {0}",
+    "cs": "Obrázek v projektu chybí nebo je poškozený: {0}"
+  },
   "工程路径必须包含目录。": {
     "zh-CN": "工程路径必须包含目录。",
     "en": "The project path must include a directory.",
