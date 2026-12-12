@@ -1,0 +1,156 @@
+name: Legacy project reader probe
+on:
+  push:
+    branches: [codex/project-version-probe-1213]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  legacy:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 83ee9d332e699f071c877361a62e93580cc661af
+          path: wpf
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 585cb8d9028f44b6473fa2ff60bb7da09362c112
+          path: winui
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: wpf/global.json
+      - name: Prepare isolated SVG fixtures with identical embedded content
+        run: |
+          New-Item -ItemType Directory -Force C:/Probe,results | Out-Null
+          $svg = [Text.Encoding]::UTF8.GetBytes('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="blue"/></svg>')
+          $id = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($svg))
+          $doc = [ordered]@{
+            schemaVersion=5
+            name='Sample'
+            discFamily='cd'
+            geometry=@{innerRadiusMm=24.5;outerRadiusMm=56.8;sectors=359849}
+            layers=@([ordered]@{id='a';name='Art';imagePath='art.svg';visible=$true;translateXMm=0;translateYMm=0;rotationDeg=0;scale=1;imageId=$id})
+            outputs=@{outputPath='C:\Probe\sample.wav';writeCue=$false;dataDirectory='';volumeLabel='SAMPLE';interleave=$false}
+            createdUtc='2026-12-12T00:00:00Z'
+            modifiedUtc='2026-12-12T00:00:00Z'
+            images=@{$id=[Convert]::ToBase64String($svg)}
+          }
+          function Save-Case([string]$name) {
+            $doc | ConvertTo-Json -Depth 12 | Set-Content "C:/Probe/$name.discproj" -Encoding utf8
+          }
+          Save-Case current
+          $doc.schemaVersion=6
+          Save-Case versionOnly
+          $doc.layers[0].Remove('imageId')
+          $doc['layerImages']=@{a=$id}
+          Save-Case proposed
+          $doc.schemaVersion=5
+          Save-Case topLevel5
+          $doc.Remove('images')
+          $doc.Remove('layerImages')
+          $doc.schemaVersion=2
+          Save-Case legacy
+          '{"schemaVersion":2,"layers":[' | Set-Content C:/Probe/damaged.discproj -Encoding utf8
+          Get-FileHash C:/Probe/* | Select-Object Path,Hash | ConvertTo-Json | Set-Content results/before.json
+      - name: Run WPF 11.1.8 open command and render its existing toast control
+        working-directory: wpf
+        run: |
+          $file = 'tests/DiscImageStudio.ArchitectureTests/ToastRenderProbe.cs'
+          $text = Get-Content $file -Raw
+          $start = $text.IndexOf('        StackState state = new();')
+          $end = $text.IndexOf('        host.Measure(')
+          if ($start -lt 0 -or $end -le $start) {throw 'unexpected probe source'}
+          $fixture = @'
+                  DiscImageStudio.Localization.L.Initialize("zh-CN");
+                  _ = DiscImageStudio.Core.ProjectJsonStore.Load(@"C:\Probe\legacy.discproj");
+                  ShellViewModel shell = new(Dispatcher.CurrentDispatcher);
+                  string name = Path.GetFileNameWithoutExtension(output).Replace("wpf-", "");
+                  string path = @"C:\Probe\" + name + ".discproj";
+                  shell.OpenProjectFromAsync(path).GetAwaiter().GetResult();
+                  var toast = shell.Toasts.Single();
+                  File.WriteAllText(Path.ChangeExtension(output, ".txt"), toast.Title + "\n" + toast.Message);
+                  host.DataContext = shell;
+          '@
+          $text.Substring(0,$start) + $fixture + [Environment]::NewLine + $text.Substring($end) | Set-Content $file
+          git diff --exit-code -- src
+          if ($LASTEXITCODE) {throw "WPF product source changed"}
+          $test = 'tests/DiscImageStudio.ArchitectureTests'
+          dotnet build $test -c Release -p:NuGetAudit=false
+          if ($LASTEXITCODE) {throw 'WPF build failed'}
+          foreach ($case in 'current','versionOnly','proposed','topLevel5','damaged') {
+            dotnet run --project $test -c Release --no-build -- --render-toast (Join-Path (Resolve-Path ../results).Path "wpf-$case.png")
+            if ($LASTEXITCODE) {throw "WPF $case failed"}
+            Get-Content "../results/wpf-$case.txt"
+          }
+      - name: Launch WinUI 10.1.19 and capture the notification from each open attempt
+        working-directory: winui
+        run: |
+          $file = 'src/DiscImageStudio.WinUI/Validation/ScreenshotTour.cs'
+          $text = Get-Content $file -Raw
+          $at = $text.IndexOf('            string media = Path.Combine(directory, "media");')
+          if ($at -lt 0) {throw 'unexpected tour source'}
+          $fixture = @'
+                      if (Environment.GetEnvironmentVariable("DIS_READER_PROBE") is { } target)
+                      {
+                          _ = ProjectJsonStore.Load(@"C:\Probe\legacy.discproj");
+                          foreach (string name in new[] { "current","versionOnly","proposed","topLevel5","damaged" })
+                          {
+                              string path = @"C:\Probe\" + name + ".discproj";
+                              await window.Shell.OpenProjectFromAsync(path);
+                              await Task.Delay(900);
+                              var toast = window.Shell.Toasts.Single(t => t.Message.Contains(path));
+                              File.WriteAllText(Path.Combine(target, "winui-" + name + ".txt"), toast.Title + "\n" + toast.Message);
+                              await CaptureAsync(window, Path.Combine(target, "winui-" + name + ".png"));
+                              toast.Close();
+                              await Task.Delay(600);
+                          }
+                          Write(directory, true, null, shots);
+                          return;
+                      }
+          '@
+          $text.Insert($at, $fixture + [Environment]::NewLine) | Set-Content $file
+          git diff --exit-code -- src/DiscImageStudio.Core src/DiscImageStudio.App src/DiscImageStudio.WinUI/Pages
+          if ($LASTEXITCODE) {throw 'the reader or UI changed'}
+          dotnet publish src/DiscImageStudio.WinUI -c Release -r win-x64 --self-contained true -p:NuGetAudit=false -o out/app
+          if ($LASTEXITCODE) {throw 'WinUI publish failed'}
+          $installer = Join-Path $PWD 'out/runtime.exe'
+          Invoke-WebRequest 'https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe' -OutFile $installer
+          $signature = Get-AuthenticodeSignature $installer
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'unexpected runtime installer signature' }
+          & $installer --quiet
+          $env:DIS_READER_PROBE = (Resolve-Path ../results).Path
+          $tour = Join-Path $PWD 'out/tour'
+          New-Item -ItemType Directory -Force $tour | Out-Null
+          '{"schemaVersion":1,"theme":"dark","language":"zh-CN"}' | Set-Content out/tour/settings.json -Encoding utf8
+          $run = Start-Process (Resolve-Path out/app/DiscImageStudio.WinUI.exe) -ArgumentList '--ui-tour', $tour -PassThru
+          if (!$run.WaitForExit(120000)) { $run.Kill(); throw 'WinUI timed out' }
+          Get-Content out/tour/tour.json
+          if ((Get-Content out/tour/tour.json -Raw | ConvertFrom-Json).result -ne 'passed') { throw 'WinUI failed' }
+      - name: Compare errors and verify rejected files are untouched
+        run: |
+          foreach ($case in 'current','versionOnly','proposed','topLevel5','damaged') {
+            $wpf = Get-Content "results/wpf-$case.txt" -Raw
+            $winui = Get-Content "results/winui-$case.txt" -Raw
+            $winui
+            if ($wpf -ne $winui) {throw "different messages for $case"}
+            if ($case -in 'current','versionOnly' -and $wpf -notmatch 'imageId') {throw 'nested error not reproduced'}
+            if ($case -in 'proposed','topLevel5' -and ($wpf -notmatch '不支持 schemaVersion=' -or $wpf -match '格式有误')) {throw 'no version diagnostic'}
+            if ($case -eq 'damaged' -and $wpf -notmatch '格式有误') {throw 'damage misclassified'}
+          }
+          Get-FileHash C:/Probe/* | Select-Object Path,Hash | ConvertTo-Json | Set-Content results/after.json
+          if ((Get-FileHash results/before.json).Hash -ne (Get-FileHash results/after.json).Hash) {throw 'input modified'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reader-probe
+          path: |
+            results/
+            winui/out/tour/*.json
+            winui/out/tour/*.log
