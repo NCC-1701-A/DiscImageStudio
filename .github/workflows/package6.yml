@@ -1,0 +1,71 @@
+name: Build and stage Windows setup programs
+on:
+  push:
+    branches: [codex/installer-validation-1213]
+    paths: ['.github/workflows/package6.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  wpf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch only the verified WPF installer from the unpublished staging draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file=DiscImageStudio-11.1.9-WPF-win-x64-Setup.exe
+          gh api repos/NCC-1701-A/DiscImageStudio/releases/assets/874159110 -H 'Accept: application/octet-stream' > "$file"
+          echo "12b4492f4a08ca6d0c3d1d54bf470650af7094ba19280b8d76c87f1e78d3584e  $file" | sha256sum -c -
+          sha256sum "$file" > "$file.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WPF-Setup-11.1.9
+          path: DiscImageStudio-11.1.9-WPF-win-x64-Setup.exe*
+          compression-level: 0
+  winui:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Verify and extract the tested WinUI distribution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/NCC-1701-A/DiscImageStudio/actions/artifacts/16669765178/zip > app.zip
+          if ($LASTEXITCODE -or (Get-FileHash app.zip).Hash -ne 'bb699fb516086d6bbd91d6cc83cbd770344a079f63a1ab2179086e32542f5f64') { throw 'WinUI artifact mismatch' }
+          Expand-Archive app.zip out/app
+          if ((Get-Item out/app/DiscImageStudio.WinUI.exe).VersionInfo.FileVersion -ne '10.1.20.0') { throw 'Wrong payload version' }
+      - name: Build uninstaller, MSI and setup window
+        run: |
+          $version = '10.1.20'
+          $product = '{08AAF154-965A-469F-964D-A14F530BC57F}'
+          ./packaging/winui/build-launcher.ps1 -Kind Uninstall -Version $version -Output out/app/DiscImageStudio.WinUI.Uninstall.exe
+          dotnet tool install --global wix --version 5.0.2
+          if ($LASTEXITCODE) {throw 'wix installation failed'}
+          wix extension add --global WixToolset.UI.wixext/5.0.2
+          if ($LASTEXITCODE) {throw 'wix UI extension failed'}
+          New-Item -ItemType Directory -Force out/msi,out/setup | Out-Null
+          $sizeKB = [int]((Get-ChildItem out/app -Recurse -File | Measure-Object Length -Sum).Sum / 1KB)
+          $msi = "out/msi/DiscImageStudio-WinUI-$version-x64.msi"
+          wix build packaging/winui/DiscImageStudio.WinUI.wxs -ext WixToolset.UI.wixext -arch x64 -d "AppDir=$((Resolve-Path out/app).Path)" -d EstimatedSizeKB=$sizeKB -d Version=$version -d "ProductCode=$product" -o $msi
+          if ($LASTEXITCODE -or (Get-Item $msi).Length -lt 20MB) { throw 'MSI failed' }
+          $name = "DiscImageStudio-WinUI-$version-x64-Setup.exe"
+          $file = "out/setup/$name"
+          ./packaging/winui/build-launcher.ps1 -Kind Setup -Version $version -ProductCode $product -Msi $msi -Output $file
+          if ((Get-Item $file).VersionInfo.FileVersion -ne "$version.0") {throw 'Incorrect setup version'}
+          (Get-FileHash $file).Hash.ToLowerInvariant()+"  $name" | Set-Content "$file.sha256" -Encoding ascii
+          Get-Content "$file.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WinUI-Setup-10.1.20
+          path: out/setup/
+          compression-level: 0
