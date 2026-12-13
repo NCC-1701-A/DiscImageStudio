@@ -7,7 +7,26 @@ permissions:
   actions: read
   contents: read
 jobs:
+  corrected-wpf:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Read the corrected WPF setup from the unpublished draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file=DiscImageStudio-11.1.9-WPF-win-x64-Setup.exe
+          gh api repos/NCC-1701-A/DiscImageStudio/releases/assets/874188043 -H 'Accept: application/octet-stream' > "$file"
+          echo "2c552e8cb0a5dfb5f050ff532938505fa5e6a3c73f9a59faf238d75fd586fd3d  $file" | sha256sum -c -
+          sha256sum "$file" > "$file.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WPF-Setup-11.1.9-fixed
+          path: DiscImageStudio-11.1.9-WPF-win-x64-Setup.exe*
+          compression-level: 0
   lifecycle:
+    needs: corrected-wpf
     strategy:
       fail-fast: false
       matrix:
@@ -29,6 +48,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v4
+        if: matrix.edition == 'WPF'
+        with:
+          name: WPF-Setup-11.1.9-fixed
+          path: setup
+      - uses: actions/download-artifact@v4
+        if: matrix.edition == 'WinUI'
         with:
           name: ${{ matrix.edition }}-Setup-${{ matrix.version }}
           run-id: 49099348905
@@ -65,9 +90,11 @@ jobs:
       - name: Summarize MSI activity
         if: always()
         run: |
-          Get-ChildItem $env:TEMP -Filter 'DiscImageStudio*.log' | ForEach-Object {
+          $logs = @(Get-ChildItem $env:TEMP -Filter 'DiscImageStudio*.log')
+          if (Test-Path "$env:LOCALAPPDATA/DiscImageStudio/SetupLogs") { $logs += Get-ChildItem "$env:LOCALAPPDATA/DiscImageStudio/SetupLogs" -Filter '*.log' }
+          $logs | ForEach-Object {
             $_.Name
-            Select-String -LiteralPath $_.FullName -Pattern 'MainEngineThread is returning|Product: .* -- |Return value 3' | ForEach-Object Line
+            Select-String -LiteralPath $_.FullName -Pattern 'MainEngineThread is returning|Product: .* -- |Return value 3|Component: c_fExe;|File: .*DiscImageStudio.exe;' | ForEach-Object Line
           } | Tee-Object -FilePath proof/msi.txt
           Get-Content proof/result.txt -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@v4
