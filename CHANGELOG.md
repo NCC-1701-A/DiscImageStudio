@@ -4,6 +4,11 @@
 
 This fork's versions start at 10.0.1; entries for 1.6.0 and earlier come from upstream. The WinUI edition (10.1.x) is recorded on the `winui/10.1` branch.
 
+## [11.1.9] - 未发布 / Unreleased
+
+- 保存工程时内嵌设计图片。可读取格式 1–5，新版带图工程使用格式 6。遇到更新的格式时提示升级软件。
+- Projects now include original artwork. Formats 1–5 remain readable. Projects with embedded images use format 6. Newer formats prompt an app update.
+
 ## [11.1.8] - 2026-12-01
 
 ### 中文
