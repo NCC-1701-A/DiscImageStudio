@@ -88,6 +88,9 @@ function Invoke-Wizard([string]$file,[string]$stage,[bool]$remove) {
         }
     } until ($button -or (Get-Date) -gt $deadline)
     if (!$button) { throw "$stage could not find $buttonId in $processName" }
+    # The UI process can be a relocated child. Retain a real process handle before closing it.
+    $proc = [Diagnostics.Process]::GetProcessById($proc.Id)
+    [void]$proc.Handle
     if ($remove) {
         $keep = Find-Control $window 'KeepData'
         if (!$keep.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) {throw 'Keep data not selected'}
@@ -117,6 +120,7 @@ function Invoke-Wizard([string]$file,[string]$stage,[bool]$remove) {
     $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     if (!$proc.WaitForExit(30000)) {throw "$stage did not exit"}
     if ($proc.ExitCode -ne 0) {throw "$stage exit $($proc.ExitCode)"}
+    Record-Result "$stage exit $($proc.ExitCode)"
 }
 function Confirm-Project {
     if ((Get-FileHash $project).Hash -ne $original) {throw 'Project changed'}
