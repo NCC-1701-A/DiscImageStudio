@@ -178,8 +178,11 @@ def main():
          f"UPDATE `Property` SET `Value`='{PRODUCT}' WHERE `Property`='ProductCode'"])
     run([native / "msibuild", msi, "-q",
          f"UPDATE `Property` SET `Value`='{MSI_VERSION}' WHERE `Property`='ProductVersion'"])
+    # CostFinalize sees the installed, versioned app before RemoveExistingProducts.
+    # Leaving the new EXE unversioned can skip its copy, then remove the old EXE.
+    versioned_files = {"fExe", "fUninst"}
     for entry in ["fExe", "fLicense", "fNotices", "fUninst"]:
-        version = f",`Version`='{FILE_VERSION}'" if entry == "fUninst" else ""
+        version = f",`Version`='{FILE_VERSION}'" if entry in versioned_files else ""
         run([native / "msibuild", msi, "-q",
              f"UPDATE `File` SET `FileSize`={(files / entry).stat().st_size}{version} WHERE `File`='{entry}'"])
 
@@ -352,6 +355,9 @@ def main():
         if filename == "fCachePlaceholder":
             require(digest(verify_files / filename) == digest(old_files / filename),
                     f"Preserved file changed: {filename}")
+    file_versions = {row[0]: row[4] for row in table(embedded_msi, "File")[1]}
+    for entry in versioned_files:
+        require(file_versions.get(entry) == FILE_VERSION, f"Wrong MSI File.Version for {entry}.")
     for row in table(embedded_msi, "File")[1]:
         require(int(row[3]) == (verify_files / row[0]).stat().st_size, f"Wrong FileSize: {row[0]}")
     for row in table(embedded_msi, "MsiFileHash")[1]:
