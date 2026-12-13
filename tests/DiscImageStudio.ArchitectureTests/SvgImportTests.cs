@@ -279,8 +279,6 @@ internal static class SvgImportTests
                 string projPath = Path.Combine(root, "svg-test.discproj");
                 ProjectJsonStore.Save(projPath, document);
                 File.Delete(svgPath);
-                if (Environment.GetEnvironmentVariable("DIS_PORTABLE_TEST_DIR") is { } share)
-                    File.Copy(projPath, Path.Combine(share, "from-wpf.discproj"), true);
                 loadedDocument = ProjectJsonStore.Load(projPath);
             });
 
