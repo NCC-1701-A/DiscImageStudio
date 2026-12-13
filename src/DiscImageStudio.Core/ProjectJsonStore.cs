@@ -31,8 +31,7 @@ public sealed record ProjectLayer(
     double RotationDeg,
     double Scale)
 {
-    // Only the reference travels with the layer on disk. Decoding never needs to
-    // recreate the sender's directory or write a temporary file.
+    // Used in memory and to read schema 5. Schema 6 writes the reference at the root.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ImageId { get; init; }
 
@@ -98,7 +97,8 @@ public sealed record ProjectCdExtraSettings(bool Enabled, IReadOnlyList<ProjectM
 }
 
 /// <summary>The on-disk project (.discproj): everything needed to reopen a disc design and
-/// regenerate its outputs. Legacy layers reference a path; schema 5 embeds design images.
+/// regenerate its outputs. Schema 5 introduced embedded images. Schema 6 keeps the
+/// layer shape readable by older apps so they reach their version check.
 /// <see cref="Tone"/> is null for files written before tone mapping existed; those projects
 /// keep the original hard-threshold output until their tone slider is touched.
 /// Schema 1 held CD/DVD only; schema 2 adds <see cref="BluRay"/> and reads schema 1 by
@@ -124,6 +124,9 @@ public sealed record ProjectDocument(
     public const string CdFamily = "cd";
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string, byte[]>? Images { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, string>? LayerImages { get; init; }
 
     public const string DvdFamily = "dvd";
     public const string BluRayFamily = "bd";
@@ -183,17 +186,15 @@ public static class ProjectJsonStore
     /// track title/performer); builds before 11.0.0 report the version instead of failing
     /// on the unknown members. Without CD-TEXT a project keeps its earlier version.</summary>
     public const int CdTextSchemaVersion = 4;
-    public const int EmbeddedImagesSchemaVersion = 5;
+    private const int InlineImageIdSchemaVersion = 5;
+    public const int EmbeddedImagesSchemaVersion = 6;
 
-    /// <summary>The version a file with this content is written as, which is also the lowest
-    /// version a file with this content may declare: the schema version states the newest
-    /// feature the document uses, not the newest format the writer knows. Saving and loading
-    /// both go through this one rule. In memory the version is not kept; a loaded document
-    /// always carries <see cref="CurrentSchemaVersion"/>.</summary>
+    /// <summary>The version to write for this content. Reading also accepts the older
+    /// embedded format. In memory the version is normalized to <see cref="CurrentSchemaVersion"/>.</summary>
     public static int RequiredSchemaVersion(ProjectDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        if (document.Images is not null || document.Layers?.Any(layer =>
+        if (document.LayerImages is not null || document.Images is not null || document.Layers?.Any(layer =>
                 layer?.ImageBytes is not null || layer?.ImageId is not null) == true)
             return EmbeddedImagesSchemaVersion;
         // The block is present in the file even while the mode is switched off, and builds
@@ -212,6 +213,7 @@ public static class ProjectJsonStore
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
+        AllowDuplicateProperties = false,
         AllowTrailingCommas = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         PropertyNameCaseInsensitive = true,
@@ -219,6 +221,14 @@ public static class ProjectJsonStore
         ReadCommentHandling = JsonCommentHandling.Skip,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         WriteIndented = true,
+    };
+
+    // Skip unknown values without binding future layer types or decoding image data.
+    // Reading only the header model still verifies JSON syntax, even for a newer file.
+    private sealed record ProjectHeader(int SchemaVersion);
+    private static readonly JsonSerializerOptions HeaderOptions = new(JsonOptions)
+    {
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip,
     };
 
     public static string GetDefaultProjectsDirectory()
@@ -250,6 +260,7 @@ public static class ProjectJsonStore
         // Legacy extension members (the removed imageProcessing section) are accepted on load
         // but never written back: saving is what migrates an old file to the current schema.
         Dictionary<string, byte[]> images = new(StringComparer.Ordinal);
+        Dictionary<string, string> layerImages = new(StringComparer.Ordinal);
         ProjectLayer[] layers = document.Layers.Select(layer =>
         {
             if (layer.ImageBytes is not { } bytes)
@@ -260,14 +271,16 @@ public static class ProjectJsonStore
             if (bytes.Length == 0) throw InvalidImage(layer.Name);
             string id = Convert.ToHexString(SHA256.HashData(bytes));
             images.TryAdd(id, bytes);
-            return layer with { ImageId = id, ImagePath = Path.GetFileName(layer.ImagePath) };
+            layerImages.Add(layer.Id, id);
+            return layer with { ImageId = null, ImagePath = Path.GetFileName(layer.ImagePath) };
         }).ToArray();
-        if (images.Count > 0 && layers.Any(layer => layer.ImageId is null))
-            throw InvalidImage(layers.First(layer => layer.ImageId is null).Name);
+        if (images.Count > 0 && layers.Length != layerImages.Count)
+            throw InvalidImage(layers.First(layer => layer.ImageBytes is null).Name);
         ProjectDocument clean = document with
         {
             Layers = layers,
             Images = images.Count == 0 ? null : images,
+            LayerImages = layerImages.Count == 0 ? null : layerImages,
             SchemaVersion = RequiredSchemaVersion(document),
             Outputs = document.Outputs.DvdReadCompatibilityMode == DvdReadCompatibilityModes.Current
                 ? document.Outputs with { DvdReadCompatibilityMode = null }
@@ -298,10 +311,17 @@ public static class ProjectJsonStore
         }
     }
 
+    private static void CheckForNewerVersion(int version)
+    {
+        if (version > EmbeddedImagesSchemaVersion)
+            throw DiagnosticMessage.InvalidData($"此工程由较新版本的 Disc Image Studio 保存，当前版本无法打开。请升级软件后重试。");
+    }
+
     public static void Validate(ProjectDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        if (document.SchemaVersion is not (LegacySchemaVersion or CurrentSchemaVersion or CdExtraSchemaVersion or CdTextSchemaVersion or EmbeddedImagesSchemaVersion))
+        CheckForNewerVersion(document.SchemaVersion);
+        if (document.SchemaVersion < LegacySchemaVersion)
         {
             throw DiagnosticMessage.InvalidData(
                 $"不支持 schemaVersion={document.SchemaVersion}；当前支持 {LegacySchemaVersion} 到 {EmbeddedImagesSchemaVersion}。");
@@ -572,24 +592,34 @@ public static class ProjectJsonStore
 
     private static ProjectDocument RestoreImages(ProjectDocument document)
     {
+        bool inline = document.SchemaVersion == InlineImageIdSchemaVersion;
+        if (document.Layers.Count == 0 || document.Images is null
+            || (inline ? document.LayerImages is not null : document.LayerImages?.Count != document.Layers.Count))
+            throw InvalidImage(document.Name);
+
         // Check each unique asset once, including when many layers use the same picture.
         HashSet<string> verified = new(StringComparer.Ordinal);
         ProjectLayer[] layers = document.Layers.Select(layer =>
         {
-            if (layer.ImageId is not { } id || document.Images is null
+            if (!inline && layer.ImageId is not null) throw InvalidImage(layer.Name);
+            string? id = inline ? layer.ImageId : document.LayerImages!.GetValueOrDefault(layer.Id);
+            if (id is null
                 || !document.Images.TryGetValue(id, out byte[]? bytes) || bytes is not { Length: > 0 }
                 || (verified.Add(id) && Convert.ToHexString(SHA256.HashData(bytes)) != id))
                 throw InvalidImage(layer.Name);
-            return layer with { ImageBytes = bytes };
+            return layer with { ImageId = id, ImageBytes = bytes };
         }).ToArray();
-        if (verified.Count != document.Images?.Count) throw InvalidImage(document.Name);
-        return document with { Layers = layers, Images = null };
+        if (verified.Count != document.Images.Count) throw InvalidImage(document.Name);
+        return document with { Layers = layers, Images = null, LayerImages = null };
     }
 
     private static ProjectDocument Deserialize(Stream stream, string sourceName)
     {
         try
         {
+            ProjectHeader? header = JsonSerializer.Deserialize<ProjectHeader>(stream, HeaderOptions);
+            if (header is not null) CheckForNewerVersion(header.SchemaVersion);
+            stream.Position = 0;
             ProjectDocument? document = JsonSerializer.Deserialize<ProjectDocument>(stream, JsonOptions);
             if (document is null)
             {
@@ -599,13 +629,15 @@ public static class ProjectJsonStore
             Validate(document);
             // Schema 1 is the accepted older form of schema 2. A file that uses a newer
             // feature than the version it declares is refused.
-            int required = RequiredSchemaVersion(document);
-            if (required > CurrentSchemaVersion && document.SchemaVersion < required)
+            if (document.SchemaVersion is InlineImageIdSchemaVersion or EmbeddedImagesSchemaVersion)
+                document = RestoreImages(document);
+            else
             {
-                throw DiagnosticMessage.InvalidData($"工程内容需要 schemaVersion {required}。");
+                int required = RequiredSchemaVersion(document);
+                if (required > CurrentSchemaVersion && document.SchemaVersion < required)
+                    throw DiagnosticMessage.InvalidData($"工程内容需要 schemaVersion {required}。");
             }
 
-            if (required == EmbeddedImagesSchemaVersion) document = RestoreImages(document);
             // Saving chooses the lowest schema that can carry the current content.
             return document.SchemaVersion == CurrentSchemaVersion
                 ? document

@@ -4,6 +4,11 @@
 
 This fork's versions start at 10.0.1; entries for 1.6.0 and earlier come from upstream. The WinUI edition (10.1.x) has its own section below.
 
+## WinUI [10.1.20] - 未发布 / Unreleased
+
+- 保存工程时内嵌设计图片。可读取格式 1–5，新版带图工程使用格式 6。遇到更新的格式时提示升级软件。
+- Projects now include original artwork. Formats 1–5 remain readable. Projects with embedded images use format 6. Newer formats prompt an app update.
+
 ## WinUI [10.1.19] - 2026-12-01
 
 ### 中文
@@ -103,6 +108,11 @@ The WinUI 3 edition: 11.1.4 with only the UI rewritten. Features, settings, proj
 - Every page is ported: Home, Design, Export, Burn, Preview, Calibration, Settings (with Clean up), the project dialog, the CD Extra window with album lookup and history log, and the sidebar (Save, project header, drive card).
 - All origin-anchored motion from the WPF app is kept: settings grow out of the title-bar gear, drive details out of the drive card, cards rise in and sink out, the save trail runs around the project header.
 - 10.1.13: the sidebar slide runs on the compositor, so opening a project no longer stutters it; confirmations are the WPF card again (Cancel focused, red button for destructive actions); two- and three-option switches have their sliding thumb back; buttons grey out when their action is unavailable; recent-project cards show a looping trail while loading; toasts slide in and out from the right; the title bar shows the project name; help hints, preset cards and modals are keyboard reachable; closing the window or signing out asks about an unsaved project.
+
+## [11.1.9] - 未发布 / Unreleased
+
+- 保存工程时内嵌设计图片。可读取格式 1–5，新版带图工程使用格式 6。遇到更新的格式时提示升级软件。
+- Projects now include original artwork. Formats 1–5 remain readable. Projects with embedded images use format 6. Newer formats prompt an app update.
 
 ## [11.1.8] - 2026-12-01
 

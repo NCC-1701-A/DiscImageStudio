@@ -127,7 +127,9 @@ internal static class ImageDropTests
         string file = Path.Combine(root, "shared.discproj");
         ProjectJsonStore.Save(file, project);
         var json = JsonNode.Parse(File.ReadAllText(file))!;
-        Require((int)json["schemaVersion"]! == 5 && json["images"]!.AsObject().Count == 2,
+        Require((int)json["schemaVersion"]! == 6 && json["images"]!.AsObject().Count == 2
+            && json["layerImages"]!.AsObject().Count == 3
+            && json["layers"]!.AsArray().All(layer => !layer!.AsObject().ContainsKey("imageId")),
             "three layers store only two distinct originals");
         var loaded = ProjectJsonStore.Load(file);
         Require(loaded.Layers.All(layer => !Path.IsPathRooted(layer.ImagePath))
