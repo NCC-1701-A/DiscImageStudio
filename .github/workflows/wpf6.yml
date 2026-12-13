@@ -54,7 +54,14 @@ jobs:
                   string path = Path.Combine(root, "future.discproj");
                   File.WriteAllText(path, "{\"layers\":[{\"futureProperty\":true}],\"schemaVersion\":7}");
                   ShellViewModel shell = new(Dispatcher.CurrentDispatcher);
-                  shell.OpenProjectFromAsync(path).GetAwaiter().GetResult();
+                  var pending = shell.OpenProjectFromAsync(path);
+                  if (!pending.IsCompleted)
+                  {
+                      var frame = new DispatcherFrame();
+                      _ = pending.ContinueWith(_ => frame.Continue = false, System.Threading.Tasks.TaskScheduler.Default);
+                      Dispatcher.PushFrame(frame);
+                  }
+                  pending.GetAwaiter().GetResult();
                   var toast = shell.Toasts.Single();
                   if (!toast.Message.Contains("请升级软件后重试")) throw new InvalidDataException(toast.Message);
                   File.WriteAllText(Path.ChangeExtension(output, ".txt"), toast.Title + "\n" + toast.Message);
