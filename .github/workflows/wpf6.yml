@@ -1,0 +1,97 @@
+name: WPF project migration
+on:
+  push:
+    branches: [codex/wpf-images-v6-1213]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  exchange:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable-evidence
+          run-id: 49029901851
+          github-token: ${{ github.token }}
+          path: input
+      - name: WPF migration and notification
+        run: |
+          $file = 'tests/DiscImageStudio.ArchitectureTests/ToastRenderProbe.cs'
+          $text = Get-Content $file -Raw
+          $start = $text.IndexOf('        StackState state = new();')
+          $end = $text.IndexOf('        host.Measure(')
+          if ($start -lt 0 -or $end -le $start) {throw 'unexpected probe source'}
+          $fixture = @'
+                  DiscImageStudio.Localization.L.Initialize("zh-CN");
+                  string root = Path.GetDirectoryName(output)!;
+                  foreach (string name in new[] { "from-winui.discproj", "from-wpf.discproj" })
+                  {
+                      string oldPath = Path.Combine(root,"..","input","share",name);
+                      string copy = Path.Combine(root,name);
+                      var original = File.ReadAllBytes(oldPath);
+                      var doc = DiscImageStudio.Core.ProjectJsonStore.Load(oldPath);
+                      DiscImageStudio.Core.ProjectJsonStore.Save(copy, doc);
+                      var reloaded = DiscImageStudio.Core.ProjectJsonStore.Load(copy);
+                      if (doc.Layers.Count != 1 || reloaded.Layers.Count != 1
+                          || !original.SequenceEqual(File.ReadAllBytes(oldPath))
+                          || !doc.Layers[0].ImageBytes!.SequenceEqual(reloaded.Layers[0].ImageBytes!)
+                          || doc.Layers[0] with { ImageBytes = null } != reloaded.Layers[0] with { ImageBytes = null })
+                          throw new InvalidDataException(name);
+                  }
+                  string path = Path.Combine(root, "future.discproj");
+                  File.WriteAllText(path, "{\"layers\":[{\"futureProperty\":true}],\"schemaVersion\":7}");
+                  ShellViewModel shell = new(Dispatcher.CurrentDispatcher);
+                  shell.OpenProjectFromAsync(path).GetAwaiter().GetResult();
+                  var toast = shell.Toasts.Single();
+                  if (!toast.Message.Contains("请升级软件后重试")) throw new InvalidDataException(toast.Message);
+                  File.WriteAllText(Path.ChangeExtension(output, ".txt"), toast.Title + "\n" + toast.Message);
+                  host.DataContext = shell;
+          '@
+          $text.Substring(0,$start) + $fixture + [Environment]::NewLine + $text.Substring($end) | Set-Content $file
+          git diff --exit-code -- src
+          if ($LASTEXITCODE) {throw "WPF product source changed"}
+          $test = 'tests/DiscImageStudio.ArchitectureTests'
+          New-Item -ItemType Directory -Force proof | Out-Null
+          dotnet run --project $test -c Release -p:NuGetAudit=false -- --test-image-drop
+          if ($LASTEXITCODE) {throw 'image suite failed'}
+          dotnet run --project $test -c Release --no-build -- --render-toast (Join-Path $PWD 'proof/wpf-future.png')
+          if ($LASTEXITCODE) {throw 'migration failed'}
+          Get-Content proof/wpf-future.txt
+      - name: Publish and render both migrated projects
+        run: |
+          dotnet publish src/DiscImageStudio.App -c Release -r win-x64 --self-contained true -p:NuGetAudit=false -p:EnableCompressionInSingleFile=true -o out/wpf
+          if ($LASTEXITCODE) {throw 'publish failed'}
+          $exe = Get-Item out/wpf/DiscImageStudio.exe
+          if ($exe.VersionInfo.FileVersion -ne '11.1.9.0') {throw 'incorrect version'}
+          foreach ($source in 'from-wpf','from-winui') {
+            $inputDoc = Get-Content "input/share/$source.discproj" -Raw | ConvertFrom-Json
+            $project = (Resolve-Path "proof/$source.discproj").Path
+            $outputDoc = Get-Content $project -Raw | ConvertFrom-Json
+            if ($inputDoc.schemaVersion -ne 5 -or $outputDoc.schemaVersion -ne 6 -or $outputDoc.layers[0].imageId) {throw 'bad migration'}
+            $image = Join-Path $PWD "proof/$source.png"
+            $run = Start-Process $exe.FullName -ArgumentList 'ui-snapshot','--output',$image,'--tab','1','--project',$project,'--width','1024','--height','768','--theme','dark','--language','zh-CN' -PassThru
+            if (!$run.WaitForExit(120000)) { $run.Kill(); throw 'snapshot timed out' }
+            if ($run.ExitCode -ne 0 -or !(Test-Path $image)) { throw 'WPF failed' }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: migration-proof
+          path: proof/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WPF-11.1.9
+          path: out/wpf/
