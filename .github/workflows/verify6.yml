@@ -1,0 +1,77 @@
+name: Install upgrade and remove desktop releases
+on:
+  push:
+    branches: [codex/installer-validation-1213]
+    paths: ['.github/workflows/verify6.yml', 'packaging/lifecycle6.ps1']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  lifecycle:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - edition: WPF
+            version: '11.1.9'
+            old: '11.1.8'
+            oldfile: DiscImageStudio-11.1.8-Setup.exe
+            hash: e54de34456777c64066cbf1b7ec4c6cb4ad68742ea9b8a952f87cae1dd01cb36
+          - edition: WinUI
+            version: '10.1.20'
+            old: '10.1.19'
+            oldfile: DiscImageStudio-WinUI-10.1.19-x64-Setup.exe
+            hash: 7e4e057c9c54eb48ff5bc015a0792487d19657cd318807f63ef03cfdc7e554ed
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.edition }}-Setup-${{ matrix.version }}
+          run-id: 49099348905
+          github-token: ${{ github.token }}
+          path: setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable-evidence
+          run-id: 49097448298
+          github-token: ${{ github.token }}
+          path: input
+      - name: Verify setup identity and fetch previous published installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force proof,old | Out-Null
+          $file = Get-Item setup/*.exe
+          if ($file.VersionInfo.FileVersion -ne '${{ matrix.version }}.0') {throw 'wrong setup version'}
+          if ((Get-FileHash $file.FullName).Hash -ne ((Get-Content setup/*.sha256) -split ' ')[0]) {throw 'setup digest mismatch'}
+          gh release download v${{ matrix.old }} --pattern '${{ matrix.oldfile }}' --dir old
+          if ($LASTEXITCODE -or (Get-FileHash old/*.exe).Hash -ne '${{ matrix.hash }}') {throw 'wrong previous release'}
+          Get-FileHash setup/*.exe,old/*.exe | Select-Object Hash,Path | ConvertTo-Json | Set-Content proof/setups.json
+      - name: Install Microsoft Windows App Runtime 2.7
+        if: matrix.edition == 'WinUI'
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP 'runtime.exe'
+          Invoke-WebRequest 'https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe' -OutFile $file
+          $sig = Get-AuthenticodeSignature $file
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {throw 'Unexpected Microsoft runtime signature'}
+          & $file --quiet
+      - name: Exercise setup and uninstall windows, installed app and upgrade
+        shell: powershell
+        run: ./packaging/lifecycle6.ps1 -Edition ${{ matrix.edition }}
+      - name: Summarize MSI activity
+        if: always()
+        run: |
+          Get-ChildItem $env:TEMP -Filter 'DiscImageStudio*.log' | ForEach-Object {
+            $_.Name
+            Select-String -LiteralPath $_.FullName -Pattern 'MainEngineThread is returning|Product: .* -- |Return value 3' | ForEach-Object Line
+          } | Tee-Object -FilePath proof/msi.txt
+          Get-Content proof/result.txt -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.edition }}-install-checks
+          path: proof/
