@@ -1,4 +1,4 @@
-param([ValidateSet('WPF','WinUI')][string]$Edition)
+param([ValidateSet('WPF','WinUI')][string]$Edition, [string]$Phase)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase, System.Drawing
 Add-Type -TypeDefinition @'
@@ -42,8 +42,8 @@ $old = (Get-ChildItem "old/*$previous*Setup.exe").FullName
 $projectdir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'DiscImageStudio Projects'
 New-Item -ItemType Directory -Force $projectdir | Out-Null
 $project = Join-Path $projectdir 'Validation.discproj'
-Copy-Item -LiteralPath 'input/share/from-wpf.discproj' -Destination $project
-$original = (Get-FileHash $project).Hash
+if ($Phase -eq 'Clean') { Copy-Item -LiteralPath 'input/share/from-wpf.discproj' -Destination $project }
+$original = (Get-FileHash 'input/share/from-wpf.discproj').Hash
 function Record-Result([string]$line) {
     Write-Host $line
     Add-Content -Path "$proof/result.txt" -Value $line -Encoding UTF8
@@ -113,6 +113,7 @@ function Invoke-Wizard([string]$file,[string]$stage,[bool]$remove) {
         if ($button.Current.IsEnabled -and $button.Current.Name -eq 'Finish') {break}
         if ($button.Current.IsEnabled -and (Get-Date) -gt $deadline.AddSeconds(-135)) {break}
     } until ((Get-Date) -gt $deadline)
+    Start-Sleep -Milliseconds 800
     Save-Window $window "$stage-end"
     $status = Find-Control $window 'Status'
     Record-Result "$stage $($button.Current.Name) $($status.Current.Name)"
@@ -167,18 +168,28 @@ function Confirm-Removed([string]$stage) {
     Confirm-Project
     Record-Result "$stage MSI, files, Apps entry and shortcuts absent; project unchanged"
 }
+if ($Phase -eq 'Clean') {
 Record-Result "$Edition $version $((Get-FileHash $setup).Hash) project $original"
 Confirm-Removed 'initial'
 Invoke-Wizard $setup 'clean' $false
 Confirm-Installed $version 'clean'
+}
+if ($Phase -eq 'RemoveClean') {
 Invoke-Wizard (Get-ItemProperty $reg).UninstallString.Trim('"') 'uninstall-clean' $true
 Confirm-Removed 'uninstall-clean'
+}
+if ($Phase -eq 'Previous') {
 Invoke-Wizard $old 'previous' $false
 Confirm-Installed $previous 'previous'
+}
+if ($Phase -eq 'Upgrade') {
 $previousProduct = @(Get-ProductCodes)[0]
 Invoke-Wizard $setup 'upgrade' $false
 Confirm-Installed $version 'upgrade'
 if ($previousProduct -eq $code -or (Test-Path "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$previousProduct")) {throw 'Previous version still registered'}
+}
+if ($Phase -eq 'RemoveUpgrade') {
 Invoke-Wizard (Get-ItemProperty $reg).UninstallString.Trim('"') 'uninstall-upgrade' $true
 Confirm-Removed 'uninstall-upgrade'
 Record-Result "PASS $previous to $version"
+}

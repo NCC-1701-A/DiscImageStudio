@@ -7,26 +7,8 @@ permissions:
   actions: read
   contents: read
 jobs:
-  corrected-wpf:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Read the corrected WPF setup from the unpublished draft
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          file=DiscImageStudio-11.1.9-WPF-win-x64-Setup.exe
-          gh api repos/NCC-1701-A/DiscImageStudio/releases/assets/874188043 -H 'Accept: application/octet-stream' > "$file"
-          echo "2c552e8cb0a5dfb5f050ff532938505fa5e6a3c73f9a59faf238d75fd586fd3d  $file" | sha256sum -c -
-          sha256sum "$file" > "$file.sha256"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: WPF-Setup-11.1.9-fixed
-          path: DiscImageStudio-11.1.9-WPF-win-x64-Setup.exe*
-          compression-level: 0
   lifecycle:
-    needs: corrected-wpf
+    name: ${{ matrix.edition }} setup and upgrade
     strategy:
       fail-fast: false
       matrix:
@@ -42,7 +24,7 @@ jobs:
             oldfile: DiscImageStudio-WinUI-10.1.19-x64-Setup.exe
             hash: 7e4e057c9c54eb48ff5bc015a0792487d19657cd318807f63ef03cfdc7e554ed
     runs-on: windows-latest
-    timeout-minutes: 18
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,6 +33,8 @@ jobs:
         if: matrix.edition == 'WPF'
         with:
           name: WPF-Setup-11.1.9-fixed
+          run-id: 49100182277
+          github-token: ${{ github.token }}
           path: setup
       - uses: actions/download-artifact@v4
         if: matrix.edition == 'WinUI'
@@ -84,9 +68,21 @@ jobs:
           $sig = Get-AuthenticodeSignature $file
           if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {throw 'Unexpected Microsoft runtime signature'}
           & $file --quiet
-      - name: Exercise setup and uninstall windows, installed app and upgrade
+      - name: Clean install and launch
         shell: powershell
-        run: ./packaging/lifecycle6.ps1 -Edition ${{ matrix.edition }}
+        run: ./packaging/lifecycle6.ps1 -Edition ${{ matrix.edition }} -Phase Clean
+      - name: Uninstall and retain artwork
+        shell: powershell
+        run: ./packaging/lifecycle6.ps1 -Edition ${{ matrix.edition }} -Phase RemoveClean
+      - name: Install previous release
+        shell: powershell
+        run: ./packaging/lifecycle6.ps1 -Edition ${{ matrix.edition }} -Phase Previous
+      - name: Upgrade and launch from Program Files
+        shell: powershell
+        run: ./packaging/lifecycle6.ps1 -Edition ${{ matrix.edition }} -Phase Upgrade
+      - name: Uninstall after upgrade
+        shell: powershell
+        run: ./packaging/lifecycle6.ps1 -Edition ${{ matrix.edition }} -Phase RemoveUpgrade
       - name: Summarize MSI activity
         if: always()
         run: |
