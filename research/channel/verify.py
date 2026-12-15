@@ -149,7 +149,7 @@ def similarities(s,ref):
 pcm=(disk/'rgbk.pcm').read_bytes()
 summary=[]
 spec=[]
-prefixes=sorted(disk.glob('*.json'))
+prefixes=sorted(base.with_suffix('.json') for base in disk.glob('*.base'))  # exclude ISO sidecars
 require(len(prefixes)==4,'layout count')
 for path in prefixes:
     p=json.loads(path.read_text(encoding='utf-8-sig'))
