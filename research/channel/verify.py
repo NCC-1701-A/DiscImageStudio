@@ -206,4 +206,3 @@ for name,head,rows in [
     with (results/(name+'.csv')).open('w',newline='',encoding='utf8') as f:
         w=csv.writer(f);w.writerow(head);w.writerows(rows)
 print('24 data round trips, both ISO trees and first-session PCM verified. No physical drive.',flush=True)
-

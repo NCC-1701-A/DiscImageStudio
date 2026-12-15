@@ -360,4 +360,3 @@ int main(int argc,char** argv)try{
     cout<<n<<" "<<link.headers<<" "<<link.samples<<" "<<link.peak<<endl;
     return 0;
 }catch(const exception& e){cerr<<e.what()<<endl;return 1;}
-
