@@ -246,7 +246,7 @@ struct Track {int start,first,second;bool audio;};
 array<int,98> subcode(Track tr,int sector){
     int lba=tr.start+sector;
     bool pause=tr.audio && sector>=tr.first && sector<tr.second;
-    int track=tr.audio?(sector<tr.first?1:2):3;
+    int track=tr.audio?(tr.second==0||sector<tr.first?1:2):3;
     U q[12]={};q[0]=tr.audio?0x01:0x41;q[1]=bcd(track);q[2]=pause?0:1;
     msf(q+3,track==2?(pause?tr.second-sector-1:sector-tr.second):sector);
     msf(q+7,lba+150);
@@ -281,7 +281,7 @@ struct Channel {
         emit(c.bits,3);
         if(x<258) emit(efm[x],14);
     }
-    void transfer(int ctrl,const U* src,U* output,bool capture){
+    int transfer(int ctrl,const U* src,U* output,bool capture){
         cursor=0;emit(syncWord,24);state={1,true};
         symbol(ctrl);for(int j=0;j<32;j++) symbol(src[j]);symbol(258);
         check(cursor==588,"length");
@@ -300,14 +300,16 @@ struct Channel {
             } else run++;
             samples++;
         }
+        int recovered=-1;
         for(int j=0;j<33;j++){
             int word=0;for(int i=27+j*17;i<41+j*17;i++) word=(word<<1)|transitions[i];
             int v=reverseEFM[word];
-            if(!j) check(v==ctrl,"subcode"); else {
+            if(!j){check(v==ctrl,"subcode"); recovered=v;} else {
                 check(v>=0&&v<256,"invalid channel word");
                 output[j-1]=U(v);
             }
         }
+        return recovered;
     }
 };
 template<class F>void reject(F f){
@@ -343,8 +345,8 @@ int main(int argc,char** argv)try{
         auto words=subcode(tr,i);
         for(int f=0;f<98;f++){
             int pos=(i*98+f)*32;
-            link.transfer(words[f],&encoded[pos],&decoded[pos],i>=from&&i<from+count);
-            if(i<n&&f>=2) sub.push_back(U(words[f]));
+            int received=link.transfer(words[f],&encoded[pos],&decoded[pos],i>=from&&i<from+count);
+            if(i<n&&f>=2) sub.push_back(U(received));
         }
     }
     check(link.headers==(n+2)*98&&encoded==decoded,"channel roundtrip");

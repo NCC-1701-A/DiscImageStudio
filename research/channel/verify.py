@@ -178,31 +178,59 @@ for path in prefixes:
     log_ps('RGBK reference',0,target_ps)
     log_ps('original',0,mono_ps)
     print(path.stem,'uniform frames R G B K:',[int(m.sum()) for m in regions],flush=True)
-    for phase in range(0,24,4):
-        got,q,f2,waves,peak,frames=run(src,0,start,phase,offset,length)
+    # Compare on the same disc, keeping timing and every non-drawing byte. The
+    # column of a given input byte is displaced by phase in the F1 frame.
+    # Select its intended byte in the calibrated case. As a separate control,
+    # test a candidate blue texture invariant under all four-byte shifts.
+    raw=np.frombuffer(refdata,np.uint8).reshape(-1,2352)
+    original=src.read_bytes()
+    cooked=np.frombuffer(original,np.uint8).reshape(-1,2048)
+    lo,hi=first-start,end-start
+    query=raw[lo:hi,16:2064]
+    scramble=cooked[lo:hi]^query
+    require(np.all(scramble==scramble[0]),'scrambler must reset with each sector')
+    flat=raw.copy().reshape(-1,24)
+    blue=(flat==palette[2]).all(axis=1)
+    require(blue.any(),'blue swatch')
+    flat[blue]=0x26
+    invariant=flat.reshape(-1,2352)[lo:hi,16:2064]
+    hashes={}
+    for mode,phase in itertools.product(('direct','calibrated','blue-repeat'),range(0,24,4)):
+        if mode=='direct':
+            version=original
+        else:
+            sample=invariant if mode=='blue-repeat' else raw[lo:hi,16+phase:2064+phase]
+            version=original[:before]+(scramble^sample).tobytes()+original[after:]
+        if phase==0 and mode=='calibrated':
+            require(version==original,'zero displacement')
+        variant=disk/'variant.bin'
+        variant.write_bytes(version)
+        got,q,f2,waves,peak,frames=run(variant,0,start,phase,offset,length)
+        hashes[f'{mode}-{phase}']=sha(got)
         require(q0==q and got[:before]==baseline[:before] and got[after:]==baseline[after:] and
                 got[before:after]!=baseline[before:after],'protected area or Q changed')
         require(files(got,start,True,first,end)==expected,'Joliet mismatch')
         require(Counter(files(got,start,False,first,end).values())==Counter(expected.values()),'ISO mismatch')
         require(sha((disk/'music.bin').read_bytes())==sha(music) and text==(disk/'text.bin').read_bytes(),'first session changed')
         ps=spectra(waves,regions)
-        log_ps('Mode 1',phase,ps)
+        log_ps(mode,phase,ps)
         match=similarities(ps,target_ps)
         same=(f2[:,:20]==target[:,:20])
-        row=[path.stem,phase,len(got)//2048,frames,peak,round(float(same.mean()),6),
+        row=[path.stem,mode,phase,len(got)//2048,frames,peak,round(float(same.mean()),6),
              round(float(same.all(axis=1).mean()),6),*np.round(match.diagonal(),6),
-             ''.join('RGBK'[c] for c in match.argmax(axis=1))]
+             ''.join('RGBK'[c] for c in match.argmax(axis=1)),
+             *np.round(np.diag(match)-np.max(np.where(np.eye(4,dtype=bool),-1,match),axis=1),6)]
         summary.append(row)
         print('PASS',*row,flush=True)
-    manifest['cases'].append({**p,'id':path.stem,'track_sha256':sha(got),'q_sha256':q,
+    manifest['cases'].append({**p,'id':path.stem,'track_sha256':hashes,'q_sha256':q,
         'mono_nearest':''.join('RGBK'[c] for c in similarities(mono_ps,target_ps).argmax(axis=1)),
         'steady_frames':[int(m.sum()) for m in regions]})
-require(len(summary)==24,'matrix')
+require(len(summary)==72,'matrix')
 (results/'manifest.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False),encoding='utf8')
 for name,head,rows in [
-    ('matrix',['layout','phase','sectors','channel_frames_including_flush','peak_abs_DSV','prefix_symbol_fraction',
-               'prefix_frame_fraction','R_cos','G_cos','B_cos','K_cos','nearest'],summary),
+    ('matrix',['layout','mode','phase','sectors','channel_frames_including_flush','peak_abs_DSV','prefix_symbol_fraction',
+               'prefix_frame_fraction','R_cos','G_cos','B_cos','K_cos','nearest','R_margin','G_margin','B_margin','K_margin'],summary),
     ('spectrum',['layout','mode','phase','swatch',*range(79,140)],spec)]:
     with (results/(name+'.csv')).open('w',newline='',encoding='utf8') as f:
         w=csv.writer(f);w.writerow(head);w.writerows(rows)
-print('24 data round trips, both ISO trees and first-session PCM verified. No physical drive.',flush=True)
+print('72 data round trips, both ISO trees and first-session PCM verified. No physical drive.',flush=True)
