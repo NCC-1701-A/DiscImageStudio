@@ -109,6 +109,17 @@ internal static class NativeSmoke
             window.Shell.SelectWorkspace(Workspace.Export);
             await WaitAsync(() => window.ExportPage is { IsLoaded: true }, "the export page loads");
             checks.Add("the export page loads");
+            foreach (var family in new[] { DiscImageStudio.Core.OpticalDiscFamily.CompactDisc,
+                         DiscImageStudio.Core.OpticalDiscFamily.Dvd, DiscImageStudio.Core.OpticalDiscFamily.BluRay })
+                Require(Pages.Common.ColorArtworkControls.Illustration(family).Children.Count >= 7,
+                    $"the {family} lighting guide includes both diagrams");
+            window.Shell.State.CdUseRgbk = true;
+            Require(window.Shell.Export.IsCdRgbk && window.Shell.Export.ShowCdCue
+                && !window.Shell.Export.ShowCdAudioEncoding, "RGBK switches to a single WAV with optional CUE");
+            window.Shell.State.CdExtraEnabled = true;
+            Require(!window.Shell.State.CdUseRgbk && !window.Shell.Export.CanEditCdRgbkMode
+                && window.Shell.Export.ShowCdVolumeLabel, "CD Extra keeps its picture ISO and blocks audio RGBK");
+            window.Shell.State.CdExtraEnabled = false;
             Require(window.ExportPage!.Header.Children.Count == 2, "the export header carries the stage rail");
             await WaitAsync(() => window.SidebarShown, "the project sidebar slides in beside a workspace page");
             checks.Add("the project sidebar slides in beside a workspace page");

@@ -29,6 +29,15 @@ if (args is ["--test-wpf-startup"])
     return;
 }
 
+if (args is ["--test-media-identification"])
+{
+    MediaIdentificationTests.Run();
+    MediaSectorCountTests.Run();
+    BurnWriteSpeedSelectionTests.Run();
+    BluRayRewritableBurnTests.Run();
+    return;
+}
+
 if (args is ["--test-toast"])
 {
     ToastHostTests.Run();
@@ -119,6 +128,33 @@ if (args is ["--test-bdre"])
     BluRaySequentialBurnTests.Run();
     OpticalDriveProbeTests.Run();
     StreamBurnCapacityTests.Run();
+    return;
+}
+
+if (args is ["--test-bd-diffraction"])
+{
+    BluRayDiffractionTests.Run();
+    BluRaySidecarTests.Run();
+    ProjectStoreTests.TestBluRayRoundtrip();
+    return;
+}
+
+if (args is ["--test-cd-rgbk-project"])
+{
+    CdRgbkProjectTests.Run();
+    return;
+}
+
+if (args is ["--test-cd-rgbk-artwork", string cdRgbkComposite, string cdRgbkArtifacts, ..] && args.Length <= 4)
+{
+    ProjectStoreTests.TestCdRgbkRoundtrip();
+    CdRgbkArtworkParityTests.Run(cdRgbkComposite, cdRgbkArtifacts, args.Length == 4 ? args[3] : null);
+    return;
+}
+
+if (args is ["--test-dvd-rgbk-artwork", string rgbkComposite, string rgbkMeasurement])
+{
+    DvdRgbkArtworkParityTests.Run(rgbkComposite, rgbkMeasurement);
     return;
 }
 
@@ -251,6 +287,7 @@ MaximizedWindowBoundsTests.Run();
 WindowWorkAreaNativeTests.Run();
 BluRayModuleTests.Run();
 BluRayEncodingTests.Run();
+BluRayDiffractionTests.Run();
 BluRayPreviewTests.Run();
 BluRayImageMappingTests.Run();
 BluRayParallelGenerationTests.Run();
@@ -297,6 +334,7 @@ PresetApplicationTests.Run();
 CalibrationConfirmedFitTests.Run();
 ProjectStoreTests.Run();
 ProjectSessionTests.Run();
+CdRgbkProjectTests.Run();
 FilePlacementProjectTests.Run();
 OuterRingBleedTests.Run();
 FilePlacementPreviewTests.Run();
@@ -313,6 +351,7 @@ CdExtraUiTests.Run();
 CdDataImageTests.Run();
 VolumeLabelTests.Run();
 CdParallelDataTests.Run();
+MediaIdentificationTests.Run();
 CdDataBurnTests.Run();
 DvdRewritableOverwriteTests.Run();
 CdDataDaoWorkflowTests.Run();

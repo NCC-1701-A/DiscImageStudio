@@ -90,7 +90,7 @@ The CD Extra window (WinUI edition):
 
 ### Relation to upstream
 
-- **Based on:** upstream 1.7.0, plus the two-session CD Extra burning from upstream [PR #287](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/287). Quick erase for CD-RW, eject after burning, no-spare BD-RE and the new disc presets from 1.7.0 are all here.
+- **Based on:** upstream 1.8.0 (including experimental color artwork), plus the two-session CD Extra burning from upstream [PR #287](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/287). Quick erase for CD-RW, eject after burning, no-spare BD-RE and the new disc presets from 1.7.0 are all here.
 - **Sent upstream:** most of the changes other than the installer are offered to upstream in [PR #407](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/407).
 - **Update check:** the in-app "Check for updates" reads upstream's releases. It never offers this fork's versions, and accepting an update replaces the app with upstream's. Watch this repository's [Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases) instead.
 - **Reporting problems:** for the features above, use [this repository's Issues](https://github.com/NCC-1701-A/DiscImageStudio/issues); for anything else, go upstream.
@@ -261,8 +261,10 @@ docs/                        Architecture, engine, preset, release, and other do
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Module abstractions, boundaries between layers, and extension rules |
 | [LOCALIZATION.md](docs/LOCALIZATION.md) | Language settings and translation resource maintenance |
 | [DVD_ENGINE.md](docs/DVD_ENGINE.md) | DVD NRZI image constraint solver conventions, encoding chain, and self-test coverage |
+| [CD_RGBK.md](docs/CD_RGBK.md) | CD-R and CD-RW color artwork, WAV/CUE export, streaming burns, and disc measurements |
+| [DVD_RGBK.md](docs/DVD_RGBK.md) | DVD-R and DVD-RW color artwork, ISO export, streaming burns, and disc measurements |
 | [CD_AUDIO_COMPATIBILITY.md](docs/CD_AUDIO_COMPATIBILITY.md) | CD audio track formats, byte order, ghosting troubleshooting, and CD-Extra |
-| [ADDING_BLURAY.md](docs/ADDING_BLURAY.md) | Blu-ray module physical model, generation/burning pipeline, and extension points |
+| [ADDING_BLURAY.md](docs/ADDING_BLURAY.md) | Blu-ray physical model, image export, and streaming burns for standard and color artwork |
 | [DISC_PRESETS.md](docs/DISC_PRESETS.md) | Layered JSON format and merging rules for editable disc presets |
 | [CALIBRATION.en.md](docs/CALIBRATION.en.md) | Photo rectification (marking the disc’s outermost physical edge and center-hole edge), curve calibration, and DVD cubic track-pitch fitting |
 | [CALIBRATION_TUTORIAL.en.md](docs/CALIBRATION_TUTORIAL.en.md) | Verbatim AZO DVD-R walkthrough with actual records, measurement points, and results after fine calibration |
@@ -308,6 +310,8 @@ This project is licensed under [GNU GPL v3.0 or later](LICENSE) (`GPL-3.0-or-lat
 ## Acknowledgments
 
 Thanks to [arduinocelentano’s CDImage project](https://github.com/arduinocelentano/cdimage), which demonstrated how to create visible images on a disc surface by generating CD audio tracks. This project’s CD interleaving implementation was ported from its related code and further modified, and the approach to drawing on CD surfaces was also inspired by it. The work of CDImage’s original author and contributors provides an important foundation for this project.
+
+Thanks to r-value and the RayInk contributors for sharing their method and implementation for color diffraction artwork on Blu-ray. RayInk inspired Disc Image Studio’s Blu-ray color artwork and informed the area mixing and frame selection used in DVD RGBK. [RayInk project](https://github.com/r-value/RayInk)
 
 ---
 

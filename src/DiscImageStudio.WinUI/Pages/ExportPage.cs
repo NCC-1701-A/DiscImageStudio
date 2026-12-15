@@ -1,3 +1,4 @@
+using DiscImageStudio.Core;
 using DiscImageStudio.Localization;
 using DiscImageStudio.ViewModels;
 using DiscImageStudio.WinUI.Pages.Common;
@@ -62,16 +63,24 @@ internal sealed class ExportPage : UserControl
     {
         var panel = new StackPanel();
         _bind.On(vm, () => PageChrome.Show(panel, vm.IsCd), nameof(ExportViewModel.IsCd));
+        panel.Children.Add(ColorArtworkControls.Mode(_bind, state, OpticalDiscFamily.CompactDisc, vm,
+            () => vm.ShowCdRgbkMode, () => vm.CanEditCdRgbkMode, () => vm.ShowCdRgbkHint,
+            () => vm.CdRgbkHint,
+            nameof(ExportViewModel.ShowCdRgbkMode),
+            nameof(ExportViewModel.CanEditCdRgbkMode),
+            nameof(ExportViewModel.ShowCdRgbkHint),
+            nameof(ExportViewModel.CdRgbkHint),
+            nameof(ExportViewModel.IsCdRgbk)));
         panel.Children.Add(PageChrome.PathField(_bind, state, nameof(DiscParametersState.CdOutputPath),
-            () => state.CdOutputPath, v => state.CdOutputPath = v, () => state.CdOutputLabel, () => state.CdOutputHint,
+            () => state.CdOutputPath, v => state.CdOutputPath = v, () => vm.CdOutputLabel, () => vm.CdOutputHint,
             L.T("Xaml.Select"), () => Browse(vm),
-            nameof(DiscParametersState.CdOutputLabel), nameof(DiscParametersState.CdOutputHint)));
+            nameof(DiscParametersState.CdOutputLabel), nameof(DiscParametersState.CdOutputHint), nameof(DiscParametersState.CdUseRgbk)));
 
         var volume = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
         volume.Children.Add(PageChrome.FieldLabel(L.T("Xaml.VolumeLabel")));
         volume.Children.Add(_bind.TwoWay(new TextBox { MaxLength = 16 }, state, nameof(DiscParametersState.CdVolumeLabel), () => state.CdVolumeLabel, v => state.CdVolumeLabel = v));
         volume.Children.Add(SmallHint(L.T("Xaml.VolumeLabelHint")));
-        _bind.On(state, () => PageChrome.Show(volume, state.UsesCdVolumeLabel), nameof(DiscParametersState.UsesCdVolumeLabel));
+        _bind.On(vm, () => PageChrome.Show(volume, vm.ShowCdVolumeLabel), nameof(vm.ShowCdVolumeLabel));
         panel.Children.Add(volume);
 
         // CD-Extra: the picture ISO is only valid where session 2 really starts.
@@ -94,10 +103,10 @@ internal sealed class ExportPage : UserControl
             automationName: L.T("Xaml.EnableCDDADelayInterleaving")));
         CheckBox cue = PageChrome.Check(_bind, L.T("Xaml.AlsoExportACUEFile"), state, nameof(DiscParametersState.CdWriteCue), () => state.CdWriteCue, v => state.CdWriteCue = v);
         cue.Margin = new Thickness(0, 12, 0, 0);
-        _bind.On(state, () => PageChrome.Show(cue, state.IsCdWaveOutput), nameof(DiscParametersState.IsCdWaveOutput));
-        audio.Children.Add(cue);
-        _bind.On(state, () => PageChrome.Show(audio, state.IsCdAudioMode), nameof(DiscParametersState.IsCdAudioMode));
+        _bind.On(vm, () => PageChrome.Show(cue, vm.ShowCdCue), nameof(vm.ShowCdCue));
+        _bind.On(vm, () => PageChrome.Show(audio, vm.ShowCdAudioEncoding), nameof(vm.ShowCdAudioEncoding));
         panel.Children.Add(audio);
+        panel.Children.Add(cue);
         return panel;
     }
 
@@ -105,20 +114,31 @@ internal sealed class ExportPage : UserControl
     {
         var panel = new StackPanel();
         _bind.On(vm, () => PageChrome.Show(panel, vm.IsDvd), nameof(ExportViewModel.IsDvd));
+        panel.Children.Add(ColorArtworkControls.Mode(_bind, state, OpticalDiscFamily.Dvd, vm,
+            () => vm.IsDvd, () => vm.CanEditDvdRgbkMode, () => vm.ShowDvdRgbkHint,
+            () => vm.DvdRgbkHint,
+            nameof(ExportViewModel.IsDvd),
+            nameof(ExportViewModel.CanEditDvdRgbkMode),
+            nameof(ExportViewModel.ShowDvdRgbkHint),
+            nameof(ExportViewModel.DvdRgbkHint),
+            nameof(ExportViewModel.IsDvdRgbk)));
         panel.Children.Add(PageChrome.PathField(_bind, state, nameof(DiscParametersState.DvdOutputPath),
-            () => state.DvdOutputPath, v => state.DvdOutputPath = v, () => L.T("Xaml.OutputISO"), null,
-            L.T("Xaml.Select"), () => Browse(vm)));
+            () => state.DvdOutputPath, v => state.DvdOutputPath = v, () => vm.DvdOutputLabel, null,
+            L.T("Xaml.Select"), () => Browse(vm), nameof(state.DvdUseRgbk), nameof(state.DvdDataDirectory)));
+        var standard = new StackPanel();
+        _bind.On(vm, () => PageChrome.Show(standard, !vm.IsDvdRgbk), nameof(vm.IsDvdRgbk));
         TextBlock label = PageChrome.FieldLabel(L.T("Xaml.VolumeLabel"));
         label.Margin = new Thickness(0, 14, 0, 6);
-        panel.Children.Add(label);
-        panel.Children.Add(_bind.TwoWay(new TextBox { MaxLength = 16 }, state, nameof(DiscParametersState.DvdVolumeLabel), () => state.DvdVolumeLabel, v => state.DvdVolumeLabel = v));
-        panel.Children.Add(SmallHint(L.T("Xaml.VolumeLabelHint")));
+        standard.Children.Add(label);
+        standard.Children.Add(_bind.TwoWay(new TextBox { MaxLength = 16 }, state, nameof(DiscParametersState.DvdVolumeLabel), () => state.DvdVolumeLabel, v => state.DvdVolumeLabel = v));
+        standard.Children.Add(SmallHint(L.T("Xaml.VolumeLabelHint")));
         StackPanel compatibility = PageChrome.DvdReadCompatibility(_bind, state,
             () => state.DvdReadCompatibility, v => state.DvdReadCompatibility = v,
             () => state.DvdReadCompatibilityMode, v => state.DvdReadCompatibilityMode = v, () => true,
             nameof(DiscParametersState.DvdReadCompatibility), nameof(DiscParametersState.DvdReadCompatibilityMode));
         compatibility.Margin = new Thickness(0, 14, 0, 0);
-        panel.Children.Add(compatibility);
+        standard.Children.Add(compatibility);
+        panel.Children.Add(standard);
         return panel;
     }
 
@@ -126,6 +146,12 @@ internal sealed class ExportPage : UserControl
     {
         var panel = new StackPanel();
         _bind.On(vm, () => PageChrome.Show(panel, vm.IsBluRay), nameof(ExportViewModel.IsBluRay));
+        panel.Children.Add(ColorArtworkControls.Mode(_bind, state, OpticalDiscFamily.BluRay, vm,
+            () => vm.IsBluRay, () => vm.CanEditBluRayDiffraction, () => vm.IsBluRayDiffraction,
+            () => L.T("ColorArtwork.BdViewingHint"),
+            nameof(ExportViewModel.IsBluRay),
+            nameof(ExportViewModel.CanEditBluRayDiffraction),
+            nameof(ExportViewModel.IsBluRayDiffraction)));
         panel.Children.Add(PageChrome.PathField(_bind, state, nameof(DiscParametersState.BdOutputPath),
             () => state.BdOutputPath, v => state.BdOutputPath = v, () => L.T("Xaml.OutputISO"), null,
             L.T("Xaml.Select"), () => Browse(vm)));

@@ -90,7 +90,7 @@ CD Extra 窗口（WinUI 版）：
 
 ### 和上游的关系
 
-- **基于哪一版：** 上游 1.7.0，加上上游 [PR #287](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/287) 的 CD Extra 双区段刻录。1.7.0 的 CD-RW 快速擦除、刻完自动弹出、无备用区 BD-RE 和新盘片预设这里都有。
+- **基于哪一版：** 上游 1.8.0（含实验性彩色绘图），加上上游 [PR #287](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/287) 的 CD Extra 双区段刻录。1.7.0 的 CD-RW 快速擦除、刻完自动弹出、无备用区 BD-RE 和新盘片预设这里都有。
 - **回馈上游：** 除安装程序以外的改动已经提交给上游，见 [PR #407](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/407)。
 - **检查更新：** 程序里的「检查更新」读的是上游的发布，不会提示这个分支的新版本，点了更新会换成上游的版本。新版本请看本仓库的 [Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases)。
 - **反馈问题：** 上面这些新增功能的问题请提到[本仓库的 Issues](https://github.com/NCC-1701-A/DiscImageStudio/issues)；其他问题请到上游。
@@ -261,8 +261,10 @@ docs/                        架构、引擎、预设、发布等文档
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | 模块抽象、层间边界与扩展规则 |
 | [LOCALIZATION.md](docs/LOCALIZATION.md) | 界面语言配置、系统语言回退与翻译资源维护 |
 | [DVD_ENGINE.md](docs/DVD_ENGINE.md) | DVD NRZI 图像约束求解器的约定、编码链与自检覆盖 |
+| [CD_RGBK.md](docs/CD_RGBK.md) | CD-R / CD-RW 彩色绘图、WAV/CUE 导出、流式刻录与盘面测量 |
+| [DVD_RGBK.md](docs/DVD_RGBK.md) | DVD-R / DVD-RW 彩色绘图、ISO 导出、流式刻录与盘面测量 |
 | [CD_AUDIO_COMPATIBILITY.md](docs/CD_AUDIO_COMPATIBILITY.md) | CD 音轨格式、字节序、重影排查与 CD-Extra |
-| [ADDING_BLURAY.md](docs/ADDING_BLURAY.md) | 蓝光模块的物理模型、生成/刻录链路与扩展点 |
+| [ADDING_BLURAY.md](docs/ADDING_BLURAY.md) | 蓝光物理模型、镜像导出、常规和彩色绘图的流式刻录 |
 | [DISC_PRESETS.md](docs/DISC_PRESETS.md) | 可编辑盘片预设的分层 JSON 格式与合并规则 |
 | [CALIBRATION.md](docs/CALIBRATION.md) | 照片矫正、三阶段取点示例、三次轨距拟合与再次精标 |
 | [CALIBRATION_TUTORIAL.md](docs/CALIBRATION_TUTORIAL.md) | Verbatim AZO DVD-R 实操教程：三个阶段的真实记录、取点图与精标后效果 |
@@ -308,6 +310,8 @@ CD 公共编码部分还参考了 [ECMA-130，第 2 版（CD-ROM，1996）](http
 ## 致谢
 
 感谢 [arduinocelentano 的 CDImage 项目](https://github.com/arduinocelentano/cdimage)，它展示了通过生成 CD 音轨在盘面形成可见图像的方法。本项目的 CD 交织实现由其相关代码移植并继续修改，CD 盘面绘图思路也受其启发。CDImage 原作者及贡献者的工作为本项目提供了重要基础。
+
+感谢 r-value 和 RayInk 的贡献者公开蓝光彩色衍射绘图的方法与实现。Disc Image Studio 的蓝光彩色绘图参考了这一方法，DVD RGBK 的面积混色和帧分配也借鉴了 RayInk 的实现。[RayInk 项目](https://github.com/r-value/RayInk)
 
 ---
 

@@ -124,14 +124,28 @@ internal sealed class PreviewPage : UserControl
         TextBlock qualityHint = PageChrome.Hint(L.T("Xaml.LargerSizesShowMoreDetailButTakeLongerTo"));
         qualityHint.Margin = new Thickness(0, 0, 0, 8);
         advanced.Children.Add(qualityHint);
-        panel.Children.Add(PageChrome.AutoScroll(new Expander
+        var expander = PageChrome.AutoScroll(new Expander
         {
             Header = L.T("Xaml.MeasurementsAndQualityAdvanced"),
             Content = advanced,
             IsExpanded = false,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-        }));
+        });
+        panel.Children.Add(expander);
+        var color = new StackPanel { Spacing = 8 };
+        TextBlock hint = PageChrome.Hint(string.Empty);
+        color.Children.Add(hint);
+        color.Children.Add(ColorArtworkControls.Guide(() => vm.SelectedFamily));
+        color.Children.Add(Field(L.T("Xaml.OutputSizePx"), inspector, nameof(PreviewInspectorViewModel.PreviewSize),
+            () => inspector.PreviewSize, v => inspector.PreviewSize = v));
+        panel.Children.Add(color);
+        _bind.On(vm, () =>
+        {
+            PageChrome.Show(expander, vm.ShowProjectionAdvancedOptions);
+            PageChrome.Show(color, vm.IsColorArtworkDesignPreview);
+            if (vm.IsColorArtworkDesignPreview) hint.Text = vm.ColorArtworkDesignHint;
+        }, nameof(vm.IsColorArtworkDesignPreview), nameof(vm.ColorArtworkDesignHint), nameof(vm.ShowProjectionAdvancedOptions));
         return panel;
     }
 

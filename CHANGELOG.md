@@ -4,6 +4,13 @@
 
 This fork's versions start at 10.0.1; entries for 1.6.0 and earlier come from upstream. The WinUI edition (10.1.x) has its own section below.
 
+## WinUI [10.1.21] - 未发布 / Unreleased
+
+- 同步上游 v1.8.0，加入 CD、DVD、蓝光实验性彩色绘图、观察图解和介质识别修复。CD-Extra 保持先音乐后数据的双会话布局。
+- 彩色工程使用格式 7。仍可读取格式 1–6 及上游 1.8.0 工程，普通工程继续按内容选用原有格式。
+- Synced upstream v1.8.0 including experimental color artwork for CD, DVD and Blu-ray, viewing guides and media detection fixes. CD-Extra retains its two sessions.
+- Color projects use schema 7. Existing schemas 1–6 and upstream 1.8.0 projects remain readable. Other saves retain the lowest compatible version.
+
 ## WinUI [10.1.20] - 未发布 / Unreleased
 
 - 保存工程时内嵌设计图片。可读取格式 1–5，新版带图工程使用格式 6。遇到更新的格式时提示升级软件。

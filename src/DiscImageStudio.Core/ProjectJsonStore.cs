@@ -49,13 +49,14 @@ public sealed record ProjectOutputs(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool FilesAtOuterRing = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool DvdReadCompatibility = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool OuterRingBleed = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DvdReadCompatibilityMode = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DvdReadCompatibilityMode = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool DvdUseRgbk = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool CdUseRgbk = false);
 
-/// <summary>Generation settings that exist only for BD-R: the 3T/6T mapping polarity.
-/// This is deliberately separate from <see cref="ToneProfile"/>: polarity selects which
-/// run-length class a payload bit drives, while tone decides how a source grey becomes
-/// that bit.</summary>
-public sealed record ProjectBluRaySettings(bool InvertMapping = false);
+/// <summary>The Blu-ray artwork mode and the polarity used for ordinary 3T/6T artwork.</summary>
+public sealed record ProjectBluRaySettings(
+    bool InvertMapping = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool UseDiffraction = false);
 
 /// <summary>One CD-Extra music track: a CD-format PCM WAV referenced by absolute path, with
 /// its CD-TEXT title and performer (null: not written; files before 11.0.0 have none).</summary>
@@ -128,6 +129,11 @@ public sealed record ProjectDocument(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string, string>? LayerImages { get; init; }
 
+    // Keep the marker at the root. Older readers can report the unsupported version
+    // before encountering any unknown nested property.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ColorArtwork { get; init; }
+
     public const string DvdFamily = "dvd";
     public const string BluRayFamily = "bd";
     public const int BluRaySectorsPerCluster = 32;
@@ -188,12 +194,21 @@ public static class ProjectJsonStore
     public const int CdTextSchemaVersion = 4;
     private const int InlineImageIdSchemaVersion = 5;
     public const int EmbeddedImagesSchemaVersion = 6;
+    public const int ColorArtworkSchemaVersion = 7;
 
     /// <summary>The version to write for this content. Reading also accepts the older
     /// embedded format. In memory the version is normalized to <see cref="CurrentSchemaVersion"/>.</summary>
     public static int RequiredSchemaVersion(ProjectDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
+        return document.ColorArtwork || document.Outputs is { CdUseRgbk: true } or { DvdUseRgbk: true }
+            || document.BluRay?.UseDiffraction == true
+            ? ColorArtworkSchemaVersion : RequiredBaseVersion(document);
+    }
+
+    // Upstream 1.8 also writes color options in schema 2, as nested properties.
+    private static int RequiredBaseVersion(ProjectDocument document)
+    {
         if (document.LayerImages is not null || document.Images is not null || document.Layers?.Any(layer =>
                 layer?.ImageBytes is not null || layer?.ImageId is not null) == true)
             return EmbeddedImagesSchemaVersion;
@@ -287,6 +302,15 @@ public static class ProjectJsonStore
                 : document.Outputs,
             ExtensionData = document.ExtensionData is { Count: > 0 } ? null : document.ExtensionData,
         };
+        if (clean.SchemaVersion == ColorArtworkSchemaVersion)
+        {
+            clean = clean with
+            {
+                ColorArtwork = true,
+                Outputs = clean.Outputs with { CdUseRgbk = false, DvdUseRgbk = false },
+                BluRay = clean.BluRay is null ? null : clean.BluRay with { UseDiffraction = false },
+            };
+        }
         string temporaryPath = Path.Combine(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
         try
         {
@@ -313,7 +337,7 @@ public static class ProjectJsonStore
 
     private static void CheckForNewerVersion(int version)
     {
-        if (version > EmbeddedImagesSchemaVersion)
+        if (version > ColorArtworkSchemaVersion)
             throw DiagnosticMessage.InvalidData($"此工程由较新版本的 Disc Image Studio 保存，当前版本无法打开。请升级软件后重试。");
     }
 
@@ -324,7 +348,7 @@ public static class ProjectJsonStore
         if (document.SchemaVersion < LegacySchemaVersion)
         {
             throw DiagnosticMessage.InvalidData(
-                $"不支持 schemaVersion={document.SchemaVersion}；当前支持 {LegacySchemaVersion} 到 {EmbeddedImagesSchemaVersion}。");
+                $"不支持 schemaVersion={document.SchemaVersion}；当前支持 {LegacySchemaVersion} 到 {ColorArtworkSchemaVersion}。");
         }
 
         if (document.SchemaVersion == LegacySchemaVersion
@@ -563,6 +587,14 @@ public static class ProjectJsonStore
         {
             throw DiagnosticMessage.InvalidData($"outputs.dvdReadCompatibilityMode 必须是 DVD 支持的刻录兼容性模式。");
         }
+        if (outputs.DvdUseRgbk && !document.IsDvd)
+        {
+            throw DiagnosticMessage.InvalidData($"outputs.dvdUseRgbk 仅适用于 DVD 工程。");
+        }
+        if (outputs.CdUseRgbk && !document.IsCd)
+        {
+            throw DiagnosticMessage.InvalidData($"outputs.cdUseRgbk 仅适用于 CD 工程。");
+        }
     }
 
     private static void ValidateThumbnail(string? thumbnailBase64)
@@ -629,11 +661,25 @@ public static class ProjectJsonStore
             Validate(document);
             // Schema 1 is the accepted older form of schema 2. A file that uses a newer
             // feature than the version it declares is refused.
-            if (document.SchemaVersion is InlineImageIdSchemaVersion or EmbeddedImagesSchemaVersion)
+            if (document.ColorArtwork != (document.SchemaVersion == ColorArtworkSchemaVersion))
+                throw DiagnosticMessage.InvalidData($"工程内容需要 schemaVersion {ColorArtworkSchemaVersion}。");
+            if (document.ColorArtwork)
+            {
+                document = document with
+                {
+                    ColorArtwork = false,
+                    Outputs = document.Outputs with { CdUseRgbk = document.IsCd, DvdUseRgbk = document.IsDvd },
+                    BluRay = document.IsBluRay
+                        ? (document.BluRay ?? new ProjectBluRaySettings()) with { UseDiffraction = true }
+                        : null,
+                };
+            }
+            if (document.SchemaVersion is InlineImageIdSchemaVersion or EmbeddedImagesSchemaVersion
+                || document.SchemaVersion == ColorArtworkSchemaVersion && RequiredBaseVersion(document) == EmbeddedImagesSchemaVersion)
                 document = RestoreImages(document);
             else
             {
-                int required = RequiredSchemaVersion(document);
+                int required = RequiredBaseVersion(document);
                 if (required > CurrentSchemaVersion && document.SchemaVersion < required)
                     throw DiagnosticMessage.InvalidData($"工程内容需要 schemaVersion {required}。");
             }

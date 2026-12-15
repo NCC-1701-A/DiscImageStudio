@@ -1,3 +1,4 @@
+using DiscImageStudio.Core;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
@@ -80,12 +81,36 @@ internal sealed class BurnPage : UserControl
             Child = source,
         });
 
+        body.Children.Add(ColorArtworkControls.Mode(_bind, vm.State, OpticalDiscFamily.CompactDisc, vm,
+            () => vm.ShowCdRgbkMode, () => vm.CanEditCdRgbkMode, () => vm.ShowCdRgbkHint,
+            () => vm.CdRgbkHint,
+            nameof(BurnViewModel.ShowCdRgbkMode),
+            nameof(BurnViewModel.CanEditCdRgbkMode),
+            nameof(BurnViewModel.ShowCdRgbkHint),
+            nameof(BurnViewModel.CdRgbkHint),
+            nameof(BurnViewModel.IsCdRgbk)));
+        body.Children.Add(ColorArtworkControls.Mode(_bind, vm.State, OpticalDiscFamily.Dvd, vm,
+            () => vm.ShowDvdRgbkMode, () => vm.CanEditDvdRgbkMode, () => vm.ShowDvdRgbkHint,
+            () => vm.DvdRgbkHint,
+            nameof(BurnViewModel.ShowDvdRgbkMode),
+            nameof(BurnViewModel.CanEditDvdRgbkMode),
+            nameof(BurnViewModel.ShowDvdRgbkHint),
+            nameof(BurnViewModel.DvdRgbkHint),
+            nameof(BurnViewModel.IsDvdRgbk)));
+        body.Children.Add(ColorArtworkControls.Mode(_bind, vm.State, OpticalDiscFamily.BluRay, vm,
+            () => vm.ShowBluRayDiffraction, () => vm.IsSetupEnabled, () => vm.UseBluRayDiffraction,
+            () => L.T("ColorArtwork.BdViewingHint"),
+            nameof(BurnViewModel.ShowBluRayDiffraction),
+            nameof(BurnViewModel.IsSetupEnabled),
+            nameof(BurnViewModel.UseBluRayDiffraction)));
         var dvd = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
-        dvd.Children.Add(PageChrome.DvdReadCompatibility(_bind, vm,
+        var compatibility = PageChrome.DvdReadCompatibility(_bind, vm,
             () => vm.DvdReadCompatibility, v => vm.DvdReadCompatibility = v,
             () => vm.DvdReadCompatibilityMode, v => vm.DvdReadCompatibilityMode = v,
             () => vm.CanEditDvdReadCompatibility,
-            nameof(BurnViewModel.DvdReadCompatibility), nameof(BurnViewModel.DvdReadCompatibilityMode), nameof(BurnViewModel.CanEditDvdReadCompatibility)));
+            nameof(BurnViewModel.DvdReadCompatibility), nameof(BurnViewModel.DvdReadCompatibilityMode), nameof(BurnViewModel.CanEditDvdReadCompatibility));
+        _bind.On(vm, () => PageChrome.Show(compatibility, !vm.IsDvdRgbk), nameof(vm.IsDvdRgbk));
+        dvd.Children.Add(compatibility);
         if (vm.UseCalibrationPattern)
         {
             TextBlock frozen = PageChrome.Hint(L.T("DvdReadCompatibility.FrozenHint"));
