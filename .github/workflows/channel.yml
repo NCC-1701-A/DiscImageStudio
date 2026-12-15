@@ -1,0 +1,46 @@
+name: CD Extra digital channel experiment
+on:
+  push:
+    branches: [codex/extra-channel-1215]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  channel:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build isolated channel model
+        run: |
+          python -m pip install --only-binary=:all: numpy==2.2.6
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          clang++ -std=c++17 -O3 -Wall -Wextra research/channel/channel.cpp -o channel.exe
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+      - name: Record original layout, audio and two-session images
+        run: |
+          $env:CD_CHANNEL_FIXTURE = (New-Item fixture -ItemType Directory).FullName
+          $project = 'tests/DiscImageStudio.ArchitectureTests'
+          dotnet build $project -c Release -p:NuGetAudit=false
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          foreach ($suite in 'cd-extra','cd-text','cd-track-gaps','cd-rgbk-project') {
+            dotnet run --project $project -c Release --no-build -- "--test-$suite"
+            if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          }
+      - name: Mode 1, CIRC, EFM, NRZI, reverse decode and file extraction
+        run: python -X utf8 research/channel/verify.py channel.exe fixture report
+      - uses: actions/upload-artifact@v4
+        with:
+          name: channel-checks
+          path: report/
+          if-no-files-found: error
+          retention-days: 14
+
