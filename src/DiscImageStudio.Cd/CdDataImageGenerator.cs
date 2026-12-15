@@ -240,8 +240,8 @@ public static class CdDataImageGenerator
     {
         if (color is null) return;
         if (!plan.IsLaterSession || disc != color.Disc
-            || (long)plan.DrawingStartLba + 36 > Math.Min(plan.DrawingEndLbaExclusive, plan.VolumeStartLba + plan.VolumeSectors))
-            throw new ArgumentException("CD Extra RGBK requires a matching second session with at least 36 free artwork sectors.");
+            || (long)plan.DrawingStartLba + 64 > Math.Min(plan.DrawingEndLbaExclusive, plan.VolumeStartLba + plan.VolumeSectors))
+            throw new ArgumentException("CD Extra RGBK requires a matching second session with at least 64 free artwork sectors.");
     }
 
     private static void FillDrawingSector(CdImageSampler sampler, ToneProfile tone, bool sampleFour,

@@ -258,7 +258,7 @@ public static class CdRgbkStreamingGenerator
     // Preserve the calibrated frame-map interpolation used to write the reference
     // palette image. The ordinary CD sampler uses adaptive cubic interpolation of
     // this same normalized-radius spiral. Pixel ties can differ at its precision.
-    private sealed class ReferenceSpiral
+    internal sealed class ReferenceSpiral
     {
         private const int Steps = 1 << 18;
         private readonly double[] _radii = new double[Steps + 1];

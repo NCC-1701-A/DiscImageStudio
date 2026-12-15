@@ -1,13 +1,13 @@
 {
   "CdExtraColor.Test": {
-    "zh-CN": "CD Extra 六档校准（替换图案）",
-    "zh-TW": "CD Extra 六檔校準（取代圖案）",
-    "en": "CD Extra calibration (replaces artwork)"
+    "zh-CN": "CD Extra 六块对照图（替换图案）",
+    "zh-TW": "CD Extra 六塊對照圖（取代圖案）",
+    "en": "CD Extra six charts (replaces artwork)"
   },
   "CdExtraColor.Hint": {
-    "zh-CN": "用六组同心色环替换本次输出的设计图。工程、音乐和随盘文件不变。预览不显示校准图。",
-    "zh-TW": "以六組同心色環取代本次輸出的設計圖。專案、音樂和隨附檔案不變。預覽不顯示校準圖。",
-    "en": "Output six groups of calibration rings instead of the design. Project, audio and data files stay unchanged. The preview does not show the rings."
+    "zh-CN": "本次输出改用六块相同的测试图和两排对照环。工程、音乐和随盘文件不变。预览仍显示设计图。",
+    "zh-TW": "本次輸出改用六塊相同的測試圖和兩排對照環。專案、音樂和隨附檔案不變。預覽仍顯示設計圖。",
+    "en": "Use six matching charts and two control sweeps for this output. The project, audio, data files and design preview stay unchanged."
   },
   "ColorArtwork.Mode": {
     "zh-CN": "彩色绘图（实验）",

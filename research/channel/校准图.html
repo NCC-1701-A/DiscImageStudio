@@ -1,22 +1,28 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CD Extra · 六档校准图</title>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CD Extra · 六块对照图</title>
 <style>
-*{box-sizing:border-box}body{margin:auto;padding:32px 5vw;background:#13161b;color:#eff3fa;font:16px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;max-width:1060px}p{margin:.45rem 0 1rem;color:#c1c9d5}h1{font-size:28px;margin:0}h2{font-size:18px;margin:0 0 8px}main{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:24px}button{background:#242932;color:inherit;border-radius:6px;border:1px solid #414852;padding:9px;margin:0 6px 6px 0;font-size:15px;cursor:pointer}button[aria-pressed=true]{background:#93d9ff;color:#152233}#chart{width:100%;max-width:460px}aside{border-top:1px solid #555d69;padding-top:18px;margin-top:15px}.strip{display:flex;gap:2px;margin:15px 0}.strip span{flex:1;text-align:center;padding:16px 0;color:white;text-shadow:0 1px 3px #000;font-weight:600;font-size:14px}strong{color:#93d9ff}@media(max-width:700px){main{display:block}body{padding:18px}}
-</style><h1>CD Extra · 六档校准图</h1><p>WPF 11.1.10.2　按绘图区从内向外读。颜色只标记编码类型，不预测真实盘面颜色。</p>
-<main><svg id="chart" viewBox="-210 -210 420 420" aria-label="从内到外六组校准环"></svg>
-<section><h2>选择一组查看位置</h2><div id="buttons"></div><p id="desc" aria-live="polite"></p>
-<div class="strip" id="legend"></div><p>内侧 → 外侧　每组以暗带收尾。蓝 A 为原始蓝纹理，蓝 B 为重复蓝纹理。混色带在同一圈内快速交替红、绿、蓝和暗纹。暗带不保证看起来是黑色。</p>
-<p>六组使用相同数量的扇区，越靠外越窄。图示用上一次试盘的半径估算，实际按音乐时长和文件大小调整。</p></section></main>
-<aside><h2>观察与记录</h2><p>把光盘数据面朝上，先看盘面 12 点方向。从正上方观察，把小白光灯放在观察点上方 30 厘米，再向左或右平移约 11 厘米。保持眼睛和灯不动，缓慢转动盘片，或将灯在两侧各小幅移动。普通彩虹不算通过。</p><p>找出红、绿和两条蓝带最容易分辨的一组，再看它的混色带。记录组号、蓝 A / 蓝 B 谁清楚、读回结果、盘片和倍速。若只有明暗或整盘彩虹，请记录“无可辨认组”。</p></aside>
+*{box-sizing:border-box}body{margin:auto;background:#12161e;color:#ecf4fc;font:16px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;max-width:1080px;padding:32px 4vw}h1{font-size:28px;line-height:1.3;margin:0}h2{font-size:19px;margin:0}p{color:#c9d2e0;margin:8px 0 18px}main{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:24px}strong{color:#93d5ff}svg{width:100%;display:block}button{color:white;background:#27303c;border:1px solid #4b586b;border-radius:7px;min-width:42px;margin:6px 4px 4px 0;padding:8px;font-size:16px;cursor:pointer}button[aria-pressed=true]{background:#92ddff;color:#102439}#rings{transform-origin:0 0;transition:transform .35s ease}aside{border-top:1px solid #424957;padding-top:18px;margin-top:15px}#key{display:flex;gap:3px;margin:12px 0}#key span{text-align:center;flex:1;padding:10px 0;color:white;text-shadow:0 1px 3px black;font-size:14px} @media(max-width:750px){main{display:block}body{padding:16px}svg{max-width:470px;margin:auto}}@media(prefers-reduced-motion:reduce){#rings{transition:none}}
+</style>
+<h1>把每一块转到同一个位置看</h1><p>CD Extra · WPF 11.1.10.3　这是位置示意图，实物可能旋转、镜像或弯曲。按外侧短线数认编号。</p>
+<main><svg viewBox="-215 -224 430 434" aria-label="六块同半径对照图，选中的一块朝上"><path d="M-7 -220H7L0 -208Z" fill="#92ddff"/><circle r="198" stroke="#657288" fill="#181f29"/><circle r="93" fill="#323a46"/><circle r="25" fill="#12161e"/><g id="rings"></g></svg>
+<section><h2>数最外面的短线，点对应数字</h2><div id="sel"></div><p><strong id="readout" aria-live="polite"></strong></p>
+<div id="key"></div>
+<p>上面这排从左到右，对应每块图从靠近圆心到靠近盘边的五条色带。蓝 A 是原蓝，蓝 B 是所有档位共用的对照。再往外是暗带和编号短线。</p>
+<p>把灯和手机固定住，只转光盘。用同一个位置比较六块，找出红、绿、蓝分得最清楚的一块。若只有彩虹或明暗，直接记“分不清”。</p></section></main>
+<aside><h2>如果看不清编号</h2><p>靠近音乐区的两排细环是备用对照。第一排从内到外依次是蓝 B、1 至 6、暗带，第二排是蓝 B、6 至 1、暗带。两排都用同一种混色图案。拍张完整盘面和一张局部近照即可，不用再刻盘。</p></aside>
 <script>
-const colors=['#df474d','#335ddc','#2daa68','#4177fa','#a36bab','#232732'],names=['红','蓝 A','绿','蓝 B','混色','暗'];
-const chart=document.getElementById('chart'), buttons=document.getElementById('buttons');
-const rad=i=>Math.sqrt(98**2+(185**2-98**2)*i/36);
-const circles=[];
-function circle(r,w,c){let el=document.createElementNS('http://www.w3.org/2000/svg','circle');el.setAttribute('r',r);el.setAttribute('stroke',c);el.setAttribute('stroke-width',w);el.setAttribute('fill','none');chart.append(el);return el}
-circle(61,72,'#373c45');circle(195,1,'#687584');
-for(let i=0;i<36;i++){let e=circle((rad(i)+rad(i+1))/2,rad(i+1)-rad(i)+0.15,colors[i%6]);circles.push(e);e.onclick=()=>show(Math.floor(i/6))}
-function show(g){circles.forEach((e,i)=>e.setAttribute('opacity',Math.floor(i/6)==g?1:.24));[...buttons.children].forEach((b,i)=>b.setAttribute('aria-pressed',g===i));document.getElementById('desc').textContent='第 '+(g+1)+' 组　补偿 '+(g*4)+' 字节　'+['最靠内','从内数第二组','从内数第三组','从外数第三组','从外数第二组','最靠外'][g]}
-for(let i=0;i<6;i++){let b=document.createElement('button');b.textContent='第 '+(i+1)+' 组';b.onclick=()=>show(i);buttons.append(b);let s=document.createElement('span');s.style.background=colors[i];s.textContent=names[i];document.getElementById('legend').append(s)}
-show(0)
+const root=document.getElementById('rings'),sel=document.getElementById('sel'),key=document.getElementById('key');
+const colors=['#dc4846','#279e60','#335cdf','#316fff','#9169ae','#10141d'],names=['红','绿','蓝 A','蓝 B','混色'];
+const rad=t=>Math.sqrt(96*96+(188*188-96*96)*t);
+function arc(a,b,t,w,color){const r=(a+b)/2,p=document.createElementNS('http://www.w3.org/2000/svg','circle');
+for(const [k,v] of Object.entries({r,fill:'none',stroke:color,'stroke-width':b-a+.15,'stroke-dasharray':(w*r*Math.PI/180)+' '+(2*Math.PI*r),transform:'rotate('+(t-90)+')'}))p.setAttribute(k,v);root.append(p)}
+for(let j=0;j<16;j++)arc(rad(j/64),rad((j+1)/64),0,360,j%8===0?colors[3]:j%8===7?colors[5]:j%2?'#906ba8':'#775890');
+const edge=j=>rad(.25+.75*j/7);
+function turn(i){root.style.transform='rotate('+(-60*i)+'deg)';[...sel.children].forEach((e,j)=>e.setAttribute('aria-pressed',i===j));document.getElementById('readout').textContent='第 '+(i+1)+' 块 · '+(i+1)+' 条短线 · 补偿 '+4*i+' 字节'}
+for(let i=0;i<6;i++){
+ for(let j=0;j<6;j++)arc(edge(j),edge(j+1),60*i-25.2,50.4,colors[j]);
+ for(let j=0;j<=i;j++)arc(edge(6),edge(7),60*i+7.8*(j-i/2-.29),7.8*.58,colors[0]);
+ let b=document.createElement('button');b.textContent=i+1;b.onclick=()=>turn(i);sel.append(b);
+ if(i<5){let s=document.createElement('span');s.style.background=colors[i];s.textContent=names[i];key.append(s)}
+}
+turn(0)
 </script></html>

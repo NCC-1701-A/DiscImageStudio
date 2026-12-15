@@ -450,6 +450,22 @@ internal static class CdExtraLayoutTests
         byte[] pcm = reference.ToArray();
         File.WriteAllBytes(Path.Combine(path, "rgbk.pcm"), pcm);
         byte[] mask = ScrambleMask();
+        // Anonymous dimensions from the previous disc. No user audio or image.
+        var fullDisc = new CdDiscParameters(24.837775, 58.020875, 359848, UsableSectors: 359846);
+        var chart = new CdExtraColorArtwork(image, fullDisc);
+        using (var hash = System.Security.Cryptography.SHA256.Create())
+        using (var sink = new System.Security.Cryptography.CryptoStream(Stream.Null, hash, System.Security.Cryptography.CryptoStreamMode.Write))
+        {
+            chart.Write(sink, 35084, 359696, mask, CancellationToken.None);
+            sink.FlushFinalBlock();
+            Console.WriteLine($"MATCH-TEST full 324612 artwork sectors SHA256 {Convert.ToHexString(hash.Hash!)}");
+        }
+        using (var stopped = new MemoryStream())
+        {
+            try { chart.Write(stopped, 35084, 359696, mask, new CancellationToken(true)); }
+            catch (OperationCanceledException) { }
+            Require(stopped.Length == 0, "cancelled chart wrote data");
+        }
         long predicted = CdExtraLayout.PredictSession2StartLba(tracks);
         foreach (bool outer in new[] { false, true })
         foreach (long? measured in new long?[] { null, predicted + 7 })

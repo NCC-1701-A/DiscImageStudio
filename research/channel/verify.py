@@ -204,43 +204,63 @@ for path in prefixes:
         if phase==0 and mode=='calibrated':
             require(version==original,'zero displacement')
         if mode=='blue-repeat':
-            # Check all 36 bands against an independent division into LBA ranges.
-            # Only the interior CIRC lanes below are fully within a Mode 1 payload.
-            swatches=np.array([palette[0],palette[2],palette[1],np.full(24,38,np.uint8),palette[0],palette[3]])
             lanes=np.array([0,1,8,9,16,17,2,3,10,11,18,19])^1
+            n=hi-lo
+            inner=n//4
             group=phase//4
-            def boundary(k): return (k*(hi-lo)+35)//36
+            def gate(k): return (inner*k+15)//16
+            # Independent constant-pitch calculation for this 24.5..27.5 mm fixture.
+            # Use absolute positions and keep boundary tolerances below 1% of a wedge.
+            idx=np.arange((n-inner)*98)
+            distance=((first+inner)*98+idx+.5)*16./98
+            growth=(27.5**2-24.5**2)/(2*13100*16)
+            pos=((np.sqrt(24.5**2+2*growth*distance)-24.5)/growth/(2*np.pi)%1)*6
+            u=pos-group
+            row=idx*7//len(idx)
+            frame=idx%98
+            in_wedge=(u>.09)&(u<.91)
+            # Interior payload lanes after the 2-frame, 4*j, and even-slot delays.
+            safe=(frame>=49)&(frame<86)&(u>.34)&(u<.90)&(idx%(len(idx)//7)>60)
+            colors=np.array([0,1,2,2,0,3,3])[row]
+            colors[row==4]=np.array([0,1,1,2,2,0,3])[frame[row==4]//14]
+            tick=(u-.5)/.13+(group+1)/2
+            bars=(tick>=0)&(tick<group+1)&(np.abs(tick%1-.5)<.29)
+            colors[(row==6)&bars]=0
+            labels=palette[colors][:,lanes].copy()
+            labels[row==3]=38
+            # Blue B is an invariant reference. Demand complete decoded positions
+            # for every swatch in each matching compensation group, plus the ID ticks.
             for ext in ('.stream','.iso'):
                 product=path.with_suffix(ext).read_bytes()
                 require(product[after:]==baseline[after:],'tail and outer files')
                 require(files(product,start,True,first,end)==expected,'product Joliet mismatch')
                 require(Counter(files(product,start,False,first,end).values())==Counter(expected.values()),'product ISO mismatch')
                 data=np.frombuffer(product[before:after],np.uint8).reshape(-1,2048)^scramble
-                for k in range(6):
-                    band=6*group+k
-                    chunk=data[boundary(band):boundary(band+1)]
-                    require(len(chunk)>1 and np.all(chunk==chunk[0]),'missing or inconsistent stripe')
-                    if k!=4:
-                        ref=np.tile(swatches[k],98)[16+phase:2064+phase]
-                        require(np.all(chunk==ref),'wrong compensation or texture')
-                    else:
-                        base_mix=data[boundary(4)]
-                        require(np.all(chunk[0,:2048-phase]==base_mix[phase:]),'shifted blend mismatch')
-                where=boundary(group*6)
-                length_cal=boundary(group*6+6)-where
-                restored,qtest,physical,_,_,_=run(path.with_suffix(ext),0,start,phase,lo+where,length_cal)
+                for k in range(8):
+                    v=data[gate(k):gate(k+1)]
+                    opposite=k if k in (0,7) else 7-k
+                    w=data[gate(8+opposite):gate(9+opposite)]
+                    require(len(v)>1 and np.all(v==v[0]) and np.all(w==v[0]),'paired sweeps')
+                require(np.all(data[0]==38),'blue reference')
+                require(np.all(data[gate(7)]==np.tile(palette[3],98)[16:2064]),'dark reference')
+                require(np.all(data[gate(group+1),:2048-phase]==data[gate(1),phase:]),'blend phase')
+                restored,qtest,physical,_,_,_=run(path.with_suffix(ext),0,start,phase,lo,n)
                 require(qtest==q0 and files(restored,start,True,first,end)==expected, 'field channel readback')
-                f=physical.reshape(-1,98,32)[:,49:86,:12]
-                for k in range(6):
-                    band=6*group+k
-                    observed=f[boundary(band)-where:boundary(band+1)-where]
-                    if k==4:
-                        colors=np.array([0,1,1,2,2,0,3])[np.arange(49,86)//14]
-                        ref=palette[colors][:,lanes]
-                    else:
-                        ref=swatches[k,lanes]
-                    require(np.all(observed==ref),f'CIRC prefix {ext} {phase} {k}')
-            print('CAL-TEST verified 36 stripes, matched CIRC and readback',path.stem,phase,flush=True)
+                control=physical.reshape(-1,98,32)[:inner,49:86,:12]
+                for k in [1+group,14-group]:
+                    ref=palette[np.array([0,1,1,2,2,0,3])[np.arange(49,86)//14]][:,lanes]
+                    require(np.all(control[gate(k):gate(k+1)]==ref),'matched controls')
+                observed=physical[inner*98:,:12]
+                for band in range(6):
+                    selected=safe&(row==band)
+                    require(selected.sum()>20 and np.all(observed[selected]==labels[selected]),
+                            f'chart prefix {path.stem} {ext} {phase} {band}')
+                # First lane needs only three frames of history, even near a label tick.
+                sample=(frame>=6)&(frame<86)&in_wedge&(row==6)&(np.abs(np.abs(tick%1-.5)-.29)>.025)
+                require(np.all(observed[sample,0]==labels[sample,0]),'ID tick or gap')
+                for j in range(group+1):
+                    require(np.any(sample&bars&(np.floor(tick)==j)),f'missing tick {j}')
+            print('MATCH-TEST verified chart, ID ticks, paired controls, CIRC and readback',path.stem,phase,flush=True)
         variant=disk/'variant.bin'
         variant.write_bytes(version)
         got,q,f2,waves,peak,frames=run(variant,0,start,phase,offset,length)
