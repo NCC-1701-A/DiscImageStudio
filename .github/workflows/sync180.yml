@@ -1,0 +1,84 @@
+name: Upstream 1.8 Windows checks
+on:
+  push:
+    branches: [codex/sync180-wpf-1215, codex/sync180-winui-1215]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Build product and check version
+        shell: pwsh
+        run: |
+          if (Test-Path src/DiscImageStudio.WinUI) {
+            dotnet publish src/DiscImageStudio.WinUI -c Release -r win-x64 --self-contained true -p:NuGetAudit=false -o out/app
+            $version = '10.1.21.0'
+            $app = 'DiscImageStudio.WinUI.exe'
+          } else {
+            dotnet publish src/DiscImageStudio.App -c Release -r win-x64 --self-contained true -p:NuGetAudit=false -p:EnableCompressionInSingleFile=true -o out/app
+            $version = '11.1.10.0'
+            $app = 'DiscImageStudio.exe'
+          }
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          $actual = (Get-Item "out/app/$app").VersionInfo.FileVersion
+          Write-Host "$app $actual"
+          if ($actual -ne $version) {throw "expected $version"}
+          "APP=$app" >> $env:GITHUB_ENV
+      - name: WPF startup
+        if: env.APP == 'DiscImageStudio.exe'
+        shell: pwsh
+        run: |
+          $p = Start-Process out/app/DiscImageStudio.exe -PassThru
+          for ($i=0; $i -lt 60; $i++) {
+            Start-Sleep 1
+            $p.Refresh()
+            if ($p.HasExited) { throw "Exited early" }
+            if ($p.MainWindowHandle -ne 0 -and $p.Responding -and $p.MainWindowTitle -match 'Disc Image Studio') {break}
+          }
+          Write-Host $p.MainWindowTitle
+          if ($i -eq 60) {throw 'no WPF window'}
+          $p.CloseMainWindow()
+          if (!$p.WaitForExit(15000)) {$p.Kill()}
+      - name: WinUI runtime and native smoke
+        if: env.APP == 'DiscImageStudio.WinUI.exe'
+        shell: pwsh
+        run: |
+          $installer = Join-Path $PWD 'out/runtime.exe'
+          Invoke-WebRequest 'https://aka.ms/windowsappsdk/2.7/2.7.0/windowsappruntimeinstall-x64.exe' -OutFile $installer
+          $signature = Get-AuthenticodeSignature $installer
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'unexpected runtime installer signature' }
+          & $installer --quiet
+          if ($LASTEXITCODE) {throw "runtime $LASTEXITCODE"}
+          $dir = (New-Item out/checks -ItemType Directory).FullName
+          $p = Start-Process out/app/DiscImageStudio.WinUI.exe -ArgumentList "--ui-smoke $dir" -PassThru
+          if (!$p.WaitForExit(180000)) {throw 'smoke timeout'}
+          Get-Content "$dir/smoke.json"
+          if ((Get-Content "$dir/smoke.json" -Raw | ConvertFrom-Json).result -ne 'passed') {throw 'smoke failed'}
+      - name: Project formats, artwork and recorder regressions
+        if: always()
+        shell: pwsh
+        run: |
+          $project = 'tests/DiscImageStudio.ArchitectureTests'
+          dotnet build $project -c Release -p:NuGetAudit=false
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          $failed = @()
+          foreach ($suite in 'image-drop','cd-extra','cd-text','media-identification','cd-rgbk-project','bd-diffraction','dvd-read-compatibility','capacity-ui','data-region','wpf-startup') {
+            Write-Host "Checking $suite"
+            dotnet run --project $project -c Release --no-build -- "--test-$suite"
+            if ($LASTEXITCODE) { $failed += $suite }
+          }
+          if ($failed) { throw "Failed suites $failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP }}-win-x64
+          path: out/app/
+          retention-days: 7
+
