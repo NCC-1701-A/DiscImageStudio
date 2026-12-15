@@ -113,6 +113,7 @@ internal static class NativeSmoke
                          DiscImageStudio.Core.OpticalDiscFamily.Dvd, DiscImageStudio.Core.OpticalDiscFamily.BluRay })
                 Require(Pages.Common.ColorArtworkControls.Illustration(family).Children.Count >= 7,
                     $"the {family} lighting guide includes both diagrams");
+            window.Shell.State.CdExtraEnabled = false;
             window.Shell.State.CdUseRgbk = true;
             Require(window.Shell.Export.IsCdRgbk && window.Shell.Export.ShowCdCue
                 && !window.Shell.Export.ShowCdAudioEncoding, "RGBK switches to a single WAV with optional CUE");

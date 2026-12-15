@@ -32,7 +32,10 @@ internal static class FrontendMotionTests
             Pump(30);
             Require(!surface.IsShown && surface.Progress == 0, "starts folded");
             surface.Open(() => source);
-            Require(surface.IsShown && !surface.IsHitTestVisible, "opening surface is visible but not clickable while it travels");
+            Require(surface.IsShown && (Motion.Enabled
+                    ? surface.IsTransitioning && !surface.IsHitTestVisible
+                    : !surface.IsTransitioning && surface.Progress == 1 && surface.IsHitTestVisible),
+                "opening is non-interactive during motion and settles immediately with animations disabled");
             Pump(100);
             if (Motion.Enabled)
             {

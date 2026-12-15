@@ -335,6 +335,17 @@ internal static class ProjectStoreTests
         Require(reopened.Layers.Count == 2 && !reopened.Layers[1].Visible
             && reopened.Layers[0].RotationDeg == 90
             && reopened.Layers.All(l => l.ImageBytes!.SequenceEqual(bytes)), "migration preserves artwork and transforms");
+        ProjectJsonStore.Save(path, reopened with { Outputs = reopened.Outputs with { DvdUseRgbk = true } });
+        var colored = ProjectJsonStore.Load(path);
+        Require(colored.Outputs.DvdUseRgbk && colored.Layers.All(l => l.ImageBytes!.SequenceEqual(bytes)),
+            "schema 7 keeps embedded images with RGBK enabled");
+        var rgbk = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        Require((int)rgbk["schemaVersion"]! == 7 && rgbk["images"]!.AsObject().Count == 1,
+            "schema 7 deduplicates color artwork");
+        rgbk["images"]![hash] = "AQID";
+        ExpectRejected(path, rgbk.ToJsonString());
+        ProjectJsonStore.Save(path, colored with { Outputs = colored.Outputs with { DvdUseRgbk = false } });
+        Require((int)JsonNode.Parse(File.ReadAllText(path))!["schemaVersion"]! == 6, "color off restores schema 6");
         ProjectJsonStore.Save(path, reopened with { Layers = [] });
         var empty = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
         Require((int)empty["schemaVersion"]! == 2 && !empty.ContainsKey("layerImages") && !empty.ContainsKey("images"),
