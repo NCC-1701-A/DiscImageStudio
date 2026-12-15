@@ -6,7 +6,7 @@
     "ja": "このプロジェクトは新しいバージョンの Disc Image Studio で保存されたため、現在のバージョンでは開けません。更新してからもう一度お試しください。",
     "tr": "Bu proje Disc Image Studio’nun daha yeni bir sürümüyle kaydedildi. Projeyi açmak için uygulamayı güncelleyin.",
     "es": "Este proyecto se guardó con una versión más reciente de Disc Image Studio. Actualiza la aplicación para abrirlo.",
-    "cs": "Tento projekt byl uložen v novější verzi aplikace Disc Image Studio. Chcete-li jej otevřít, aktualizujte aplikaci."
+    "cs": "Tento projekt byl uložen v novější verzi aplikace Disc Image Studio. Chcete-li jej otevřít, aktualizujte aplikaci."
   },
   "不支持 schemaVersion={0}；当前支持 {1} 到 {2}。": {
     "zh-CN": "不支持 schemaVersion={0}；当前支持 {1} 到 {2}。",
@@ -33,7 +33,7 @@
     "ja": "プロジェクト内の画像が見つからないか、破損しています：{0}",
     "tr": "Projedeki görsel eksik veya bozuk: {0}",
     "es": "Falta una imagen del proyecto o está dañada: {0}",
-    "cs": "Obrázek v projektu chybí nebo je poškozený: {0}"
+    "cs": "Obrázek v projektu chybí nebo je poškozený: {0}"
   },
   "outputs.cdUseRgbk 仅适用于 CD 工程。": {
     "zh-CN": "outputs.cdUseRgbk 仅适用于 CD 工程。",
