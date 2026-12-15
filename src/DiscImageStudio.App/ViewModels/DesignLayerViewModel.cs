@@ -22,6 +22,7 @@ public partial class DesignLayerViewModel : ObservableObject
     [ObservableProperty] private double _scale = 1.0;
 
     public ImageSource? Image { get; private set; }
+    internal byte[]? OriginalImage { get; private set; }
 
     /// <summary>Small decode or vector drawing for the layer panel's list row.</summary>
     public ImageSource? Thumbnail { get; private set; }
@@ -49,10 +50,12 @@ public partial class DesignLayerViewModel : ObservableObject
     /// for it on the UI thread.</summary>
     public bool LoadImage(
         double contentOuterRadiusMm,
-        (ImageSource? Image, ImageSource? Thumbnail)? preloaded = null)
+        DecodedLayerImage? preloaded = null)
     {
         // When preloaded already ran on a background worker, do not fall back to synchronous UI decoding on failure.
-        Image = preloaded.HasValue ? preloaded.Value.Image : DesignComposer.DecodeFrozenImage(ImagePath);
+        DecodedLayerImage decoded = preloaded ?? DesignComposer.DecodeLayer(ImagePath);
+        OriginalImage = decoded.Original;
+        Image = decoded.Image;
         if (Image is null)
         {
             return false;
@@ -82,12 +85,7 @@ public partial class DesignLayerViewModel : ObservableObject
             BaseWidthMm = diameterMm * width / height;
         }
 
-        if (Thumbnail is null)
-        {
-            Thumbnail = preloaded.HasValue
-                ? preloaded.Value.Thumbnail ?? (Image is DrawingImage ? Image : null)
-                : (Image is DrawingImage ? Image : DesignComposer.DecodeThumbnail(ImagePath));
-        }
+        Thumbnail = decoded.Thumbnail;
 
         return true;
     }

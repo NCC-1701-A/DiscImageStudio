@@ -278,16 +278,17 @@ internal static class SvgImportTests
                     ModifiedUtc: DateTimeOffset.UtcNow);
                 string projPath = Path.Combine(root, "svg-test.discproj");
                 ProjectJsonStore.Save(projPath, document);
+                File.Delete(svgPath);
                 loadedDocument = ProjectJsonStore.Load(projPath);
             });
 
             // Exercise PreloadLayerImagesAsync on genuine MTA worker threads (not the STA UI thread).
-            Dictionary<string, (ImageSource? Image, ImageSource? Thumbnail)> preloaded =
+            var preloaded =
                 Task.Run(() => shell!.Design.PreloadLayerImagesAsync(loadedDocument!.Layers))
                     .GetAwaiter().GetResult();
 
-            Require(preloaded.TryGetValue(svgPath, out var entry)
-                && entry.Image is DrawingImage
+            var entry = preloaded.Single().Value;
+            Require(entry.Image is DrawingImage
                 && entry.Image.IsFrozen,
                 "PreloadLayerImagesAsync decodes SVG with <text> and <linearGradient> on MTA threads");
 

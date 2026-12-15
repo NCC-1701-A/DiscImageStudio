@@ -2,6 +2,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using DiscImageStudio.Core;
+using DiscImageStudio.Services;
 using DiscImageStudio.ViewModels;
 
 /// <summary>The layer panel's drag-reorder hands the view model a slot measured in the list's
@@ -54,10 +55,10 @@ internal static class LayerPanelTests
         BitmapSource? preloaded = BitmapSource.Create(
             4, 2, 96, 96, PixelFormats.Bgra32, null, new byte[4 * 2 * 4], 4 * 4);
         preloaded.Freeze();
-        Dictionary<string, (ImageSource? Image, ImageSource? Thumbnail)> map =
+        Dictionary<string, DecodedLayerImage> map =
             new(StringComparer.OrdinalIgnoreCase)
             {
-                ["missing-on-disk.png"] = (preloaded, preloaded),
+                ["missing-on-disk.png"] = new(preloaded, preloaded, null),
             };
         ProjectLayer layer = new("id", "Preloaded", "missing-on-disk.png", true, 1, 2, 3, 0.5);
         design.LoadLayers([layer], map);

@@ -1,4 +1,6 @@
 using System.IO;
+using System.Security.Cryptography;
+using System.Text.Json.Nodes;
 using DiscImageStudio.Core;
 
 internal static class ProjectStoreTests
@@ -8,6 +10,8 @@ internal static class ProjectStoreTests
         TestRoundtrip();
         TestBluRayRoundtrip();
         TestLegacySchemaUpgrade();
+        TestEmbeddedImageMigration();
+        TestVersionDiagnostics();
         TestOverwritePreservesSingleFile();
         TestLegacyImageProcessingSection();
         TestValidation();
@@ -235,6 +239,82 @@ internal static class ProjectStoreTests
         catch (InvalidDataException)
         {
         }
+    }
+
+    private static void TestEmbeddedImageMigration()
+    {
+        string directory = CreateTempDirectory();
+        string oldPath = Path.Combine(directory, "preview.discproj");
+        string path = Path.Combine(directory, "shared.discproj");
+        ProjectJsonStore.Save(oldPath, CreateDocument());
+        var preview = JsonNode.Parse(File.ReadAllText(oldPath))!.AsObject();
+        byte[] bytes = [1, 2, 3, 4];
+        string hash = Convert.ToHexString(SHA256.HashData(bytes));
+        preview["schemaVersion"] = 5;
+        preview["images"] = new JsonObject { [hash] = Convert.ToBase64String(bytes) };
+        foreach (var layer in preview["layers"]!.AsArray())
+            layer!["imageId"] = hash;
+        string original = preview.ToJsonString();
+        File.WriteAllText(oldPath, original);
+        var loaded = ProjectJsonStore.Load(oldPath);
+        Require(loaded.Layers.All(l => l.ImageId == hash && l.ImageBytes!.SequenceEqual(bytes)), "read schema 5");
+        ProjectJsonStore.Save(path, loaded);
+        Require(File.ReadAllText(oldPath) == original, "opening and saving a copy preserves the original");
+        var saved = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        Require((int)saved["schemaVersion"]! == 6 && saved["images"]!.AsObject().Count == 1
+            && saved["layers"]!.AsArray().All(l => !l!.AsObject().ContainsKey("imageId"))
+            && loaded.Layers.All(l => (string?)saved["layerImages"]![l.Id] == hash), "schema 6 root references");
+        var reopened = ProjectJsonStore.Load(path);
+        Require(reopened.Layers.Count == 2 && !reopened.Layers[1].Visible
+            && reopened.Layers[0].RotationDeg == 90
+            && reopened.Layers.All(l => l.ImageBytes!.SequenceEqual(bytes)), "migration preserves artwork and transforms");
+        ProjectJsonStore.Save(path, reopened with { Layers = [] });
+        var empty = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        Require((int)empty["schemaVersion"]! == 2 && !empty.ContainsKey("layerImages") && !empty.ContainsKey("images"),
+            "removing artwork returns to the older schema");
+
+        Reject(d => d.Remove("layerImages"));
+        Reject(d => d["layerImages"]!["layer-top"] = "missing");
+        Reject(d => d["layerImages"]!["orphan"] = hash);
+        Reject(d => d["layers"]![0]!["imageId"] = hash);
+        Reject(d => d["schemaVersion"] = 5);
+        Reject(d => d["schemaVersion"] = 4);
+        Reject(d => d["images"]![hash] = "AQID");
+        Reject(d => d["images"]!["unused"] = "AQID");
+        Reject(d => d["layers"]![1]!["id"] = "layer-bottom");
+        preview["images"]![hash] = "AQID";
+        ExpectRejected(path, preview.ToJsonString());
+
+        void Reject(Action<JsonObject> mutate)
+        {
+            var copy = saved.DeepClone().AsObject();
+            mutate(copy);
+            ExpectRejected(path, copy.ToJsonString());
+        }
+    }
+
+    private static void TestVersionDiagnostics()
+    {
+        string path = Path.Combine(CreateTempDirectory(), "future.discproj");
+        const string update = "请升级软件后重试";
+        ExpectRejected(path, """{"schemaVersion":7,"layers":[{"newMember":true}]}""", update);
+        ExpectRejected(path, """{"layers":[{"newMember":true}],/*version*/"SCHEMAVERSION":7,}""", update);
+        ExpectRejected(path, """{"schemaVersion":7,"layers":[""", "格式有误");
+        ExpectRejected(path, """{"schemaVersion":6,"layers":[{"schemaVersion":7}]}""", "格式有误");
+        ExpectRejected(path, """{"schemaVersion":2,"schemaVersion":7}""", "格式有误");
+    }
+
+    private static void ExpectRejected(string path, string json, string? diagnostic = null)
+    {
+        File.WriteAllText(path, json, System.Text.Encoding.UTF8);
+        try { ProjectJsonStore.Load(path); }
+        catch (InvalidDataException exception)
+        {
+            Require(diagnostic is null || exception.Message.Contains(diagnostic, StringComparison.Ordinal), exception.Message);
+            Require(File.ReadAllText(path) == json, "rejected file unchanged");
+            return;
+        }
+        throw new InvalidOperationException("ProjectStore: invalid file accepted.");
     }
 
     private static void TestValidation()

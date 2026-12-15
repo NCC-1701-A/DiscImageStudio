@@ -53,6 +53,7 @@ if (args is ["--test-ux"])
 
 if (args is ["--test-image-drop"])
 {
+    ProjectStoreTests.Run();
     ImageDropTests.Run();
     LayerPanelTests.Run();
     SvgImportTests.Run();

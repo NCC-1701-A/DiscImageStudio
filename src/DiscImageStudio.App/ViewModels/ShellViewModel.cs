@@ -32,6 +32,9 @@ public partial class ShellViewModel : ObservableObject
     private string? _lastOutputPath;
     private bool _isApplyingProject;
     private int _openProjectGeneration;
+    private int _projectRevision;
+    private int _projectSession;
+    private readonly SemaphoreSlim _saveGate = new(1, 1);
     private Workspace _calibrationReturnPage = Workspace.Home;
     private bool _isWritingComposite;
     private BurnProgressDisplay? _burnProgressDisplay;
@@ -581,10 +584,11 @@ public partial class ShellViewModel : ObservableObject
     /// funnels through here, so the unsaved-changes check has exactly one home.</summary>
     internal async Task OpenProjectFromAsync(string path)
     {
+        int generation = ++_openProjectGeneration;
         ProjectDocument document;
         try
         {
-            document = ProjectJsonStore.Load(path);
+            document = await Task.Run(() => ProjectJsonStore.Load(path));
         }
         catch (Exception exception)
         {
@@ -597,9 +601,8 @@ public partial class ShellViewModel : ObservableObject
         // the project this call is about to replace. The generation token makes the newest
         // open the only one that applies; the check below runs after the decode so those
         // edits are still seen by the unsaved-changes prompt.
-        int generation = ++_openProjectGeneration;
-        Dictionary<string, (ImageSource? Image, ImageSource? Thumbnail)> preloadedImages =
-            await Design.PreloadLayerImagesAsync(document.Layers);
+        if (generation != _openProjectGeneration) return;
+        var preloadedImages = await Design.PreloadLayerImagesAsync(document.Layers);
         if (generation != _openProjectGeneration)
         {
             return;
@@ -631,7 +634,7 @@ public partial class ShellViewModel : ObservableObject
     private void OpenDocument(
         string path,
         ProjectDocument document,
-        IReadOnlyDictionary<string, (ImageSource? Image, ImageSource? Thumbnail)>? preloadedLayers = null)
+        IReadOnlyDictionary<string, DecodedLayerImage>? preloadedLayers = null)
     {
         _isApplyingProject = true;
         try
@@ -739,7 +742,7 @@ public partial class ShellViewModel : ObservableObject
 
         try
         {
-            await SaveToAsync(ProjectFilePath!);
+            await SaveToAsync(null);
         }
         catch (Exception exception)
         {
@@ -773,9 +776,24 @@ public partial class ShellViewModel : ObservableObject
         }
     }
 
-    private async Task SaveToAsync(string path)
+    private async Task SaveToAsync(string? path)
     {
-        ProjectDocument current = CurrentProject!;
+        int session = _projectSession;
+        await _saveGate.WaitAsync();
+        try
+        {
+            if (session == _projectSession && CurrentProject is { } current)
+                await SaveSnapshotAsync(path ?? ProjectFilePath!, current);
+        }
+        finally
+        {
+            _saveGate.Release();
+        }
+    }
+
+    private async Task SaveSnapshotAsync(string path, ProjectDocument current)
+    {
+        int revision = _projectRevision;
         ProjectDocument document = current with
         {
             Geometry = ProjectSession.CaptureGeometry(current, State),
@@ -788,10 +806,13 @@ public partial class ShellViewModel : ObservableObject
             ThumbnailPngBase64 = await Design.RenderThumbnailAsync() ?? current.ThumbnailPngBase64,
             ModifiedUtc = DateTimeOffset.Now,
         };
-        ProjectJsonStore.Save(path, document);
+        if (!ReferenceEquals(current, CurrentProject)) return;
+        await Task.Run(() => ProjectJsonStore.Save(path, document));
+        if (!ReferenceEquals(current, CurrentProject)) return;
         CurrentProject = document;
         ProjectFilePath = Path.GetFullPath(path);
-        IsDirty = false;
+        // A large image can take time to serialize. Edits during that time still need saving.
+        IsDirty = revision != _projectRevision;
         _recentProjects.Record(new RecentProjectEntry(
             document.Name,
             document.DiscFamily,
@@ -839,6 +860,7 @@ public partial class ShellViewModel : ObservableObject
 
     private void CloseCurrentProject()
     {
+        _projectSession++;
         // Any in-flight open belongs to the project being replaced; it must not apply on top
         // of whatever replaces this one (for example a new project created while it decoded).
         _openProjectGeneration++;
@@ -856,6 +878,7 @@ public partial class ShellViewModel : ObservableObject
     {
         if (IsProjectOpen && !_isApplyingProject)
         {
+            _projectRevision++;
             IsDirty = true;
         }
     }
@@ -1014,7 +1037,7 @@ public partial class ShellViewModel : ObservableObject
             && !_isWritingComposite
             && Array.IndexOf(ProjectDirtyProperties, e.PropertyName) >= 0)
         {
-            IsDirty = true;
+            MarkProjectDirty();
         }
     }
 
