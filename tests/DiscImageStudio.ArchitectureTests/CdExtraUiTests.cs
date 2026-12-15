@@ -281,7 +281,7 @@ internal static class CdExtraUiTests
         Require(!state.CdExtraColor && !export.ShowCdRgbkMode, "color is opt-in and single-track RGBK hidden");
         state.CdExtraColor = true;
         Require(export.CreateCdImageRequest(composite).ExtraColor && !state.CdUseRgbk
-            && !shell.Burn.IsCdRgbk && shell.Burn.IsCdExtraBurn, "CD Extra color remains on the two-session path");
+            && !shell.Burn.IsCdRgbk && state.CdExtraEnabled, "CD Extra color remains on the two-session path");
         state.CdExtraColor = false;
         export.CdExtraSession2StartLba = "15,060";
         Require(export.CreateCdImageRequest(composite).Session2StartLba == 15_060, "the grouped form the app prints is one LBA");
@@ -558,6 +558,10 @@ internal static class CdExtraUiTests
             shell.IsProjectOpen = true;
             shell.Design.SetDiscFamily(OpticalDiscFamily.CompactDisc);
             ProjectSession.ApplyToState(document, shell.State);
+            shell.State.CdExtraColor = true;
+            Require(shell.Burn.IsCdExtraBurn && !shell.Burn.IsCdRgbk && !shell.Burn.ShowCdRgbkMode
+                && shell.Export.CreateCdImageRequest(source).ExtraColor, "same color mode for both CD Extra pages");
+            shell.State.CdExtraColor = false;
             shell.SelectWorkspace(Workspace.Design);
             shell.Design.LoadLayers(document.Layers);
             ToneViewModel tone = shell.Design.Tone;
