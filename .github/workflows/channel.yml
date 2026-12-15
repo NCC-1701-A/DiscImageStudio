@@ -1,7 +1,7 @@
-name: WPF CD Extra RGBK field test 1
+name: WPF CD Extra RGBK calibration 2
 on:
   push:
-    branches: [codex/extra-field-1215]
+    branches: [codex/extra-cal-1215]
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,7 +34,7 @@ jobs:
           dotnet publish src/DiscImageStudio.App -c Release -r win-x64 --self-contained true -p:EnableCompressionInSingleFile=true -p:NuGetAudit=false -o portable
           if ($LASTEXITCODE) {exit $LASTEXITCODE}
           $app = Get-Item portable/DiscImageStudio.exe
-          if ($app.VersionInfo.FileVersion -ne '11.1.10.1') {throw 'Unexpected file version'}
+          if ($app.VersionInfo.FileVersion -ne '11.1.10.2') {throw 'Unexpected file version'}
           $p = Start-Process $app.FullName -PassThru
           for ($i=0; $i -lt 60; $i++) {
             Start-Sleep 1
@@ -70,10 +70,10 @@ jobs:
       - name: Package verified binaries and test pattern
         run: |
           Copy-Item research/channel/使用说明.txt portable
-          Copy-Item fixture/rgbk.png portable/RGBK.png
+          Copy-Item research/channel/校准图.html portable
       - uses: actions/upload-artifact@v4
         with:
-          name: DiscImageStudio-WPF-11.1.10.1-CD-Extra-RGBK
+          name: DiscImageStudio-WPF-11.1.10.2-CD-Extra-Cal
           path: portable/
           retention-days: 14
           if-no-files-found: error

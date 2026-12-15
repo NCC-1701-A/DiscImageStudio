@@ -70,6 +70,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
         // music tags, or from the design page when that is chosen, and never writes back.
         _text = new ViewModels.CdExtraCdTextModel(projectCdText, projectTrackTexts);
         InitializeComponent();
+        ColorCheck.Checked += (_, _) => VerifyPictureCheck.IsChecked = true;
         CdTextFields.DataContext = _text;
         _text.SyncTracks(_music);
         _text.Changed += () =>
@@ -501,6 +502,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
             _refreshMediaAfterTask = true;
             Append(Zh.F($"刻录机：{device.DisplayName}，请求 {choice.DisplayName}。刻录包：{directory}", $"Recorder: {device.DisplayName}, requested speed {choice.DisplayName}. Package: {directory}"));
             CdExtraPackage package = await Task.Run(() => CdExtraPackage.Load(directory), token);
+            if (color) Append($"{CdExtraColorArtwork.Recipe} · VerifyPicture={verifyPicture}");
             IProgress<string> progress = new Progress<string>(Append);
             var request = await StaWorker.RunAsync(() => package.CreateBurnRequest(
                 directory, device.Id, choice.Speed, token, progress.Report, extraColor: color));

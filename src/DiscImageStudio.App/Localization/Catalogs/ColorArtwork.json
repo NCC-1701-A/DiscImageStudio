@@ -1,13 +1,13 @@
 {
   "CdExtraColor.Test": {
-    "zh-CN": "CD Extra 彩色图案（实机测试）",
-    "zh-TW": "CD Extra 彩色圖案（實機測試）",
-    "en": "CD Extra color artwork (test)"
+    "zh-CN": "CD Extra 六档校准（替换图案）",
+    "zh-TW": "CD Extra 六檔校準（取代圖案）",
+    "en": "CD Extra calibration (replaces artwork)"
   },
   "CdExtraColor.Hint": {
-    "zh-CN": "仅改变第二会话的图案。预览仍为黑白，实际显色需实盘确认。此选项不保存到工程。",
-    "zh-TW": "僅變更第二區段的圖案。預覽仍為黑白，實際顯色需實碟確認。此選項不會儲存到專案。",
-    "en": "Only the second session artwork changes. The preview stays monochrome. Verify colors on disc. This option is not saved in the project."
+    "zh-CN": "用六组同心色环替换本次输出的设计图。工程、音乐和随盘文件不变。预览不显示校准图。",
+    "zh-TW": "以六組同心色環取代本次輸出的設計圖。專案、音樂和隨附檔案不變。預覽不顯示校準圖。",
+    "en": "Output six groups of calibration rings instead of the design. Project, audio and data files stay unchanged. The preview does not show the rings."
   },
   "ColorArtwork.Mode": {
     "zh-CN": "彩色绘图（实验）",

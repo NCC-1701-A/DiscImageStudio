@@ -29,6 +29,11 @@ internal static class CdExtraPackageTests
             try
             {
                 window.Show();
+                var choice = (CheckBox)window.FindName("ColorCheck");
+                var verify = (CheckBox)window.FindName("VerifyPictureCheck");
+                if (choice.IsChecked == true) throw new InvalidOperationException("Calibration must be opt-in.");
+                choice.IsChecked = true;
+                if (verify.IsChecked != true) throw new InvalidOperationException("Calibration must suggest readback.");
                 if (!window.IsVisible || window.Icon is null || window.FindName("OpenPackageButton") is not Button { IsEnabled: true })
                     throw new InvalidOperationException("The legacy package tool must open with an accessible import action.");
             }
@@ -62,6 +67,17 @@ internal static class CdExtraPackageTests
             || bytes.AsSpan().IndexOf("README.TXT"u8) < 0)
             throw new InvalidOperationException("Legacy package did not stream the measured ISO with its actual data file.");
 
+        var calibration = package.CreateBurnRequest(root, "fake", new OpticalWriteSpeed(1200, false), default, _ => { }, extraColor: true);
+        var calibrationData = calibration.CreateData(new CdExtraSessionStart(measured, 1000, 15_000, [0]));
+        string second = Path.Combine(Directory.GetDirectories(root, "data-*").Single(path => path != session), "artwork-data.iso");
+        using var actual = new MemoryStream();
+        calibrationData.Produce(actual, default);
+        byte[] iso2 = File.ReadAllBytes(second);
+        if (CdExtraImageMetadata.TryLoad(second)?.ColorRecipe != CdExtraColorArtwork.Recipe ||
+            !actual.ToArray().AsSpan().SequenceEqual(iso2) || bytes.AsSpan().SequenceEqual(iso2) ||
+            !bytes.AsSpan().SequenceEqual(File.ReadAllBytes(iso)) || iso2.AsSpan().IndexOf("README.TXT"u8) < 0)
+            throw new InvalidOperationException("Calibration must write a separate verified session image.");
+        Console.WriteLine("CAL-TEST reused old package, opt-in readback, separate measured ISO, README and unchanged first image");
         string shorter = Path.Combine(root, "short.wav");
         CdExtraLayoutTests.WriteWave(shorter, frames: 150 * 588, seed: 8);
         string next = Path.Combine(root, "new");

@@ -1,54 +1,56 @@
 namespace DiscImageStudio.Cd;
 
-/// <summary>Experimental Mode 1 artwork. Only the color labels are retained before
-/// the audio session. The actual drawing interval depends on the measured start.</summary>
+/// <summary>Opt-in calibration disc. Only the measured second-session drawing area is replaced.</summary>
 public sealed class CdExtraColorArtwork
 {
-    public const string Recipe = "extra-rgbk-blue-repeat-1";
-    private readonly byte[] _labels;
+    public const string Recipe = "extra-rgbk-phase-0-4-8-12-16-20-r-b2-g-b3-mix-k-v2";
     internal CdDiscParameters Disc { get; }
+    private readonly byte[][] _patterns = new byte[36][];
+    private const int Payload = CdDataImageGenerator.BytesPerSector;
 
     public CdExtraColorArtwork(string imagePath, CdDiscParameters parameters, CancellationToken token = default)
     {
         Disc = parameters;
-        _labels = CdRgbkStreamingGenerator.ExtraLabels(imagePath, parameters, token);
-    }
-
-    // Absolute LBAs, exactly as for the upstream single-track reference. Keep
-    // independent encoders per producer, including after a retry or restart.
-    internal void Write(Stream output, uint first, uint end, byte[] mask, CancellationToken token)
-    {
+        // Identical periodic content in each phase group. Never reuse arbitrary artwork
+        // in a calibration record. Precompute all patterns before audio is written.
+        const int n = CdRgbkPcmEncoder.FramesPerSector;
         var encoder = new CdRgbkPcmEncoder(default, protectDarkInteriors: true);
-        const int stride = CdDiscParameters.BytesPerSector;
-        const int payload = CdDataImageGenerator.BytesPerSector;
-        const int frames = CdRgbkPcmEncoder.FramesPerSector;
-        const int frameBytes = CdRgbkPcmEncoder.FrameBytes;
-        const int block = 128;
-        var buffer = new byte[block * stride];
-        var sector = new byte[payload];
-        for (uint lba = first; lba < end;)
+        byte[] solid = [0, 2, 1, 2, 0, 3];
+        byte[] mixed = [0, 1, 1, 2, 2, 0, 3];
+        for (int stripe = 0; stripe < 6; stripe++)
         {
             token.ThrowIfCancellationRequested();
-            int count = (int)Math.Min(block, end - lba);
-            var pcm = buffer.AsSpan(0, count * stride);
-            encoder.Fill(_labels, checked((int)lba * frames), pcm);
-            for (int k = 0; k < count; k++)
+            var labels = new byte[n + CdRgbkPcmEncoder.RankedLookaheadFrames];
+            for (int i = 0; i < labels.Length; i++)
+                labels[i] = stripe == 4 ? mixed[(i % n) / 14] : solid[stripe];
+            byte[] pcm = new byte[CdDiscParameters.BytesPerSector];
+            encoder.Fill(labels, 0, pcm);
+            // Stripe 1 is the unmodified upstream blue. Stripe 3 is the repeated
+            // blue from scheme 3. The mixed stripe exercises CIRC at transitions.
+            if (stripe == 3) pcm.AsSpan().Fill(0x26);
+            for (int phase = 0; phase < 6; phase++)
+                _patterns[phase * 6 + stripe] = pcm.AsSpan(16 + phase * 4, Payload).ToArray();
+        }
+    }
+
+    internal void Write(Stream output, uint first, uint end, byte[] mask, CancellationToken token)
+    {
+        long count = (long)end - first;
+        if (count < 36) throw new ArgumentException("Calibration requires at least 36 artwork sectors.");
+        var sector = new byte[Payload];
+        int previous = -1;
+        for (uint lba = first; lba < end; lba++)
+        {
+            token.ThrowIfCancellationRequested();
+            int stripe = (int)((lba - first) * 36L / count);
+            if (stripe != previous)
             {
-                token.ThrowIfCancellationRequested();
-                Span<byte> raw = pcm.Slice(k * stride, stride);
-                for (int j = 0; j < stride; j += frameBytes)
-                {
-                    Span<byte> frame = raw.Slice(j, frameBytes);
-                    if (frame[0] == 0x26 && frame.SequenceEqual(CdRgbkPcmEncoder.BlueFrame))
-                        frame.Fill(0x26);
-                }
-                // Both transports swap adjacent bytes before CIRC. Compensate
-                // the data scrambler only. Header, EDC and ECC belong to the drive.
-                for (int i = 0; i < payload; i++)
-                    sector[i] = (byte)(raw[i + 16] ^ mask[i + 4]);
-                output.Write(sector.AsSpan());
+                var pattern = _patterns[stripe];
+                for (int i = 0; i < Payload; i++)
+                    sector[i] = (byte)(pattern[i] ^ mask[i + 4]);
+                previous = stripe;
             }
-            lba += (uint)count;
+            output.Write(sector.AsSpan());
         }
     }
 }

@@ -133,7 +133,10 @@ public partial class BurnViewModel : ObservableObject
         _state.PropertyChanged += (_, args) =>
         {
             if (!UseCalibrationPattern && args.PropertyName == nameof(DiscParametersState.CdExtraColor))
+            {
+                if (_state.CdExtraColor) CdExtraVerifyPicture = true;
                 UpdateSourceSummary();
+            }
             if (!UseCalibrationPattern && args.PropertyName is
                 nameof(DiscParametersState.DvdReadCompatibility) or nameof(DiscParametersState.DvdReadCompatibilityMode)
                 or nameof(DiscParametersState.DvdUseRgbk))

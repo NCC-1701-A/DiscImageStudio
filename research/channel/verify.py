@@ -204,17 +204,43 @@ for path in prefixes:
         if phase==0 and mode=='calibrated':
             require(version==original,'zero displacement')
         if mode=='blue-repeat':
-            for ext in ('.iso','.stream'):
+            # Check all 36 bands against an independent division into LBA ranges.
+            # Only the interior CIRC lanes below are fully within a Mode 1 payload.
+            swatches=np.array([palette[0],palette[2],palette[1],np.full(24,38,np.uint8),palette[0],palette[3]])
+            lanes=np.array([0,1,8,9,16,17,2,3,10,11,18,19])^1
+            group=phase//4
+            def boundary(k): return (k*(hi-lo)+35)//36
+            for ext in ('.stream','.iso'):
                 product=path.with_suffix(ext).read_bytes()
-                require(product[before:]==version[before:],'field version differs from independently generated scheme 3')
+                require(product[after:]==baseline[after:],'tail and outer files')
                 require(files(product,start,True,first,end)==expected,'product Joliet mismatch')
                 require(Counter(files(product,start,False,first,end).values())==Counter(expected.values()),'product ISO mismatch')
-                # Exclude only the metadata zone for independent timestamp differences.
-                require(product[before:after]==version[before:after],'reference blue-repeat')
-            for ext in ('.stream','.iso'):
-                restored, qtest, _, _, _, _=run(path.with_suffix(ext),0,start,phase,offset,length)
+                data=np.frombuffer(product[before:after],np.uint8).reshape(-1,2048)^scramble
+                for k in range(6):
+                    band=6*group+k
+                    chunk=data[boundary(band):boundary(band+1)]
+                    require(len(chunk)>1 and np.all(chunk==chunk[0]),'missing or inconsistent stripe')
+                    if k!=4:
+                        ref=np.tile(swatches[k],98)[16+phase:2064+phase]
+                        require(np.all(chunk==ref),'wrong compensation or texture')
+                    else:
+                        base_mix=data[boundary(4)]
+                        require(np.all(chunk[0,:2048-phase]==base_mix[phase:]),'shifted blend mismatch')
+                where=boundary(group*6)
+                length_cal=boundary(group*6+6)-where
+                restored,qtest,physical,_,_,_=run(path.with_suffix(ext),0,start,phase,lo+where,length_cal)
                 require(qtest==q0 and files(restored,start,True,first,end)==expected, 'field channel readback')
-            print('FIELD-TEST scheme 3 readback verified', path.stem, phase, flush=True)
+                f=physical.reshape(-1,98,32)[:,49:86,:12]
+                for k in range(6):
+                    band=6*group+k
+                    observed=f[boundary(band)-where:boundary(band+1)-where]
+                    if k==4:
+                        colors=np.array([0,1,1,2,2,0,3])[np.arange(49,86)//14]
+                        ref=palette[colors][:,lanes]
+                    else:
+                        ref=swatches[k,lanes]
+                    require(np.all(observed==ref),f'CIRC prefix {ext} {phase} {k}')
+            print('CAL-TEST verified 36 stripes, matched CIRC and readback',path.stem,phase,flush=True)
         variant=disk/'variant.bin'
         variant.write_bytes(version)
         got,q,f2,waves,peak,frames=run(variant,0,start,phase,offset,length)
