@@ -21,6 +21,7 @@ internal static class CdExtraLayoutTests
             TestMusicFiles(directory);
             TestIsoBias(directory);
             TestSessionImage(directory);
+            ProbeMode1(directory);
             TestExportAndCli(directory);
         }
         finally { Directory.Delete(directory, recursive: true); }
@@ -314,6 +315,79 @@ internal static class CdExtraLayoutTests
             offset += record.Length;
         }
         return records;
+    }
+
+    // Research only: a cooked data-track prototype, never passed to a recorder.
+    // Compare with upstream PCM before the transport's byte swap. Both transports
+    // swap adjacent bytes before CIRC (ECMA-130 sections 15-17). No optical model.
+    private static void ProbeMode1(string directory)
+    {
+        const int size = 96;
+        var pixels = new byte[size * size * 4];
+        for (int i = 0; i < size * size; i++)
+        {
+            int band = i % size / 24;
+            if (band < 3) pixels[i * 4 + band] = 255;
+            pixels[i * 4 + 3] = 255;
+        }
+        string image = Path.Combine(directory, "colors.png");
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(BitmapSource.Create(size, size, 96, 96,
+            PixelFormats.Bgra32, null, pixels, size * 4)));
+        using (var file = File.Create(image)) png.Save(file);
+        string data = Directory.CreateDirectory(Path.Combine(directory, "color-files")).FullName;
+        byte[] payload = new byte[5000];
+        new Random(180).NextBytes(payload);
+        File.WriteAllBytes(Path.Combine(data, "A.BIN"), payload);
+        string wave = Path.Combine(directory, "reference.wav");
+        byte[] music = WriteWave(wave, 588 * 300, 71);
+        var info = CdMusicFile.Inspect(wave);
+        var disc = new CdDiscParameters(24.5, 27.5, 15_000, UsableSectors: 14_998, SourceImageOuterRadiusMm: 27.5);
+        using var reference = new MemoryStream();
+        CdRgbkStreamingGenerator.Generate(image, reference, disc);
+        byte[] pcm = reference.ToArray();
+        byte[] mask = ScrambleMask();
+        foreach (bool outer in new[] { false, true })
+        foreach (long? measured in new long?[] { null, 11709 })
+        {
+            var layout = CdExtraLayout.Plan(disc, [info.RecordedSectors], measured);
+            int start = checked((int)layout.Session2StartLba);
+            var plan = CdDataImageGenerator.PrepareSessionLayout(disc, start, layout.DataTrackSectors,
+                data, "CD_EXTRA", outer);
+            byte[] original = Generate(image, disc, plan, ToneProfile.LegacyBinary);
+            byte[] modified = original.ToArray();
+            // Exclude the whole trailing post-gap even on builds where monochrome
+            // drawing is allowed to extend through that gap.
+            int end = checked((int)Math.Min(plan.DrawingEndLbaExclusive, start + plan.VolumeSectors));
+            int first = (int)plan.DrawingStartLba;
+            int changed = 0;
+            for (int lba = first; lba < end; lba++)
+            {
+                for (int i = 0; i < 2048; i++)
+                {
+                    int j = (lba - start) * 2048 + i;
+                    modified[j] = (byte)(pcm[lba * 2352 + 16 + i] ^ mask[4 + i]);
+                    if (modified[j] != original[j]) changed++;
+                }
+            }
+            int before = (first - start) * 2048, after = (end - start) * 2048;
+            Require(changed > 0 && original.AsSpan(0, before).SequenceEqual(modified.AsSpan(0, before))
+                && original.AsSpan(after).SequenceEqual(modified.AsSpan(after)), "only drawing changed");
+            uint root = BinaryPrimitives.ReadUInt32LittleEndian(modified.AsSpan(16 * 2048 + 158));
+            var record = ReadDirectory(modified, root, (uint)start).Single(r => r.Name == "A.BIN;1");
+            Require(modified.AsSpan(((int)record.Extent - start) * 2048, payload.Length).SequenceEqual(payload),
+                "file located by absolute ISO extent is unchanged");
+            using var sound = new MemoryStream();
+            CdMusicFile.WritePaddedPcm(CdMusicFile.Inspect(wave), sound);
+            Require(sound.ToArray().SequenceEqual(music), "music PCM unchanged");
+            for (int i = before; i < after; i++)
+            {
+                int pos = (start + i / 2048) * 2352 + 16 + i % 2048;
+                if ((modified[i] ^ mask[i % 2048 + 4]) != pcm[pos])
+                    throw new InvalidDataException("Mode 1 mismatch");
+            }
+            Console.WriteLine($"MODE1-PROBE start={start} outer={outer} drawing=[{first},{end}) payload={after-before} changed={changed} PCM={music.Length} file={payload.Length} mismatch=0 (pre-CIRC, no recorder)");
+        }
     }
 
     private static void TestSessionImage(string directory)
