@@ -29,6 +29,9 @@ internal enum SettingsOutcome
 /// </summary>
 internal sealed class SettingsPage : UserControl
 {
+    // The shared settings view model belongs to the WPF assembly, which has its own version.
+    internal static string VersionText => L.F($"版本 {typeof(SettingsPage).Assembly.GetName().Version!.ToString(3)}");
+
     private const int CleanupCategory = 3;
     private readonly SettingsViewModel _vm;
     private readonly StudioDialogs _dialogs;
@@ -519,7 +522,7 @@ internal sealed class SettingsPage : UserControl
         head.Children.Add(new Image { Source = Ui.AppIcon(), Width = 64, Height = 64, VerticalAlignment = VerticalAlignment.Center });
         var name = new StackPanel { Margin = new Thickness(16, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
         name.Children.Add(new TextBlock { Text = "Disc Image Studio (WinUI)", FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.Medium });
-        name.Children.Add(new TextBlock { Text = _vm.VersionText, Margin = new Thickness(0, 6, 0, 0), Foreground = Ui.Brush("TextFillColorSecondaryBrush") });
+        name.Children.Add(new TextBlock { Text = VersionText, Margin = new Thickness(0, 6, 0, 0), Foreground = Ui.Brush("TextFillColorSecondaryBrush") });
         var update = new TextBlock { Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(update, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         _bind.On(_vm, () =>

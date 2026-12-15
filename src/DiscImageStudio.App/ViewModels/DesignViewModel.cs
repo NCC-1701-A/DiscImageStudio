@@ -322,8 +322,7 @@ public partial class DesignViewModel : ObservableObject
         ImportImagesCommand.NotifyCanExecuteChanged();
         try
         {
-            Dictionary<string, (ImageSource? Image, ImageSource? Thumbnail)> decoded =
-                await DecodePathsAsync(requestedPaths);
+            var decoded = await DecodePathsAsync(requestedPaths.Select(path => (path, path, (byte[]?)null)));
             if (generation != _importGeneration || _shell.IsBusy)
             {
                 return;
@@ -338,11 +337,7 @@ public partial class DesignViewModel : ObservableObject
                     ImagePath = path,
                     Name = Path.GetFileName(path),
                 };
-                (ImageSource? Image, ImageSource? Thumbnail)? preloaded =
-                    decoded.TryGetValue(path, out (ImageSource? Image, ImageSource? Thumbnail) cached)
-                        ? cached
-                        : null;
-                if (!layer.LoadImage(contentOuterRadiusMm, preloaded))
+                if (!decoded.TryGetValue(path, out var preloaded) || !layer.LoadImage(contentOuterRadiusMm, preloaded))
                 {
                     failed.Add(path);
                     continue;
@@ -759,16 +754,19 @@ public partial class DesignViewModel : ObservableObject
     /// while opening. Distinct paths decode once, in parallel. The result belongs to the
     /// caller: keeping it off this view model means a superseded open cannot leak its images
     /// into the next project.</summary>
-    public Task<Dictionary<string, (ImageSource? Image, ImageSource? Thumbnail)>> PreloadLayerImagesAsync(
+    public Task<Dictionary<string, DecodedLayerImage>> PreloadLayerImagesAsync(
         IReadOnlyList<ProjectLayer> layers)
-        => DecodePathsAsync(layers.Select(layer => layer.ImagePath));
+        => DecodePathsAsync(layers.Select(layer => (ImageKey(layer), layer.ImagePath, layer.ImageBytes)));
 
-    private static async Task<Dictionary<string, (ImageSource? Image, ImageSource? Thumbnail)>> DecodePathsAsync(
-        IEnumerable<string> rawPaths)
+    private static string ImageKey(ProjectLayer layer)
+        => layer.ImageId is { } id ? id + Path.GetExtension(layer.ImagePath) : layer.ImagePath;
+
+    private static async Task<Dictionary<string, DecodedLayerImage>> DecodePathsAsync(
+        IEnumerable<(string Key, string Path, byte[]? Bytes)> sources)
     {
-        string[] paths = rawPaths
-            .Where(path => !string.IsNullOrWhiteSpace(path))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+        var paths = sources
+            .Where(source => !string.IsNullOrWhiteSpace(source.Path))
+            .DistinctBy(source => source.Key, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         if (paths.Length == 0)
         {
@@ -777,22 +775,18 @@ public partial class DesignViewModel : ObservableObject
 
         return await Task.Run(() =>
         {
-            Dictionary<string, (ImageSource? Image, ImageSource? Thumbnail)> map =
+            Dictionary<string, DecodedLayerImage> map =
                 new(StringComparer.OrdinalIgnoreCase);
             object gate = new();
             Parallel.ForEach(
                 paths,
                 new ParallelOptions { MaxDegreeOfParallelism = Math.Min(4, Environment.ProcessorCount) },
-                path =>
+                source =>
                 {
-                    ImageSource? image = DesignComposer.DecodeFrozenImage(path);
-                    ImageSource? thumbnail = image is DrawingImage
-                        ? image
-                        : DesignComposer.DecodeThumbnail(path);
-                    (ImageSource? Image, ImageSource? Thumbnail) entry = (image, thumbnail);
+                    var entry = DesignComposer.DecodeLayer(source.Path, source.Bytes);
                     lock (gate)
                     {
-                        map[path] = entry;
+                        map[source.Key] = entry;
                     }
                 });
             return map;
@@ -801,7 +795,7 @@ public partial class DesignViewModel : ObservableObject
 
     public void LoadLayers(
         IReadOnlyList<ProjectLayer> layers,
-        IReadOnlyDictionary<string, (ImageSource? Image, ImageSource? Thumbnail)>? preloadedImages = null)
+        IReadOnlyDictionary<string, DecodedLayerImage>? preloadedImages = null)
     {
         _importGeneration++;
         _suppressLayerEvents = true;
@@ -824,13 +818,8 @@ public partial class DesignViewModel : ObservableObject
                     RotationDeg = layer.RotationDeg,
                     Scale = layer.Scale,
                 };
-                (ImageSource? Image, ImageSource? Thumbnail)? preloaded = null;
-                if (layer.ImagePath is { Length: > 0 } path
-                    && preloadedImages is not null
-                    && preloadedImages.TryGetValue(path, out (ImageSource? Image, ImageSource? Thumbnail) cached))
-                {
-                    preloaded = cached;
-                }
+                var preloaded = preloadedImages?.GetValueOrDefault(ImageKey(layer))
+                    ?? DesignComposer.DecodeLayer(layer.ImagePath, layer.ImageBytes);
 
                 if (viewModel.LoadImage(ContentOuterRadiusMm, preloaded))
                 {
@@ -921,7 +910,8 @@ public partial class DesignViewModel : ObservableObject
                 layer.TranslateXMm,
                 layer.TranslateYMm,
                 layer.RotationDeg,
-                layer.Scale * (Math.Max(layer.BaseWidthMm, layer.BaseHeightMm) / (2 * ContentOuterRadiusMm))))
+                layer.Scale * (Math.Max(layer.BaseWidthMm, layer.BaseHeightMm) / (2 * ContentOuterRadiusMm)))
+                { ImageBytes = layer.OriginalImage })
             .ToList();
 
     // ---- Composite pipeline ----
