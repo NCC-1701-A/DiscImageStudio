@@ -488,8 +488,10 @@ public sealed partial class CdExtraWindow : TransitionWindow
         if (_package is null || _directory is null) return;
         if (_devices.SelectedItem is not OpticalBurnDevice device) { Append(Zh.T("请选择刻录机。", "Select a recorder.")); return; }
         if (_speed.SelectedItem is not WriteSpeedChoice choice) return;
+        bool color = ColorCheck.IsChecked == true;
         if (!await CdTextConfirm.ShowAsync(Zh.T("确认 CD Extra 刻录", "Confirm the CD Extra burn"),
             Zh.F($"即将写入 {device.DisplayName}：\n{_package.Tracks.Count} 首音乐＋外圈图案数据，最后封盘。\n\n", $"About to write to {device.DisplayName}:\n{_package.Tracks.Count} music tracks plus the picture data on the outer rings, then the disc is closed.\n\n")
+            + (color ? L.T("CdExtraColor.Test") + "\n" : string.Empty)
             + Zh.T("需要空白 CD-R。开始后取消或断电可能使盘片报废。是否开始？", "A blank CD-R is needed. Cancelling or losing power after the start may ruin the disc. Start?"), Zh.T("开始刻录", "Start burning"))) return;
         string directory = _directory;
         bool verifyPicture = VerifyPictureCheck.IsChecked == true;
@@ -501,7 +503,7 @@ public sealed partial class CdExtraWindow : TransitionWindow
             CdExtraPackage package = await Task.Run(() => CdExtraPackage.Load(directory), token);
             IProgress<string> progress = new Progress<string>(Append);
             var request = await StaWorker.RunAsync(() => package.CreateBurnRequest(
-                directory, device.Id, choice.Speed, token, progress.Report));
+                directory, device.Id, choice.Speed, token, progress.Report, extraColor: color));
             if (request.CdText is not null)
             {
                 request = request with

@@ -30,6 +30,7 @@ internal static class ProjectSession
         state.ToneLevels = tone.Levels;
         state.ToneBrightness = tone.Brightness;
         state.ToneSrgbLinearization = tone.SrgbLinearization;
+        state.CdExtraColor = false;
         state.CdUseRgbk = document.IsCd && outputs.CdUseRgbk && document.CdExtra?.Enabled != true;
         state.BdUseDiffraction = document.IsBluRay && document.BluRay?.UseDiffraction == true;
         state.DvdReadCompatibility = document.IsDvd && outputs.DvdReadCompatibility;

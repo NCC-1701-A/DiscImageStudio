@@ -101,10 +101,11 @@ public partial class ExportViewModel : ObservableObject
 
     public bool IsBluRay => _shell.CurrentProject?.IsBluRay ?? false;
     public bool IsBluRayDiffraction => IsBluRay && _state.BdUseDiffraction;
+    public bool CanEditCdExtraColor => !_shell.IsBusy;
     public bool CanEditBluRayDiffraction => !_shell.IsBusy;
     public bool IsCdRgbk => IsCd && _state.CdUseRgbk;
     private bool IsCdRgbkAvailable => CdRgbkProject.IsAvailable(_shell.CurrentProject, _state);
-    public bool ShowCdRgbkMode => _shell.CurrentProject?.IsCd == true;
+    public bool ShowCdRgbkMode => _shell.CurrentProject?.IsCd == true && !_state.CdExtraEnabled;
     public bool CanEditCdRgbkMode => !_shell.IsBusy && (IsCdRgbk || IsCdRgbkAvailable);
     public bool ShowCdRgbkHint => IsCdRgbk || !IsCdRgbkAvailable;
     public bool ShowCdVolumeLabel => _state.UsesCdVolumeLabel && !IsCdRgbk;
@@ -200,6 +201,7 @@ public partial class ExportViewModel : ObservableObject
         OnPropertyChanged(nameof(CdRgbkHint));
         OnPropertyChanged(nameof(IsDvdRgbk));
         OnPropertyChanged(nameof(CanEditDvdRgbkMode));
+        OnPropertyChanged(nameof(CanEditCdExtraColor));
         OnPropertyChanged(nameof(CanEditBluRayDiffraction));
         OnPropertyChanged(nameof(ShowDvdRgbkHint));
         OnPropertyChanged(nameof(DvdOutputLabel));
@@ -214,6 +216,7 @@ public partial class ExportViewModel : ObservableObject
         BrowseDataCommand.NotifyCanExecuteChanged();
         GenerateCommand.NotifyCanExecuteChanged();
         OpenCdExtraCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanEditCdExtraColor));
         OnPropertyChanged(nameof(CanEditBluRayDiffraction));
         OnPropertyChanged(nameof(CanEditCdRgbkMode));
         OnPropertyChanged(nameof(CanEditDvdRgbkMode));
@@ -382,7 +385,8 @@ public partial class ExportViewModel : ObservableObject
         bool cdExtra = request.MusicTracks is not null;
         string output = request.OutputPath;
         if (await _shell.RunImageJobAsync(
-                cdExtra ? L.T("正在生成 CD-Extra 图片区段 ISO…")
+                request.ExtraColor ? L.T("CdExtraColor.Test")
+                    : cdExtra ? L.T("正在生成 CD-Extra 图片区段 ISO…")
                     : _state.HasCdFiles ? L.T("正在生成 CD 数据盘 ISO…") : L.T("正在生成 CD 音轨…"),
                 output, (progress, token) => CdImageGenerator.Generate(request, progress, token), request.ToString()))
             _state.CdTrackPath = output;
@@ -418,7 +422,7 @@ public partial class ExportViewModel : ObservableObject
             _state.CdFilesAtOuterRing,
             cdExtra ? ResolveMusic(_state.CdMusicTracks) : null,
             measuredSession2,
-            _state.EffectiveCdText());
+            _state.EffectiveCdText(), ExtraColor: cdExtra && _state.CdExtraColor);
     }
 
     private DiscImageResult ExportCdRgbk(string compositePath, string path, CdDiscParameters options, bool writeCue,

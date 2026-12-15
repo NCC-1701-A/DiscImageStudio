@@ -1,4 +1,14 @@
 {
+  "CdExtraColor.Test": {
+    "zh-CN": "CD Extra 彩色图案（实机测试）",
+    "zh-TW": "CD Extra 彩色圖案（實機測試）",
+    "en": "CD Extra color artwork (test)"
+  },
+  "CdExtraColor.Hint": {
+    "zh-CN": "仅改变第二会话的图案。预览仍为黑白，实际显色需实盘确认。此选项不保存到工程。",
+    "zh-TW": "僅變更第二區段的圖案。預覽仍為黑白，實際顯色需實碟確認。此選項不會儲存到專案。",
+    "en": "Only the second session artwork changes. The preview stays monochrome. Verify colors on disc. This option is not saved in the project."
+  },
   "ColorArtwork.Mode": {
     "zh-CN": "彩色绘图（实验）",
     "en": "Color artwork (experimental)",

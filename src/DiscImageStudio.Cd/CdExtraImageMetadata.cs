@@ -25,6 +25,9 @@ public sealed record CdExtraImageMetadata(
     uint DrawingEndLbaExclusive,
     bool FilesAtOuterRing)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ColorRecipe { get; init; }
+
     public const string CurrentFormat = "cd-extra-v1";
 
     [JsonRequired]

@@ -195,6 +195,15 @@ public static class CdRgbkStreamingGenerator
             throw new ArgumentOutOfRangeException(nameof(options), "The CD RGBK frame map exceeds the supported size.");
     }
 
+    internal static byte[] ExtraLabels(string path, CdDiscParameters disc, CancellationToken token)
+    {
+        ValidateOptions(disc);
+        token.ThrowIfCancellationRequested();
+        var art = CdRgbkArtwork.Load(path, token);
+        return BuildLabels(art, new ReferenceSpiral(disc), disc, GetPlacementDelayFrames(disc),
+            CdRgbkPcmEncoder.RankedLookaheadFrames, token);
+    }
+
     private static byte[] BuildLabels(CdRgbkArtwork artwork, ReferenceSpiral spiral, CdDiscParameters options,
         int placementDelay, int lookahead, CancellationToken cancellationToken)
     {

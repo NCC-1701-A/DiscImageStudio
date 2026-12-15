@@ -293,10 +293,14 @@ public partial class DiscParametersState : ObservableObject
 
     partial void OnCdDataDirectoryChanged(string value) => NormalizeCdOutputFormat();
 
+    // Field trial only. Never persist this option in a project.
+    [ObservableProperty] private bool _cdExtraColor;
+
     partial void OnCdExtraEnabledChanged(bool value)
     {
         // CD-Extra needs the picture data session. RGBK instead produces a single audio track.
         if (value) CdUseRgbk = false;
+        else CdExtraColor = false;
         NormalizeCdOutputFormat();
     }
 

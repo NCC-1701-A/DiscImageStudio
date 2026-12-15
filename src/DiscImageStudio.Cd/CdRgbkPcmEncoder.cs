@@ -22,6 +22,8 @@ internal sealed class CdRgbkPcmEncoder
         "262626262621262626262626262626262626262626262626" +
         "ed3ded3d3d3d3d3deded3d3d3d3d3d3d3d3deded3d3d3d3d");
 
+    internal static ReadOnlySpan<byte> BlueFrame => TrackDiffractionPalette.AsSpan(2 * FrameBytes, FrameBytes);
+
     // Annex C orders the six L/R sample pairs by channel and group before C2.
     private static ReadOnlySpan<byte> SourceLanes =>
         [0, 1, 8, 9, 16, 17, 2, 3, 10, 11, 18, 19, 4, 5, 12, 13, 20, 21, 6, 7, 14, 15, 22, 23];

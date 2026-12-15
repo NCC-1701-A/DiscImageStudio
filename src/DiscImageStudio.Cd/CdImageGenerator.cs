@@ -18,7 +18,8 @@ public sealed record CdImageRequest(
     bool FilesAtOuterRing = false,
     IReadOnlyList<string>? MusicTracks = null,
     long? Session2StartLba = null,
-    CdTextAlbum? CdText = null);
+    CdTextAlbum? CdText = null,
+    bool ExtraColor = false);
 
 public static class CdImageGenerator
 {
@@ -97,12 +98,15 @@ public static class CdImageGenerator
         CdDataLayoutPlan plan = CdDataImageGenerator.PrepareSessionLayout(request.Parameters,
             layout.Session2StartLba, layout.DataTrackSectors, request.DataDirectory, request.VolumeLabel,
             request.FilesAtOuterRing);
+        CdExtraColorArtwork? artwork = request.ExtraColor
+            ? new CdExtraColorArtwork(request.SourceImage, request.Parameters, cancellationToken) : null;
         CdGenerationSummary summary = CdDataImageGenerator.Generate(request.SourceImage,
             request.OutputPath, request.Parameters, plan,
             value => progress?.Report(new DiscJobProgress(CdDiscModule.ModuleId, "generate",
                 $"CD-Extra picture session progress {value.Fraction:P1}", value.Fraction, value.CompletedBytes,
-                value.TotalBytes, value.Elapsed)), cancellationToken, request.Tone);
-        CdExtraImageMetadata.Save(summary.OutputTrack, CdExtraImageMetadata.Create(layout, plan, request.Tone));
+                value.TotalBytes, value.Elapsed)), cancellationToken, request.Tone, extraColor: artwork);
+        CdExtraImageMetadata.Save(summary.OutputTrack, CdExtraImageMetadata.Create(layout, plan, request.Tone)
+            with { ColorRecipe = artwork is null ? null : CdExtraColorArtwork.Recipe });
         TimeSpan duration = TimeSpan.FromSeconds(tracks.Sum(track => track.Duration.TotalSeconds));
         string address = layout.Session2StartMeasured
             ? $"session 2 at measured LBA {layout.Session2StartLba}"

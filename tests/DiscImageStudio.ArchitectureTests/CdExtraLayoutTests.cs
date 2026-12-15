@@ -1,3 +1,5 @@
+using DiscImageStudio.Burning;
+using DiscImageStudio.Services;
 using System.Buffers.Binary;
 using System.IO;
 using System.Windows.Media;
@@ -22,6 +24,8 @@ internal static class CdExtraLayoutTests
             TestIsoBias(directory);
             TestSessionImage(directory);
             ProbeMode1(directory);
+            if (Environment.GetEnvironmentVariable("CD_CHANNEL_FIXTURE") is { Length: > 0 } path)
+                ChannelFixture(path);
             TestExportAndCli(directory);
         }
         finally { Directory.Delete(directory, recursive: true); }
@@ -389,6 +393,122 @@ internal static class CdExtraLayoutTests
             Console.WriteLine($"MODE1-PROBE start={start} outer={outer} drawing=[{first},{end}) payload={after-before} changed={changed} PCM={music.Length} file={payload.Length} mismatch=0 (pre-CIRC, no recorder)");
         }
     }
+
+    // Export small deterministic disc layouts for the offline channel simulator.
+    // No burner object is involved. The normal test run is unchanged.
+    private static void ChannelFixture(string path)
+    {
+        Directory.CreateDirectory(path);
+        string files = Directory.CreateDirectory(Path.Combine(path, "files")).FullName;
+        Directory.CreateDirectory(Path.Combine(files, "BOOK"));
+        void Put(string name, int length)
+        {
+            byte[] data = new byte[length];
+            new Random(180 + length).NextBytes(data);
+            File.WriteAllBytes(Path.Combine(files, name), data);
+        }
+        Put("A.BIN", 5000);
+        Put("EMPTY.TXT", 0);
+        Put("BOOK/BLOCK.BIN", 2048);
+        Put("BOOK/歌词.txt", 65537);
+        Put("BOOK/TAIL.BIN", 1);
+        var tracks = new List<long>();
+        using var sound = new MemoryStream();
+        foreach (int frames in new[] { 300 * 588, 302 * 588 + 179 })
+        {
+            string file = Path.Combine(path, $"track{tracks.Count + 1}.wav");
+            WriteWave(file, frames, tracks.Count + 7);
+            var track = CdMusicFile.Inspect(file);
+            tracks.Add(track.RecordedSectors);
+            if (tracks.Count > 1) sound.Write(new byte[CdExtraLayout.DefaultTrackGapSectors * 2352]);
+            CdMusicFile.WritePaddedPcm(track, sound);
+        }
+        File.WriteAllBytes(Path.Combine(path, "music.bin"), sound.ToArray());
+        var album = new CdTextAlbum("Color test", "Studio", [new("Red", "A"), new("Blue", "B")]);
+        var packs = CdTextPacks.Encode(album).Packs;
+        Require(CdTextPacks.Compare(album, CdTextPacks.Decode(packs)).Count == 0, "CD-TEXT tracks");
+        File.WriteAllBytes(Path.Combine(path, "text.bin"), packs);
+
+        const int size = 192;
+        byte[] pixels = new byte[size * size * 4];
+        for (int i = 0; i < size * size; i++)
+        {
+            // Four quadrants give long runs of each color at every radius.
+            int band = (i % size < size / 2 ? 0 : 1) + (i / size < size / 2 ? 0 : 2);
+            if (band < 3) pixels[i * 4 + 2 - band] = 255;
+            pixels[i * 4 + 3] = 255;
+        }
+        string image = Path.Combine(path, "rgbk.png");
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(BitmapSource.Create(size, size, 96, 96,
+            PixelFormats.Bgra32, null, pixels, size * 4)));
+        using (var file = File.Create(image)) png.Save(file);
+        var disc = new CdDiscParameters(24.5, 27.5, 13_100, UsableSectors: 13_098,
+            ImageOuterRadiusMm: 27.5, SourceImageOuterRadiusMm: 27.5);
+        using var reference = new MemoryStream();
+        CdRgbkStreamingGenerator.Generate(image, reference, disc);
+        byte[] pcm = reference.ToArray();
+        File.WriteAllBytes(Path.Combine(path, "rgbk.pcm"), pcm);
+        byte[] mask = ScrambleMask();
+        long predicted = CdExtraLayout.PredictSession2StartLba(tracks);
+        foreach (bool outer in new[] { false, true })
+        foreach (long? measured in new long?[] { null, predicted + 7 })
+        {
+            var layout = CdExtraLayout.Plan(disc, tracks, measured);
+            int start = checked((int)layout.Session2StartLba);
+            var plan = CdDataImageGenerator.PrepareSessionLayout(disc, start, layout.DataTrackSectors,
+                files, "CD_EXTRA", outer, timestamp: DateTimeOffset.UnixEpoch.AddYears(55));
+            byte[] original = Generate(image, disc, plan, ToneProfile.LegacyBinary);
+            byte[] modified = original.ToArray();
+            int end = checked((int)Math.Min(plan.DrawingEndLbaExclusive, start + plan.VolumeSectors));
+            int first = (int)plan.DrawingStartLba;
+            for (int lba = first; lba < end; lba++)
+                for (int i = 0; i < 2048; i++)
+                    modified[(lba - start) * 2048 + i] = (byte)(pcm[lba * 2352 + 16 + i] ^ mask[4 + i]);
+            string prefix = Path.Combine(path, (outer ? "outer" : "inner") + "-" + start);
+            string[] music = [Path.Combine(path, "track1.wav"), Path.Combine(path, "track2.wav")];
+            var request = new CdImageRequest(image, prefix + ".iso", disc, ToneProfile.LegacyBinary,
+                DataDirectory: files, VolumeLabel: "CD_EXTRA", FilesAtOuterRing: outer, MusicTracks: music,
+                Session2StartLba: measured, CdText: album, ExtraColor: true);
+            CdImageGenerator.Generate(request);
+            var exported = File.ReadAllBytes(request.OutputPath);
+            var metadata = CdExtraImageMetadata.TryLoad(request.OutputPath);
+            Require(metadata?.ColorRecipe == CdExtraColorArtwork.Recipe && metadata.Session2StartLba == start,
+                "marked color ISO with correct session address");
+            Require(exported.Length == original.Length, "color export length");
+            var planForBurn = CdExtraPlanner.Plan(disc, music, files, "CD_EXTRA", outer, forWriting: true);
+            var burn = CdExtraPlanner.CreateBurnRequest(image, disc, planForBurn, files, "CD_EXTRA", outer,
+                ToneProfile.LegacyBinary, "virtual", null, extraColor: true);
+            burn.Validate();
+            using var audioOut = new MemoryStream();
+            using (burn.PrepareAudio!())
+            {
+                burn.AudioTracks[0].ProducePcm(audioOut, CancellationToken.None);
+                audioOut.Write(new byte[CdExtraLayout.DefaultTrackGapSectors * 2352]);
+                burn.AudioTracks[1].ProducePcm(audioOut, CancellationToken.None);
+            }
+            Require(audioOut.ToArray().SequenceEqual(sound.ToArray()), "real burn request preserves PCM and gaps");
+            var content = burn.CreateData(new CdExtraSessionStart(start, 10_000, 13_100, [0, 452]));
+            using var written = new MemoryStream();
+            content.Produce(written, CancellationToken.None);
+            byte[] actual = written.ToArray();
+            File.WriteAllBytes(prefix + ".stream", actual);
+            // The independently constructed reference is checked in verify.py against
+            // both real output paths. ISO volume timestamps may differ.
+            Require(actual.Length == original.Length && actual.AsSpan((first - start) * 2048)
+                .SequenceEqual(exported.AsSpan((first - start) * 2048)), "burn/export drawing, suffix and tail");
+            Console.WriteLine($"FIELD-TEST music, sidecar, ISO and measured burn stream: {start} outer={outer}");
+            File.WriteAllBytes(prefix + ".base", original);
+            File.WriteAllBytes(prefix + ".rgbk", modified);
+            File.WriteAllText(prefix + ".json", System.Text.Json.JsonSerializer.Serialize(new
+            {
+                start, first, end, outer, volume = plan.VolumeSectors, second = layout.Tracks[1].StartLba,
+                musicEnd = layout.MusicEndLbaExclusive, leadout = layout.Session1LeadoutLba,
+                track1 = tracks[0], track2 = tracks[1], measured, predicted
+            }));
+        }
+    }
+
 
     private static void TestSessionImage(string directory)
     {

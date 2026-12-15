@@ -140,7 +140,7 @@ internal sealed record CdExtraPackage(int Version, CdDiscParameters Geometry, To
     }
 
     internal CdExtraBurnRequest CreateBurnRequest(string directory, string deviceId, OpticalWriteSpeed speed,
-        CancellationToken token, Action<string> log)
+        CancellationToken token, Action<string> log, bool extraColor = false)
     {
         token.ThrowIfCancellationRequested();
         string session = Path.Combine(directory, "data-" + Guid.NewGuid().ToString("N"));
@@ -152,7 +152,8 @@ internal sealed record CdExtraPackage(int Version, CdDiscParameters Geometry, To
         IReadOnlyList<long>? gaps = TrackGaps;
         CdExtraPlan plan = CdExtraPlanner.Plan(Geometry, tracks, files, "CD_EXTRA", false, cancellationToken: token, trackGaps: gaps);
         CdExtraBurnRequest request = CdExtraPlanner.CreateBurnRequest(Path.Combine(directory, "artwork.png"), Geometry, plan, files,
-            "CD_EXTRA", false, Tone, deviceId, speed, prepareImage: SaveMeasuredImage, trackGaps: gaps);
+            "CD_EXTRA", false, Tone, deviceId, speed, prepareImage: SaveMeasuredImage, trackGaps: gaps,
+            extraColor: extraColor, colorToken: token);
         CdTextAlbum? album = CdText?.ToAlbum();
         return album is null || album.IsEmpty ? request
             : request with { CdText = new CdTextLeadIn(CdTextPacks.Encode(album).Packs) };
@@ -176,7 +177,8 @@ internal sealed record CdExtraPackage(int Version, CdDiscParameters Geometry, To
             }
             finally { File.Delete(partial); }
 
-            CdExtraImageMetadata metadata = CdExtraImageMetadata.Create(layout, dataPlan, Tone);
+            CdExtraImageMetadata metadata = CdExtraImageMetadata.Create(layout, dataPlan, Tone)
+                with { ColorRecipe = extraColor ? CdExtraColorArtwork.Recipe : null };
             CdExtraImageMetadata.Save(iso, metadata);
             File.WriteAllText(Path.Combine(session, "layout.json"), JsonSerializer.Serialize(new
             {

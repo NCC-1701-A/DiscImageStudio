@@ -132,6 +132,8 @@ public partial class BurnViewModel : ObservableObject
         };
         _state.PropertyChanged += (_, args) =>
         {
+            if (!UseCalibrationPattern && args.PropertyName == nameof(DiscParametersState.CdExtraColor))
+                UpdateSourceSummary();
             if (!UseCalibrationPattern && args.PropertyName is
                 nameof(DiscParametersState.DvdReadCompatibility) or nameof(DiscParametersState.DvdReadCompatibilityMode)
                 or nameof(DiscParametersState.DvdUseRgbk))
@@ -215,7 +217,7 @@ public partial class BurnViewModel : ObservableObject
     public bool IsCdRgbk => !UseCalibrationPattern && _shell.CurrentProject?.IsCd == true && _state.CdUseRgbk;
 
     private bool IsCdRgbkAvailable => CdRgbkProject.IsAvailable(_shell.CurrentProject, _state);
-    public bool ShowCdRgbkMode => !UseCalibrationPattern && _shell.CurrentProject?.IsCd == true;
+    public bool ShowCdRgbkMode => !UseCalibrationPattern && _shell.CurrentProject?.IsCd == true && !_state.CdExtraEnabled;
     public bool CanEditCdRgbkMode => IsSetupEnabled && (IsCdRgbk || IsCdRgbkAvailable);
     public bool ShowCdRgbkHint => IsCdRgbk || !IsCdRgbkAvailable;
 
@@ -474,6 +476,7 @@ public partial class BurnViewModel : ObservableObject
             // no switch of its own: surfacing it here keeps the streamed bytes explainable.
             string encoding = IsCdExtraBurn
                 ? L.F($"CD-Extra · 第 1 区段 {_state.CdMusicTracks.Count} 首音乐 · 第 2 区段图片数据轨")
+                    + (_state.CdExtraColor ? " · " + L.T("CdExtraColor.Test") : string.Empty)
                     + (CdExtraTestWrite ? L.T(" · 模拟写入") : string.Empty)
                 : IsCdRgbk ? L.T("ColorArtwork.Mode")
                 : string.IsNullOrWhiteSpace(_state.CdDataDirectory)
@@ -487,7 +490,7 @@ public partial class BurnViewModel : ObservableObject
                 _state.CdPitchLinear, _state.CdPitchQuadratic, _state.CdPitchCubic,
                 _state.CdDataDirectory, _state.CdVolumeLabel, _state.CdFilesAtOuterRing, _state.CdOuterRingBleed,
                 _state.ToneDitherStrength, _state.ToneLevels, _state.ToneBrightness,
-                _state.ToneSrgbLinearization, IsCdExtraBurn, CdExtraTestWrite, DescribeMusicIdentity(refreshFiles));
+                _state.ToneSrgbLinearization, IsCdExtraBurn, _state.CdExtraColor, CdExtraTestWrite, DescribeMusicIdentity(refreshFiles));
         }
 
         if (!string.Equals(identity, _sourceIdentity, StringComparison.Ordinal))
@@ -923,6 +926,7 @@ public partial class BurnViewModel : ObservableObject
                     bool filesAtOuterRing = _state.CdFilesAtOuterRing;
                     ToneProfile tone = _state.Tone;
                     bool testWrite = CdExtraTestWrite;
+                    bool color = _state.CdExtraColor;
                     OpticalWriteSpeed? speed = selectedWriteSpeed.Speed;
                     // Music in other formats is converted to CD audio here, not on the design page.
                     try { _ = await CdMusicSources.ResolveAllAsync(music); }
@@ -932,12 +936,13 @@ public partial class BurnViewModel : ObservableObject
                         CdExtraPlan extra = CdExtraPlanner.Plan(parameters, music,
                             dataDirectory.Length == 0 ? null : dataDirectory, volumeLabel, filesAtOuterRing, forWriting: true);
                         return (CdExtraPlanner.CreateBurnRequest(compositePath, parameters, extra, dataDirectory, volumeLabel,
-                            filesAtOuterRing, tone, device.Id, speed, testWrite), extra);
+                            filesAtOuterRing, tone, device.Id, speed, testWrite, extraColor: color), extra);
                     });
                     cdExtraRequest = prepared.Request with { CdText = cdTextLeadIn, VerifyPicture = CdExtraVerifyPicture };
                     CdExtraLayout layout = prepared.Plan.Layout!;
                     contentDescription = L.F($"CD-Extra · 第 1 区段 {music.Count} 首音乐（{CdMusicViewModel.FormatDuration(prepared.Plan.MusicDuration)}）")
                         + L.F($" · 第 2 区段图片预计从 LBA {layout.Session2StartLba:N0} 开始，约占盘面 {layout.PictureAreaFraction:P0}")
+                        + (color ? "\n" + L.T("CdExtraColor.Test") : string.Empty)
                         + (testWrite ? L.T(" · 模拟写入（不改变盘片）") : string.Empty);
                 }
                 else if (cdRgbkOptions is { } cdColor)

@@ -278,6 +278,11 @@ internal static class CdExtraUiTests
         string composite = Path.Combine(directory, "source.png");
         export.CdExtraSession2StartLba = "0,15060";
         Require(export.CreateCdImageRequest(composite).Session2StartLba == 15_060, "a measured start reaches the generator");
+        Require(!state.CdExtraColor && !export.ShowCdRgbkMode, "color is opt-in and single-track RGBK hidden");
+        state.CdExtraColor = true;
+        Require(export.CreateCdImageRequest(composite).ExtraColor && !state.CdUseRgbk
+            && !shell.Burn.IsCdRgbk && shell.Burn.IsCdExtraBurn, "CD Extra color remains on the two-session path");
+        state.CdExtraColor = false;
         export.CdExtraSession2StartLba = "15,060";
         Require(export.CreateCdImageRequest(composite).Session2StartLba == 15_060, "the grouped form the app prints is one LBA");
         export.CdExtraSession2StartLba = "next";

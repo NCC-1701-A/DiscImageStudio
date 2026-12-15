@@ -363,6 +363,9 @@
                                               MinWidth="104" AutomationProperties.Name="{loc:Zh '请求倍速'}" />
                                 </StackPanel>
                                 <TextBlock x:Name="_speedHint" Style="{StaticResource CompactHint}" Margin="0,8,0,0" />
+                                <CheckBox x:Name="ColorCheck" Content="{loc:Text CdExtraColor.Test}"
+                                          Style="{StaticResource CompactCheckBox}" Margin="0,8,0,0"
+                                          ToolTip="{loc:Text CdExtraColor.Hint}" />
                                 <CheckBox x:Name="VerifyPictureCheck" Content="{loc:Zh '刻录后读回校验图案（较慢）'}"
                                           Style="{StaticResource CompactCheckBox}" Margin="0,8,0,0"
                                           ToolTip="{loc:Zh '封盘后把整条图案轨再读一遍，和源图逐字节比较。不勾选可以省下这段时间，也少磨损光驱。'}" />

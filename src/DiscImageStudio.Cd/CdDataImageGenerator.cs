@@ -111,9 +111,10 @@ public static class CdDataImageGenerator
     public static CdGenerationSummary Generate(string imagePath, string outputPath,
         CdDiscParameters parameters, CdDataLayoutPlan plan, Action<CdProgress>? progress = null,
         CancellationToken cancellationToken = default, ToneProfile? tone = null, bool useSimdSampling = true,
-        bool useParallelSampling = true)
+        bool useParallelSampling = true, CdExtraColorArtwork? extraColor = null)
     {
         Validate(parameters, plan);
+        ValidateColor(parameters, plan, extraColor);
         cancellationToken.ThrowIfCancellationRequested();
         string source = Path.GetFullPath(imagePath);
         string target = Path.GetFullPath(outputPath);
@@ -134,7 +135,7 @@ public static class CdDataImageGenerator
             1024 * 1024, FileOptions.SequentialScan))
         {
             result = GenerateImageToStream(source, image, output, parameters, plan, progress,
-                cancellationToken, effectiveTone, useSimdSampling, useParallelSampling) with { OutputTrack = target };
+                cancellationToken, effectiveTone, useSimdSampling, useParallelSampling, extraColor) with { OutputTrack = target };
         }
         // A later-session track is described by its caller's CD-Extra sidecar; the
         // single-session format would tell older readers the volume starts at LBA 0.
@@ -147,19 +148,20 @@ public static class CdDataImageGenerator
     public static CdGenerationSummary GenerateToStream(string imagePath, Stream output,
         CdDiscParameters parameters, CdDataLayoutPlan plan, Action<CdProgress>? progress = null,
         CancellationToken cancellationToken = default, ToneProfile? tone = null, bool useSimdSampling = true,
-        bool useParallelSampling = true)
+        bool useParallelSampling = true, CdExtraColorArtwork? extraColor = null)
     {
         Validate(parameters, plan);
+        ValidateColor(parameters, plan, extraColor);
         cancellationToken.ThrowIfCancellationRequested();
         string source = Path.GetFullPath(imagePath);
         return GenerateImageToStream(source, RasterImage.Load(source), output, parameters, plan,
-            progress, cancellationToken, (tone ?? ToneProfile.LegacyBinary).Normalized(), useSimdSampling, useParallelSampling);
+            progress, cancellationToken, (tone ?? ToneProfile.LegacyBinary).Normalized(), useSimdSampling, useParallelSampling, extraColor);
     }
 
     private static CdGenerationSummary GenerateImageToStream(string source, RasterImage image,
         Stream output, CdDiscParameters parameters, CdDataLayoutPlan plan,
         Action<CdProgress>? progress, CancellationToken cancellationToken, ToneProfile tone, bool useSimdSampling,
-        bool useParallelSampling)
+        bool useParallelSampling, CdExtraColorArtwork? extraColor)
     {
         ArgumentNullException.ThrowIfNull(output);
         if (!output.CanWrite) throw new ArgumentException("CD data output must be writable.", nameof(output));
@@ -175,7 +177,21 @@ public static class CdDataImageGenerator
         else
             Iso9660ImageWriter.WriteSequentialPrefix(plan.IsoLayout, writer, relativeDrawingStart, cancellationToken);
 
-        if (useParallelSampling)
+        if (extraColor is not null)
+        {
+            uint end = checked((uint)Math.Min(plan.DrawingEndLbaExclusive, plan.VolumeStartLba + plan.VolumeSectors));
+            extraColor.Write(writer, plan.DrawingStartLba, end, ScrambleMask, cancellationToken);
+            // Preserve the exact legacy tail when the inner-file layout draws
+            // through its post-gap. The outer-file layout writes the tail below.
+            byte[] sector = new byte[BytesPerSector];
+            for (long lba = end; lba < plan.DrawingEndLbaExclusive; lba++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                FillDrawingSector(sampler, tone, sampleFour, lba, sector);
+                writer.Write(sector);
+            }
+        }
+        else if (useParallelSampling)
         {
             // Only immutable raster sampling and tone conversion run on workers.
             // Filesystem bytes, stream writes and progress remain on the caller.
@@ -218,6 +234,14 @@ public static class CdDataImageGenerator
         progress?.Invoke(new CdProgress(writer.CompletedBytes, plan.ContentLength, stopwatch.Elapsed));
         return new CdGenerationSummary(source, "direct-burn-stream", parameters.OutputSectors,
             writer.CompletedBytes, false, stopwatch.Elapsed);
+    }
+
+    public static void ValidateColor(CdDiscParameters disc, CdDataLayoutPlan plan, CdExtraColorArtwork? color)
+    {
+        if (color is null) return;
+        if (!plan.IsLaterSession || disc != color.Disc
+            || plan.DrawingStartLba >= Math.Min(plan.DrawingEndLbaExclusive, plan.VolumeStartLba + plan.VolumeSectors))
+            throw new ArgumentException("CD Extra RGBK requires a matching second session with free artwork sectors.");
     }
 
     private static void FillDrawingSector(CdImageSampler sampler, ToneProfile tone, bool sampleFour,

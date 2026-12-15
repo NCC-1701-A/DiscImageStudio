@@ -32,6 +32,18 @@
                                        Margin="0,6,0,0" />
                         </StackPanel>
                     </Border>
+                    <controls:VisibilityGate IsOpen="{Binding IsCdExtraBurn}" Margin="0,14,0,0">
+                        <StackPanel>
+                            <CheckBox Content="{loc:Text CdExtraColor.Test}" IsChecked="{Binding State.CdExtraColor}"
+                                      IsEnabled="{Binding IsSetupEnabled}" Style="{StaticResource CompactCheckBox}" />
+                            <controls:VisibilityGate IsOpen="{Binding State.CdExtraColor}">
+                                <StackPanel>
+                                    <TextBlock Text="{loc:Text CdExtraColor.Hint}" Style="{StaticResource HintText}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                    <controls:ColorArtworkGuideButton Family="CompactDisc" Content="{loc:Text ColorArtwork.Guide.Open}" />
+                                </StackPanel>
+                            </controls:VisibilityGate>
+                        </StackPanel>
+                    </controls:VisibilityGate>
                     <controls:VisibilityGate IsOpen="{Binding ShowCdRgbkMode}" Margin="0,14,0,0">
                         <StackPanel>
                             <CheckBox Content="{loc:Text ColorArtwork.Mode}" IsChecked="{Binding State.CdUseRgbk}"

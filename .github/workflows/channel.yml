@@ -1,0 +1,79 @@
+name: WPF CD Extra RGBK field test 1
+on:
+  push:
+    branches: [codex/extra-field-1215]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  channel:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build isolated channel model
+        run: |
+          python -m pip install --only-binary=:all: numpy==2.2.6
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) {throw 'No x64 C++ tools'}
+          Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          cl /nologo /EHsc /O2 /std:c++17 /utf-8 research\channel\channel.cpp /Fe:channel.exe
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+      - name: Build and launch WPF field version
+        run: |
+          dotnet publish src/DiscImageStudio.App -c Release -r win-x64 --self-contained true -p:EnableCompressionInSingleFile=true -p:NuGetAudit=false -o portable
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          $app = Get-Item portable/DiscImageStudio.exe
+          if ($app.VersionInfo.FileVersion -ne '11.1.10.1') {throw 'Unexpected file version'}
+          $p = Start-Process $app.FullName -PassThru
+          for ($i=0; $i -lt 60; $i++) {
+            Start-Sleep 1
+            $p.Refresh()
+            if ($p.HasExited) {throw 'Exited early'}
+            if ($p.MainWindowHandle -ne 0 -and $p.Responding -and $p.MainWindowTitle -match 'Disc Image Studio') {break}
+          }
+          if ($i -eq 60) {throw 'No WPF window'}
+          Write-Host "FIELD-TEST $($p.MainWindowTitle) $($app.VersionInfo.FileVersion)"
+          $p.CloseMainWindow()
+          if (!$p.WaitForExit(15000)) {$p.Kill()}
+          Get-ChildItem portable -Filter *.pdb -Recurse | Remove-Item
+          Get-FileHash $app.FullName | Format-List Hash
+      - name: Record original layout, audio and two-session images
+        run: |
+          $env:CD_CHANNEL_FIXTURE = (New-Item fixture -ItemType Directory).FullName
+          $project = 'tests/DiscImageStudio.ArchitectureTests'
+          dotnet build $project -c Release -p:NuGetAudit=false
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          foreach ($suite in 'cd-extra','cd-text','cd-track-gaps','cd-rgbk-project','image-drop','capacity-ui','wpf-startup') {
+            dotnet run --project $project -c Release --no-build -- "--test-$suite"
+            if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          }
+      - name: Mode 1, CIRC, EFM, NRZI, reverse decode and file extraction
+        run: python -X utf8 research/channel/verify.py channel.exe fixture report
+      - uses: actions/upload-artifact@v4
+        with:
+          name: channel-checks
+          path: report/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Package verified binaries and test pattern
+        run: |
+          Copy-Item research/channel/使用说明.txt portable
+          Copy-Item fixture/rgbk.png portable/RGBK.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DiscImageStudio-WPF-11.1.10.1-CD-Extra-RGBK
+          path: portable/
+          retention-days: 14
+          if-no-files-found: error

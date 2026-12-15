@@ -206,7 +206,9 @@ internal static class CdExtraPlanner
         OpticalWriteSpeed? writeSpeed,
         bool testWrite = false,
         Func<CdExtraLayout, CdDataLayoutPlan, CdExtraDataContent, CdExtraDataContent>? prepareImage = null,
-        IReadOnlyList<long>? trackGaps = null)
+        IReadOnlyList<long>? trackGaps = null,
+        bool extraColor = false,
+        CancellationToken colorToken = default)
     {
         ArgumentNullException.ThrowIfNull(plan);
         parameters.Validate();
@@ -215,6 +217,9 @@ internal static class CdExtraPlanner
             throw new ArgumentException(CdExtraPlanner.DescribeProblem(plan));
         }
 
+        // Create and validate the color map before returning any writable request.
+        CdExtraColorArtwork? artwork = extraColor ? new CdExtraColorArtwork(imagePath, parameters, colorToken) : null;
+        CdDataImageGenerator.ValidateColor(parameters, plan.DataPlan!, artwork);
         ToneProfile capturedTone = tone.Normalized();
         string? folder = string.IsNullOrWhiteSpace(dataDirectory) ? null : dataDirectory.Trim();
         string label = string.IsNullOrWhiteSpace(volumeLabel) ? "CD_IMAGE" : volumeLabel.Trim();
@@ -244,7 +249,7 @@ internal static class CdExtraPlanner
                     layout.Session2StartLba, layout.DataTrackSectors, folder, label, filesAtOuterRing);
                 var content = new CdExtraDataContent(data.TrackSectors, (output, token) =>
                     CdDataImageGenerator.GenerateToStream(imagePath, output, parameters, data,
-                        cancellationToken: token, tone: capturedTone));
+                        cancellationToken: token, tone: capturedTone, extraColor: artwork));
                 return prepareImage?.Invoke(layout, data, content) ?? content;
             },
             predicted.Session2StartLba,
