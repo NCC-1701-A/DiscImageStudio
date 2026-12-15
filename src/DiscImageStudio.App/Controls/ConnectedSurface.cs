@@ -93,7 +93,11 @@ public class ConnectedSurface : ContentControl
         Transition(true);
     }
 
-    public void Close() => Transition(false);
+    public void Close()
+    {
+        // A repeated close must not fire Folded again when reduced motion settles immediately.
+        if (_target) Transition(false);
+    }
 
     /// <summary>Lands at either end without a transition (snapshots, reduced motion).</summary>
     public void Snap(bool open, Func<FrameworkElement?>? source = null)
