@@ -1,10 +1,16 @@
 # Disc Image Studio 用户手册 / User Manual
 
-适用版本 / Applies to: WPF 版 11.1.7 · WinUI 版 10.1.18（功能相同，外观不同 / same functions, different look）
+**适用版本 / Applies to**　WPF 11.2.2 · WinUI 10.1.24
 
-本手册每一节先中文、后英文，两部分内容相同。括号或表格里的名称是界面上显示的原文。
+[CD Extra 操作指南 / CD Extra workflow](#82-cd-extra) · [在线查找专辑信息 / Online album lookup](#824-在线查找专辑信息--online-album-lookup)
 
-Each section gives the Chinese text first and the English text second; both say the same thing. Names in quotation marks or tables are the exact names shown on screen.
+> 如果「刻录」页仍会打开独立的 CD Extra 窗口，请参阅[旧版手册](https://github.com/NCC-1701-A/DiscImageStudio/blob/c754826ee5dc7a63905b8a155a6c99c1b9e8a76d/docs/USER-MANUAL.md)。请先在「关于」里核对版本。本文介绍的功能可能早于安装包发布。
+>
+> If Burn opens a separate CD Extra window, see the [previous manual](https://github.com/NCC-1701-A/DiscImageStudio/blob/c754826ee5dc7a63905b8a155a6c99c1b9e8a76d/docs/USER-MANUAL.md). Check your version in About. This guide can cover features before the corresponding installers are released.
+
+本手册每节先中文、后英文。两版的布局略有差别，CD Extra 的操作步骤相同。
+
+Each section starts in Chinese and continues in English. WPF and WinUI use the same CD Extra workflow with slightly different layouts.
 
 ---
 
@@ -16,7 +22,7 @@ Disc Image Studio 是一个 Windows 程序，用来在 CD、DVD 和单层蓝光�
 
 本手册对应的是分支 NCC-1701-A/DiscImageStudio。它在原项目的基础上补全了同一张盘的音乐部分：
 
-- **CD Extra**：音乐写在内圈，CD 机只播放音乐；图案写在外圈。
+- **CD Extra** 把音乐写在内圈，图案写入外圈数据轨。只播放音乐，切勿播放图案轨。
 - **CD-TEXT**：把专辑名、艺术家和每首曲名写进盘里，支持的 CD 机和播放软件可以显示。
 - **联网查专辑**、**曲间停顿**、**断点续写**、**设置里的清理页**，以及可选安装位置的安装程序。
 
@@ -28,7 +34,7 @@ Disc Image Studio is a Windows app that draws a picture you can see with the nak
 
 This manual covers the fork NCC-1701-A/DiscImageStudio. On top of the original project it completes the music side of the same disc:
 
-- **CD Extra**: music on the inner rings, which is all a CD player plays; the picture on the outer rings.
+- **CD Extra** puts music on the inner rings and artwork on an outer data track. Play only the music. Never play the artwork track.
 - **CD-TEXT**: the album title, artist and every track title are written to the disc and shown by players that support it.
 - **Online album lookup**, **track gaps**, **resuming an interrupted burn**, a **Clean up page in Settings**, and an installer that lets you choose the install folder.
 
@@ -43,12 +49,12 @@ What you actually see depends on the disc, the recorder, its firmware and the wr
 | 版本 / Edition | 界面 / UI | 说明 / Notes |
 | --- | --- | --- |
 | 11.1.4 | WPF | 稳定版，已在 Windows 11 和真实刻录机上刻盘验证。没有“读回校验可选”等 11.1.5 之后的改动。 / Stable; burn-tested on Windows 11 with a real recorder. Lacks the changes made from 11.1.5 on, such as the optional read-back. |
-| 11.1.7 | WPF | 本手册描述的版本。 / The version this manual describes. |
-| 10.1.18 | WinUI 3 | 只重写了界面，功能与 11.1.7 相同。 / Only the UI is rewritten; functions match 11.1.7. |
+| 11.2.2 | WPF | 在设计页编辑音乐和 CD-TEXT，刻录页可导入数据包。 / Edit music and CD-TEXT in Design. Import packages in Burn. |
+| 10.1.24 | WinUI 3 | 使用原生 WinUI 控件，功能与 WPF 对应。 / The same workflow with native WinUI controls. |
 
-**请注意 / Please note:** 11.1.5 及之后的 WPF 版、10.1.15 及之后的 WinUI 版通过了自动测试，但**还没有在真实刻录机上重新刻盘验证**。想用验证过的版本，请装 11.1.4。
+**验证范围**　本次自动化检查覆盖应用界面和模拟设备。新版本实盘写入、实体颜色和播放器兼容性仍需逐台验证。部分截图沿用旧版，请以当前工作流为准。
 
-WPF 11.1.5 and later and WinUI 10.1.15 and later pass the automated tests but **have not yet been burn-tested again on real hardware**. If you want the verified version, install 11.1.4.
+**Verification scope**　Automated checks cover the UI and simulated recorders. Physical writes, observed colors and player compatibility still need verification on the target hardware. Some screenshots show earlier releases.
 
 ### 2.2 系统要求 / Requirements
 
@@ -149,12 +155,12 @@ Output files you saved to Documents or elsewhere are deleted only if you tick th
 #### 中文
 
 - **主程序**有自己的语言设置：点右上角的设置按钮（或按 Ctrl+,），在“通用 → 语言”里选“跟随系统”、简体中文、繁體中文、English、日本語、Türkçe、Español 或 Čeština，然后点“保存”。
-- **CD Extra 窗口、在线查找专辑信息窗口、安装程序和卸载程序**不看这个设置，只看 Windows 的显示语言：系统首选语言是简体或繁体中文时显示中文，其他语言一律显示英文。
+- CD Extra 和专辑查询沿用应用语言。安装和卸载界面的语言另由安装程序决定。
 
 #### English
 
 - The **main app** has its own language setting: click the settings button at the top right (or press Ctrl+,), choose "System", 简体中文, 繁體中文, English, 日本語, Türkçe, Español or Čeština under "General → Language", then click "Save".
-- The **CD Extra window, the online album lookup window, the installer and the uninstaller** ignore that setting and follow the Windows display language: Chinese when the preferred display language is Simplified or Traditional Chinese, English for every other language.
+- CD Extra and album lookup follow the app language. Setup and uninstall use their own language selection.
 
 ---
 
@@ -196,6 +202,8 @@ Use a disc you can afford to lose for the first try. If the picture comes out be
 | --- | --- |
 | 新建工程 | 打开新建工程对话框：选盘型、预设，填工程名和保存位置。 |
 | 打开工程 | 打开已有的工程文件（`.discproj`）。 |
+| 分享设计 | 导入图片后保存工程，发送这一个 `.discproj` 即可。收件人需要 WPF 11.1.9、WinUI 10.1.20 或更高版本。隐藏图层也会保存，音乐、随盘文件和外部标定文件仍需另行提供。 |
+| 旧工程与版本提示 | 新版可读取格式 1–5。仅引用路径的旧工程需在原图可读时打开。确认图层齐全后另存为新文件，内嵌图片工程会保存为格式 6。旧版提示“不支持 schemaVersion=6”时，请升级软件。手动修改格式号可能损坏工程。 |
 | 返回工程 | 已有工程打开时，回到该工程的设计页。 |
 | 从模板开始 | 按某个盘型或预设直接新建。 |
 | 最近工程 | 最近打开过的工程。可以“从列表中移除”某一项；“清空”会在确认后移除全部记录，工程文件本身不受影响。 |
@@ -214,6 +222,7 @@ Use a disc you can afford to lose for the first try. If the picture comes out be
 | --- | --- |
 | New project | Opens the new-project dialog: choose the disc type and preset, enter the project name and save location. |
 | Open project | Opens an existing project file (`.discproj`). |
+| Share a design | Save after importing artwork and send the single `.discproj` file. The recipient needs a WPF or WinUI version that supports embedded images. For older projects, open them with the originals available, check all layers and use Save As. Hidden layers are included. Music, disc files and external calibration files must be shared separately. |
 | Back to project | When a project is open, returns to its Design page. |
 | Start from a template | Creates a project directly from a disc type or a preset. |
 | Recent projects | Projects opened recently. "Remove from list" drops one entry; "Clear" removes every entry after a confirmation and leaves the project files alone. |
@@ -230,9 +239,9 @@ Blu-ray is limited to 25 GB single-layer discs.
 
 #### 中文
 
-![设计页](images/manual/zh-design.png)
+![设计页勾选 CD Extra 和彩色刻录后的画布](images/manual/zh-cdextra-design.png)
 
-*设计页*
+*示例工程有三首曲目。左侧选择模式，中间查看图案，下方图例显示音乐、区段间隔与图片各占的空间。*
 
 - **导入图片**：支持 PNG、JPEG、BMP、TIFF、GIF，以及不超过 32 MiB 的 SVG。可以一次导入多张，也可以直接拖进设计页。SVG 里的滤镜、遮罩和复杂样式可能被简化或忽略。
 - **图层**：每张图片是一个图层。可以“显示 / 隐藏”或“删除图层”。
@@ -242,9 +251,9 @@ Blu-ray is limited to 25 GB single-layer discs.
 
 #### English
 
-![Design page](images/manual/en-design.png)
+![Design canvas with CD Extra and Color Burning enabled](images/manual/en-cdextra-design.png)
 
-*Design page*
+*The sample has three tracks. Choose the mode on the left. The legend below the canvas shows how much space the music, session gap and artwork take up.*
 
 - **Import images**: PNG, JPEG, BMP, TIFF, GIF, and SVG up to 32 MiB. Import several at once, or drag them onto the Design page. Filters, masks and complex styles in an SVG may be simplified or ignored.
 - **Layers**: each picture is a layer. Use "Show / Hide" or "Delete layer".
@@ -289,14 +298,14 @@ To put ordinary files on the same disc, choose a "Folder" under "Disc files" (le
 
 这两张卡片只在 CD 工程中有用。
 
-**音乐（CD-Extra）**
+**CD Extra**
 
-- 选“整盘图片”时整张盘只放图片；选“音乐 + 图片”后，音乐写在内圈的第 1 区段，图片写在外圈的第 2 区段。
-- 点“添加音乐…”加入 WAV、MP3、FLAC、M4A、AAC 或 WMA 文件。用“上移音乐”“下移音乐”“移除音乐”调整。最多 98 首。
-- **在设计页，程序只读取每首音乐的长度**，用来计算布局：音轨数就是文件数，不会生成 WAV 文件。只有在刻录或导出时，才把音乐转换成 CD 音频。44.1 kHz、16 位、立体声的 WAV 会原样写入，不转换。
+- 在设计页勾选 **CD Extra**，内圈写音乐，外圈写图案。再勾选 **彩色刻录**，当前画布直接显示 RGBK 效果。取消彩色后恢复黑白。关闭 CD Extra 会保留列表。
+- 拖入音乐或点「添加音乐…」选择 WAV、MP3、FLAC、M4A、AAC 或 WMA，最多 98 首。可按文件名排序、逐首移动或移除，也可清空列表。
+- **占用空间预览只读音频头或时长元数据。** “≈”表示估算值。已知实际长度的曲目会沿用该值。设计页不生成转换用的 WAV。导出或刻录前会按实际音频长度重新计算，压缩音频的估算与实际时长可能略有不同。
 - 卡片显示音乐区、区段间隔和图片区各自的半径范围与“盘面占比”。音乐越长，图片区越靠外、越小。画布上标出音乐区和区段间隔，这两部分不会出现图案，请把画面主体放在图片区内。
-- 从设计页直接刻录时，曲目之间是 2 秒间隔，不足 4 秒的曲目会补静音。想自己设定每首前的停顿，请用 CD Extra 窗口（第 8.2 节）。
-- 无法使用的文件会标红（如“文件不存在”“无法读取”），需要删除或替换。音乐太长、放不下图片区段时也会提示。
+- 默认曲间停顿约 2 秒。第 2 首起可在曲目右侧输入 0–60 秒，非默认值需要刻录机支持 SAO。短于 4 秒的曲目会补静音。
+- 音源被移动后，曲目仍保留在原位。双击缺失的曲名，或选中该行后按 **Enter**，再选择文件。取消选择会保留原路径。文件仍在原处时，双击不会打开文件选择框。
 
 **CD-TEXT**
 
@@ -310,14 +319,14 @@ To put ordinary files on the same disc, choose a "Folder" under "Disc files" (le
 
 These two cards matter only in CD projects.
 
-**Music (CD-Extra)**
+**CD Extra**
 
-- "Picture only" fills the whole disc with the picture; with "Music + picture" the music goes into session 1 on the inner rings and the picture into session 2 on the outer rings.
-- Click "Add music…" to add WAV, MP3, FLAC, M4A, AAC or WMA files. Arrange them with "Move track up", "Move track down" and "Remove track". Up to 98 tracks.
-- **On the Design page the app only reads the length of each file** to work out the layout: the number of tracks is the number of files, and no WAV file is written. The music is converted to CD audio only when you burn or export. A 44.1 kHz 16-bit stereo WAV is written as it is, without conversion.
+- In Design, enable **CD Extra** for music on the inner rings and artwork outside. **Color Burning** switches the same canvas to RGBK. Clear it to restore monochrome. Disabling CD Extra keeps the playlist.
+- Drag in up to 98 WAV, MP3, FLAC, M4A, AAC or WMA files or use the file picker. Sort by file name, move or remove individual tracks, or clear the list.
+- **Design reads the audio header or duration metadata.** An “≈” marks an estimate. Known decoded lengths take precedence. Design creates no converted WAV. Export and burn check the actual audio length, which can differ slightly for compressed files.
 - The card shows the radius range and the "Disc area" share of the music, the session gap and the picture. The longer the music, the further out and the smaller the picture. The canvas marks the music area and the session gap; nothing is drawn there, so keep the subject inside the picture area.
-- When you burn straight from the Design-page music, tracks are separated by 2-second gaps and tracks shorter than 4 seconds are padded with silence. To set the gap before each track yourself, use the CD Extra window (section 8.2).
-- Files that cannot be used are marked in red (for example "File not found" or "Cannot be read") and must be removed or replaced. You are also told when the music is too long to leave room for the picture session.
+- Gaps default to about 2 seconds. Enter 0–60 seconds from the second row onwards. Custom values require SAO. Tracks shorter than 4 seconds are padded with silence.
+- A missing track keeps its place. Double-click its name or select the row and press **Enter** to choose the file. Cancel to keep the old path. The picker opens only for missing files.
 
 **CD-TEXT**
 
@@ -377,23 +386,24 @@ The preview is only a simulation; the burned disc is what counts.
 
 ### 中文
 
-![导出页](images/manual/zh-export.png)
+![彩色 CD Extra 数据包导出](images/manual/zh-cdextra-export.png)
 
-*导出页*
+*「导出数据包…」保存整套文件。要再次使用，前往「刻录」页导入。*
 
-导出页把设计页的合成图生成为可刻录的文件，供其他刻录软件使用。几何参数（半径、扇区、轨距）在“工程设置”里修改。
+普通工程可导出镜像或音轨，交给其他软件刻录。CD Extra 可以直接刻录，也可以导出数据包，方便以后继续使用。要调整半径、扇区或轨距，请打开「工程设置」。
 
 | 工程类型 | 输出 |
 | --- | --- |
 | CD，不带随盘文件 | 音轨：WAV（推荐）或 RAW。勾选“同时导出 CUE 文件”会一并生成 CUE。 |
 | CD，带随盘文件 | CD 数据盘 ISO。 |
-| CD，音乐 + 图片（CD-Extra） | 只导出第 2 区段（图片数据轨）的 ISO。 |
+| 标准 CD Extra | 导出数据包，或单独生成第 2 区段的 ISO。 |
+| 彩色 CD Extra（RAW 96） | 导出包含 artwork.rgbk 的数据包。图案轨不含文件系统。 |
 | DVD、蓝光 | ISO 镜像。 |
 
 - **启用 CD-DA 延迟交织**：不清楚的话保持勾选。
 - **卷标**：最多 16 个字符。
 - **DVD 兼容性（实验性）**：可尝试改善部分光驱与盘片组合的刻录稳定性，有三档（1 · 轻度、2 · 强力、3 · 分区）；盘面纹理和对比度可能变化。
-- **实测第 2 区段起点 LBA（可选）**：仅 CD-Extra。留空时按预计起点生成。用其他软件刻录时，要先刻音乐区段并保持可追加，读出第 2 区段的实际起点（`cdrecord -msinfo` 输出的第二个数），填在这里后重新生成。起点不对，图片会转动，文件也读不出。
+- **实测第 2 区段起点 LBA（可选）** 仅适用于标准 CD Extra 的 ISO 导出。留空时按预计起点生成。用其他软件刻录时，要先刻音乐区段并保持可追加，读出第 2 区段的实际起点（`cdrecord -msinfo` 输出的第二个数），填在这里后重新生成。起点不对，图片会转动，文件也读不出。
 - 生成的文件旁边会有一个同名的 `.json` 文件，记录几何和影调。移动镜像或音轨时请一起移动它。
 - 用外部软件刻 CD 音轨：ImgBurn 打开 `.cue` 文件；cdrecord 用 `-audio`，不要加 `-swab`。
 
@@ -401,23 +411,24 @@ The preview is only a simulation; the burned disc is what counts.
 
 ### English
 
-![Export page](images/manual/en-export.png)
+![Exporting a color CD Extra package](images/manual/en-cdextra-export.png)
 
-*Export page*
+*Export package… saves the files together. Import them again from the Burn page.*
 
-The Export page turns the design composite into a burnable file for other burning software. Geometry (radii, sectors, track pitch) is edited in "Project settings".
+For ordinary projects, export an image or audio track for use with other software. For CD Extra, burn directly or export a package for later. Adjust radii, sector counts and track pitch in Project settings.
 
 | Project type | Output |
 | --- | --- |
 | CD without disc files | An audio track: WAV (recommended) or RAW. "Also export a CUE file" writes a CUE with it. |
 | CD with disc files | A CD data disc ISO. |
-| CD with music + picture (CD-Extra) | Only the ISO of session 2 (the picture data track). |
+| Standard CD Extra | Export a package or generate an ISO of session 2. |
+| Color CD Extra (RAW 96) | Export a package containing artwork.rgbk. The artwork track has no file system. |
 | DVD, Blu-ray | An ISO image. |
 
 - **Enable CD-DA delay interleaving**: leave it on if unsure.
 - **Volume label**: up to 16 characters.
 - **DVD compatibility (experimental)**: may improve recording on some drive and media combinations, with three levels (1 · Light, 2 · Strong, 3 · Zone); texture and contrast may change.
-- **Measured session 2 start LBA (optional)**: CD-Extra only. Leave it empty to use the predicted start. When burning with other software, write the music session first and keep the disc appendable, read the real start of session 2 (the second number printed by `cdrecord -msinfo`), enter it here and generate again. With a wrong start the picture is rotated and the files cannot be read.
+- **Measured session 2 start LBA (optional)** applies to standard CD Extra ISO export only. Leave it empty to use the predicted start. When burning with other software, write the music session first and keep the disc appendable, read the real start of session 2 (the second number printed by `cdrecord -msinfo`), enter it here and generate again. With a wrong start the picture is rotated and the files cannot be read.
 - A `.json` file with the same name is written next to the output and records the geometry and tone. Move it together with the image or track.
 - Burning a CD track with other software: open the `.cue` file in ImgBurn; with cdrecord use `-audio` and do not add `-swab`.
 
@@ -431,9 +442,9 @@ When generation finishes you can click "Preview output" to check it on the Previ
 
 #### 中文
 
-![刻录页（已放入空白 CD-R）](images/manual/zh-burn.png)
+![刻录页的写入内容和导入数据包按钮](images/manual/zh-cdextra-burn.png)
 
-*刻录页（已放入空白 CD-R）*
+*在「写入内容」中可导入已有数据包。示例使用彩色 CD Extra，确认页会列出设备、模式和写入范围。*
 
 刻录页把数据直接写入光盘，不需要先生成镜像文件。
 
@@ -441,8 +452,8 @@ When generation finishes you can click "Preview output" to check it on the Previ
 
 | 界面元素 | 作用 |
 | --- | --- |
-| 写入内容 | “设计页合成图”或“标定图案”。 |
-| CD Extra 刻录包 | 仅 CD 工程。点“打开刻录包工具…”进入 CD Extra 窗口（第 8.2 节）。 |
+| 写入内容 | 核对当前图案来源和写入模式。CD 工程还可点「导入数据包…」，选择包内的 `package.cdextra.json`。 |
+| CD 工程的模式 | 只读。要在普通、标准 CD Extra 和彩色 CD Extra 间切换，请返回设计页。 |
 | 刻录机 / 刷新 | 选择刻录机；换了设备后点“刷新”。 |
 | 刻录速度 / 读取盘片 | 放入盘片后点“读取盘片”读出可选速度。默认“自动（最低速率，推荐）”，以降低写入错误率。 |
 | 光驱信息 | 查看光驱型号、固件、介质类型、状态、媒体 ID 等。 |
@@ -451,14 +462,14 @@ When generation finishes you can click "Preview output" to check it on the Previ
 | 我确认已放入要刻录的盘片 | 开始前必须勾选。 |
 | 开始流式刻录 / 取消刻录 | 开始或中止。按钮不可用时，按钮上会直接写明原因。 |
 
-**CD-Extra 工程（设计页选了“音乐 + 图片”）另有：**
+**在设计页勾选 CD Extra 后，刻录页会显示以下操作。**
 
 | 界面元素 | 作用 |
 | --- | --- |
-| 模拟写入（不改变盘片） | 光驱走完全部写入命令但不改变盘片，用来确认光驱是否接受这种写法。需要放入空白 CD-R。 |
-| 刻录后读回校验图案（较慢） | 封盘后把图案逐扇区读回核对。默认不勾选。 |
-| 图案断点续写 / 校验… | 图案刻到一半中断后接着刻，或对已封盘的盘做只读校验。 |
-| 音轨刻录范围 | 显示每首音乐落在盘面的哪一段。 |
+| 模拟写入（不改变盘片） | 仅标准模式可用，需要支持此功能的刻录机。彩色模式不能模拟。 |
+| 刻录后读回校验图案 | 勾选后校验完整图案轨。未勾选时标准模式不读回，彩色模式仍抽检 180 个扇区。 |
+| 图案断点续写 / 校验… | 仅标准模式。使用原盘和断点续写，已封盘时只读校验。 |
+| 检查空白盘、历史日志 | 核对空白盘容量或查看已保存的任务记录。曲目分区图在设计页。 |
 
 **盘片要求**
 
@@ -474,9 +485,9 @@ When generation finishes you can click "Preview output" to check it on the Previ
 
 #### English
 
-![Burn page (with a blank CD-R inserted)](images/manual/en-burn.png)
+![Content to write and Import package on the Burn page](images/manual/en-cdextra-burn.png)
 
-*Burn page (with a blank CD-R inserted)*
+*Use Import package… under Content to write to reuse an existing package. The example shows color CD Extra. Check the drive, mode and range before confirming.*
 
 The Burn page streams data straight to the disc, without generating an image file first.
 
@@ -484,8 +495,8 @@ The Burn page streams data straight to the disc, without generating an image fil
 
 | Element | What it does |
 | --- | --- |
-| Content to write | "Design composite" or "Calibration pattern". |
-| CD Extra burn packages | CD projects only. "Open the package tool…" opens the CD Extra window (section 8.2). |
+| Content to write | Check the source and mode. For a CD project, choose “Import package…” and select `package.cdextra.json` inside the package folder. |
+| CD project mode | Read-only. Select ordinary, standard CD Extra or color CD Extra in Design. |
 | Recorder / Refresh | Select the recorder; click "Refresh" after changing devices. |
 | Write speed / Read disc | With a disc inserted, "Read disc" reads the speeds it supports. The default is "Automatic (lowest speed, recommended)", which reduces write errors. |
 | Drive information | Shows the drive model, firmware, media type, state, media ID and more. |
@@ -494,14 +505,14 @@ The Burn page streams data straight to the disc, without generating an image fil
 | I have inserted the disc I want to burn | Must be ticked before you start. |
 | Start streaming burn / Cancel burn | Starts or stops. When the button is disabled, it says why on the button itself. |
 
-**A CD-Extra project ("Music + picture" on the Design page) also has:**
+**Enabling CD Extra in Design makes the following controls available in Burn.**
 
 | Element | What it does |
 | --- | --- |
-| Test write (the disc is not changed) | The recorder runs every write command without changing the disc, to check that it accepts this way of writing. A blank CD-R must be loaded. |
-| Read the picture back and verify it after burning (slower) | After the disc is closed, the picture is read back sector by sector and compared. Off by default. |
-| Resume or verify picture… | Continues a picture that stopped halfway, or verifies a closed disc read-only. |
-| Track burn ranges | Shows where each music track lands on the disc. |
+| Test write | Standard mode only, on a supported recorder. Color mode has no simulation. |
+| Verify artwork after burning | Select for a full readback. Otherwise standard mode skips readback and color mode samples 180 sectors. |
+| Resume or verify picture… | Standard mode only. Use the original disc and checkpoint. A closed disc is verified read-only. |
+| Check blank disc, history | Check available capacity or open a saved log. The track diagram is in Design. |
 
 **Disc rules**
 
@@ -517,235 +528,81 @@ The Burn page streams data straight to the disc, without generating an image fil
 
 ### 8.2 CD Extra
 
-#### 8.2.1 两种做法 / Two ways to make one
-
-##### 中文
-
-![CD Extra 窗口（图为 WinUI 版；WPF 版内容相同，是独立窗口）](images/manual/zh-cdextra.png)
-
-*CD Extra 窗口（图为 WinUI 版；WPF 版内容相同，是独立窗口）*
-
-CD Extra 盘的内圈是音乐（CD 机只播放这一部分），外圈是图案。请使用空白 CD-R。有两种做法：
-
-| 做法 | 适合 |
+| 目标 / Task | 从哪里开始 / Where to start |
 | --- | --- |
-| 在设计页添加音乐，然后在刻录页点“开始流式刻录” | 步骤最少。曲间固定 2 秒，CD-TEXT 用设计页填写的内容。 |
-| 用 **CD Extra 窗口**准备一个刻录包再刻录 | 可以设定每首前的停顿、单独编辑 CD-TEXT、联网查专辑信息、保存刻录包以后再刻。 |
+| 新建音乐图案盘 / New music disc with artwork | 设计 → CD Extra / Design → CD Extra |
+| 黑白图案和随盘文件 / Monochrome artwork and files | 保持「彩色刻录」关闭 / Leave Color Burning off |
+| 彩色图案 / Color artwork | 设计 → CD Extra → 彩色刻录 / Design → CD Extra → Color Burning |
+| 复用数据包 / Reuse a package | 刻录 → 写入内容 → 导入数据包… / Burn → Content to write → Import package… |
+| 留待以后刻录 / Save for a later burn | 导出 → 导出数据包… / Export → Export package… |
 
-下面说明 CD Extra 窗口。打开方法：打开一个 CD 工程，进入“刻录”页，在“写入内容”下面的“CD Extra 刻录包”卡片中点“打开刻录包工具…”。
+#### 8.2.1 从设计到刻录或导出 / From Design to Burn or Export
 
-窗口使用当前工程的图案与影调。准备新的刻录包前，要先在设计页导入图案；只是打开已有的刻录包则不需要。
+1. 在「设计」页导入图案，勾选 **CD Extra**。没加音乐时也能预览图案。添加曲目后，画布会为音乐和区段间隔留出空间。CD Extra 实际刻录或导出数据包前，至少要有一首曲目。
+2. 标准模式的黑白图案可与随盘文件共用第二区段。勾选 **彩色刻录** 后，画布自动按 RGBK 校准、影调和可用半径生成预览。图片位置、缩放和旋转仍由原画布控制。实物观感受盘片、光源和观察角度影响。
+3. 要直接写盘，进入「刻录」页核对模式、曲目和空间。要保留一套可重用的文件，去「导出」页点「导出数据包…」。直接写盘无需预先导出。
 
-这个窗口的语言跟随 Windows 显示语言（见 2.5 节）。
+已有数据包时，在「刻录」页点「导入数据包…」，选择 `package.cdextra.json`。在设计页核对导入的图案和曲目。旧包未记录彩色模式时，程序按标准模式载入。需要彩色刻录时，请先核对 RGBK 校准参数。
 
-![入口：刻录页“写入内容”下面的“CD Extra 刻录包”卡片，点“打开刻录包工具…”](images/manual/zh-burn.png)
+1. Import artwork in Design and enable **CD Extra**. You can preview the picture before adding music. Adding tracks reserves space for audio and the session gap. Add at least one track before burning a CD Extra disc or exporting its package.
+2. Standard artwork can share session 2 with files. **Color Burning** updates the same canvas using the RGBK calibration, tone and available radii. Editing controls stay in place. The physical appearance depends on the medium, lighting and viewing angle.
+3. For a direct burn, open Burn and check the mode, tracks and space. To reuse the project later, choose Export → Export package…. You can burn without exporting first.
 
-*入口：刻录页“写入内容”下面的“CD Extra 刻录包”卡片，点“打开刻录包工具…”*
-
-**窗口一览**
-
-| 区域 | 位置 | 用来做什么 |
-| --- | --- | --- |
-| 音乐曲目 | 左侧上半 | 添加音乐、调整顺序、设定每首前的停顿（8.2.2） |
-| CD-TEXT | 左侧下半（向下滚动） | 勾选是否写入，填写专辑名、曲名、艺术家，在线查找（8.2.3、8.2.4） |
-| 刻录包 | 右上 | 准备新的刻录包或打开已有的；准备好后显示摘要和音轨刻录范围（8.2.5） |
-| 刻录机和介质 | 右下 | 选刻录机和倍速，读回校验与弹出选项，检查空白盘，断点续写（8.2.5、8.2.6） |
-| 底部一栏 | 窗口底部，始终可见 | 当前状态与进度条、“历史日志…”、“取消任务”、“刻录此包…”，下面是任务日志 |
-
-##### English
-
-![The CD Extra window (WinUI edition shown; the WPF edition has the same content in a separate window)](images/manual/en-cdextra.png)
-
-*The CD Extra window (WinUI edition shown; the WPF edition has the same content in a separate window)*
-
-A CD Extra disc has music on the inner rings (the only part a CD player plays) and the picture on the outer rings. Use a blank CD-R. There are two ways to make one:
-
-| Way | Good for |
-| --- | --- |
-| Add music on the Design page, then click "Start streaming burn" on the Burn page | The fewest steps. Gaps are fixed at 2 seconds and CD-TEXT is what you entered on the Design page. |
-| Prepare a package in the **CD Extra window** and burn that | Setting the gap before each track, editing CD-TEXT separately, looking up album info online, and keeping the package to burn later. |
-
-The rest of this section describes the CD Extra window. To open it: open a CD project, go to the "Burn" page and, in the "CD Extra burn packages" card below "Content to write", click "Open the package tool…".
-
-The window uses the current project's picture and tone. To prepare a new package you must first import a picture on the Design page; opening an existing package does not need one.
-
-This window follows the Windows display language (see section 2.5).
-
-![Where to open it: the "CD Extra burn packages" card below "Content to write" on the Burn page, "Open the package tool…"](images/manual/en-burn.png)
-
-*Where to open it: the "CD Extra burn packages" card below "Content to write" on the Burn page, "Open the package tool…"*
-
-**The window at a glance**
-
-| Area | Where | What it is for |
-| --- | --- | --- |
-| Music tracks | Upper left | Add music, change the order, set the gap before each track (8.2.2) |
-| CD-TEXT | Lower left (scroll down) | Choose whether to write it; album title, track titles, artists; online lookup (8.2.3, 8.2.4) |
-| Package | Upper right | Prepare a new package or open an existing one; shows the summary and the burn range of the tracks once ready (8.2.5) |
-| Recorder and medium | Lower right | Recorder and speed, the read-back and eject options, the blank-disc check, resuming (8.2.5, 8.2.6) |
-| Bottom bar | Bottom of the window, always visible | Status and progress bar, "History logs…", "Cancel task", "Burn this package…", with the task log below |
+To use an existing package, choose **Import package…** on the Burn page and select `package.cdextra.json`. Review the artwork and tracks in Design. Older packages that lack a color mode open in standard mode. Check your RGBK calibration before enabling color.
 
 #### 8.2.2 音乐与曲间停顿 / Music and track gaps
 
-##### 中文
+曲目表和盘面占比图可以互相选中。检查音乐区、区段间隔和可绘图范围。第 1 首前不设停顿。其余曲目可逐项修改，或点「全部不停顿」「全部 2 秒」。容量包含补静音、停顿及区段开销。第二区段的实际起点由光驱在第一区段结束后报告。
 
-![加入三首音乐后：第 1 首没有“前停顿”，从第 2 首起每首右侧可以填秒数；改动后右上角提示“音乐列表已变化，请重新准备刻录包”](images/manual/zh-cdextra-music.png)
-
-*加入三首音乐后：第 1 首没有“前停顿”，从第 2 首起每首右侧可以填秒数；改动后右上角提示“音乐列表已变化，请重新准备刻录包”*
-
-1. 点“添加音乐…”，选 WAV、MP3、FLAC、M4A、AAC 或 WMA 文件（能否解码取决于 Windows 的解码器）。
-2. 列表顺序就是播放顺序。用“按文件名排序”“上移”“下移”“移除”调整。
-3. 从第 2 首起，每首右侧的“前停顿”可以填 0–60 秒；0 表示紧接上一首播放（无缝）。“全部不停顿”和“全部 2 秒”可以一次设好。
-4. 停顿不是 2 秒时，需要光驱支持 SAO 写入。光驱不支持时，刻录前会先问你，可以选“改用 2 秒继续”。
-
-##### English
-
-![With three tracks added: track 1 has no "Gap before"; from track 2 on the seconds can be typed on the right; after a change the Package card says to prepare the package again](images/manual/en-cdextra-music.png)
-
-*With three tracks added: track 1 has no "Gap before"; from track 2 on the seconds can be typed on the right; after a change the Package card says to prepare the package again*
-
-1. Click "Add music…" and choose WAV, MP3, FLAC, M4A, AAC or WMA files (what can be decoded depends on the Windows decoders).
-2. The list order is the play order. Arrange it with "Sort by file name", "Move up", "Move down" and "Remove".
-3. From track 2 on, "Gap before" on the right of each track takes 0–60 seconds; 0 plays straight on from the previous track. "No gaps" and "2 s everywhere" set all of them at once.
-4. A gap other than 2 seconds needs a drive that supports SAO writing. If the drive cannot, you are asked before the burn and can choose "Continue with 2 s".
+Select a song in the list or its ring in the disc diagram. Review the music area, session gap and remaining artwork area. The first track has no editable gap. Set later gaps individually or apply zero or two seconds to all. Capacity includes padding, gaps and session overhead. The recorder reports the actual start of session 2 after session 1 closes.
 
 #### 8.2.3 CD-TEXT
 
-##### 中文
+「写入 CD-TEXT」默认关闭。重开工程或导入数据包后会恢复已保存的文字。启用后可直接编辑专辑名、曲名和艺术家，或点「从标签读取」「在线查找专辑信息…」。从标签读取会重新填充文字，请先保存需要保留的手动修改。检查编码、字符和数据包数量的警告。设备对日文 MS-JIS 和拉丁字符的支持各不相同，无法编码时请修改文字。写入 CD-TEXT 需要支持 SAO 的刻录机。若标准模式询问是否放弃 CD-TEXT，只有明确同意后才会继续。
 
-![勾选“写入 CD-TEXT”后（向下滚动可见）：信息来源、专辑名、专辑艺术家，以及每首的曲名、艺术家和“来源”列；下方一行显示编码和数据包数量（上限 256）](images/manual/zh-cdextra-cdtext.png)
-
-*勾选“写入 CD-TEXT”后（向下滚动可见）：信息来源、专辑名、专辑艺术家，以及每首的曲名、艺术家和“来源”列；下方一行显示编码和数据包数量（上限 256）*
-
-1. 勾选“写入 CD-TEXT（专辑、曲名、艺术家）”。它默认不勾选。
-2. 选“信息来源”：
-   - “本窗口导入的音源”：取自上面音乐文件的标签，没有标签时用文件名。
-   - “‘设计’页的信息”：取设计页 CD-TEXT 中同一文件的文字；设计页没有的曲目仍用文件标签。
-   - 已经手动修改过再切换来源时，程序会先询问，因为切换会替换现有文字。
-3. 可以直接修改“专辑名”“专辑艺术家”和每首的“曲名”“艺术家”。
-4. 这里的文字只用于本窗口的刻录包，不会改动设计页。
-
-**文字请尽量用英文或拼音（拉丁字母）。** 只要有一项含中文或日文，整张盘的 CD-TEXT 都会改用日文编码（MS-JIS），Windows 媒体播放器、VLC 等不少播放器会显示成乱码。程序会把这些字段标出来，并在准备刻录包前列出来让你确认；这种编码无法表示的字符会写成“？”。可以用下面的在线查找换成官方英文或罗马字名称，或者直接修改标出的字段。
-
-写入 CD-TEXT 需要光驱支持 SAO 写入。光驱不支持时，刻录前会先问你；选“不带 CD-TEXT 继续”后，音乐和图案照常写入，只是盘上没有文字。这时盘片还没有被写入任何数据，也可以取消。
-
-“来源”一列说明每行文字是从哪里来的：“标签”（音乐文件的标签）、“文件名”、“设计页”，或你手动改过。曲目表下面的一行会写出当前编码（纯拉丁字母时是 ISO-8859-1）、占用的数据包数量和 256 的上限；文字太长超出上限时无法准备刻录包，需要缩短。
-
-##### English
-
-![With "Write CD-TEXT" ticked (scroll down to see it): the source, the album title and artist, and each track's title, artist and origin; the line below shows the encoding and the number of packs (256 at most)](images/manual/en-cdextra-cdtext.png)
-
-*With "Write CD-TEXT" ticked (scroll down to see it): the source, the album title and artist, and each track's title, artist and origin; the line below shows the encoding and the number of packs (256 at most)*
-
-1. Tick "Write CD-TEXT (album, titles, artists)". It is off by default.
-2. Choose the "Source of the text":
-   - "Music added in this window": the tags of the music files above, or the file name when there are none.
-   - "The design page's information": the text the Design page's CD-TEXT has for the same file; tracks the Design page lacks keep their file tags.
-   - If you have edited the text and then switch the source, the app asks first, because switching replaces the existing text.
-3. You can edit "Album title", "Album artist" and each track's "Title" and "Artist" directly.
-4. This text is used only for this window's package and does not change the Design page.
-
-**Keep the text in Latin letters where you can.** A single Chinese or Japanese field switches the whole disc's CD-TEXT to a Japanese encoding (MS-JIS), which Windows Media Player, VLC and many other players show as garbage. The app marks those fields and lists them for you to confirm before the package is prepared; characters this encoding cannot store are written as "？". Use the online lookup below to get the official English or romanized names, or edit the marked fields.
-
-Writing CD-TEXT needs a drive that supports SAO writing. If the drive cannot, you are asked before the burn; with "Continue without CD-TEXT" the music and the picture are written as usual, only without text. Nothing has been written to the disc at that point, so you can also cancel.
-
-The origin column tells where each row's text came from: the file's tags, the file name, the Design page, or your own edit. The line under the table states the encoding in use (ISO-8859-1 for plain Latin text), the number of packs used and the limit of 256; text that exceeds the limit cannot be prepared and has to be shortened.
+“Write CD-TEXT” defaults to off. Reopening a project or importing a package restores saved text. Enable CD-TEXT to edit the album, titles and artists, read file tags or look up album details online. Save any manual edits you want to keep before refilling the fields from tags. Review encoding, character and pack-count warnings. Support for Japanese MS-JIS and Latin characters varies by player. Correct unencodable text before continuing. Writing CD-TEXT requires SAO. If standard mode offers to proceed without CD-TEXT, the change requires your confirmation.
 
 #### 8.2.4 在线查找专辑信息 / Online album lookup
 
 ##### 中文
 
-![在线查找卡片：上面填专辑名和艺术家并选来源，左边是搜索结果，右边逐项对照；底部说明查到的内容只填入 CD Extra 窗口](images/manual/zh-cdextra-lookup.png)
+![美区 Apple Music 查询窗口和逐项对照区](images/manual/zh-cdextra-us-apple.png)
 
-*在线查找卡片：上面填专辑名和艺术家并选来源，左边是搜索结果，右边逐项对照；底部说明查到的内容只填入 CD Extra 窗口*
+1. 在「设计」页添加音乐，打开「写入 CD-TEXT」，点「在线查找专辑信息…」。联网查找只使用 **Apple Music（美国区）**。从文件标签读取和手动编辑仍可离线使用。
+2. 填写专辑名、艺术家或两者，点「搜索…」。每次搜索前都会显示即将发送的文字。取消后，这次搜索不会发出请求。
+3. 确认后，程序将搜索词发送到 `itunes.apple.com`。点选结果时，程序用所选专辑的编号向同一站点获取曲目。音乐、图片、工程文件和本地路径都不会上传。
+4. 逐项核对专辑名、艺术家、曲序和曲名。两边曲目数不一致时，只按顺序匹配相同数量的前几首。若版本或曲序不同，先换一个搜索结果，或取消勾选不匹配的项目。
+5. 勾选需要填入的字段，核对是否同时替换每首的艺术家，再点「填入勾选项」。改动只保存在工程中，原音频的标签不变。
 
-1. 先添加音乐，再点“在线查找专辑信息…”。
-2. 选来源：“MusicBrainz（推荐）”或“Apple Music（备选）”。选 Apple Music 时还要选“Apple 区域”（香港、日本或美国）。
-3. 填“搜索专辑名”或“搜索艺术家”，点“搜索…”。
-4. 每次搜索前都会弹出确认卡片，列出将要发送的文字（只有你填的专辑名和艺术家）。不会发送文件、路径或其他信息。取消则不联网。
-5. 在“搜索结果”里点选一个结果，右侧“逐项对照”列出“当前”的文字和“查到的”文字。专辑曲目数和窗口里不一样时，按顺序对应前面的若干首，请自己核对。
-6. 勾选想采用的项目。需要时勾选“同时替换每首的艺术家”。
-7. 点“填入勾选项”。只有勾选的项目会被填入，而且只改 CD Extra 窗口，不改设计页。
-
-说明：MusicBrainz 上，日文专辑常有罗马字或英文曲目表，华语艺术家常有英文名，但中文曲名通常只有原文。Apple Music 返回所选区域商店的原文，不翻译曲名。查不到时可以改写关键词，或换一个来源或区域。
+美区曲库可能没有某个发行版本，返回的文字也不会自动翻译。查不到时可以简化关键词、换一个版本，或从标签读取后手动补全。遇到网络错误或请求过多的提示，请稍后再试。
 
 ##### English
 
-![The lookup card: album title, artist and source at the top, search results on the left, the item-by-item comparison on the right; the bottom line says what is found is filled into the CD Extra window only](images/manual/en-cdextra-lookup.png)
+![US Apple Music search and comparison panel](images/manual/en-cdextra-us-apple.png)
 
-*The lookup card: album title, artist and source at the top, search results on the left, the item-by-item comparison on the right; the bottom line says what is found is filled into the CD Extra window only*
+1. Add tracks in Design, enable **Write CD-TEXT** and choose **Look up album info online**. Online searches use **Apple Music (US)** only. You can still edit the fields or read local tags offline.
+2. Enter the album title, artist or both and select **Search…**. Review the text shown before each search. Cancelling sends no request for that search.
+3. After confirmation, the app sends the search terms to `itunes.apple.com`. Selecting a result sends its album ID to the same service to fetch the track list. No audio, artwork, project files or local paths are uploaded.
+4. Compare the album, artist, track order and titles. If the counts differ, only the first tracks up to the shorter list are paired, in order. Choose another edition or clear the checkboxes for incorrect matches.
+5. Choose the fields to use, check whether to replace individual track artists, and apply the checked items. Only the project changes. The source files keep their tags.
 
-1. Add music first, then click "Look up album info online…".
-2. Choose the source: "MusicBrainz (recommended)" or "Apple Music (alternative)". For Apple Music also choose the "Apple region" (Hong Kong, Japan or US).
-3. Fill in "Album title to search for" or "Artist to search for" and click "Search…".
-4. Before every search a confirmation card lists the text that will be sent (only the album title and artist you typed). No files, paths or other information are sent. If you cancel, nothing goes online.
-5. Select a result under "Search results"; "Item-by-item comparison" on the right shows the "Current" text next to what was "Found". If the album has a different number of tracks than the window, the first ones are matched in order; check them yourself.
-6. Tick the items you want. Tick "Also replace each track's artist" if needed.
-7. Click "Fill in the ticked items". Only ticked items are filled in, and only in the CD Extra window, never on the Design page.
+The US catalog may lack a particular edition. Names are shown as supplied, without translation. Try fewer keywords, select another edition or read the local tags and fill in any gaps in Design. If the service is unavailable or asks you to slow down, try again later.
 
-Notes: on MusicBrainz, Japanese albums often have a romanized or English track list and Chinese artists often have an English name, but Chinese titles are usually listed in the original only. Apple Music returns the text of the chosen regional store and does not translate titles. If nothing is found, try other keywords, another source or another region.
+#### 8.2.5 数据包与写入 / Packages and writing
 
-#### 8.2.5 准备与刻录 / Preparing and burning
+- 请保留整个数据包目录。清单、合成图、按顺序排列的 WAV 文件以及标准包附件或彩色母版共同构成数据包。彩色母版可能接近 850 MB。移动文件时请一起移动，避免直接替换包内文件。
+- 选择刻录机和盘片支持的速度，检查空白盘，确认写入。若确认框中的模式、曲序或容量不符，请取消并返回设计页。标准模式可选择模拟。若切换模式时仍保留模拟选项，请先核对，程序不会自动改成实刻。
+- **彩色 CD Extra 使用空白 CD-R 和支持 RAW 96 的刻录机。请关闭自动播放。禁止把图案数据轨作为音乐播放或提取，以免产生强噪声。** 彩色模式不支持随盘文件、模拟写入或断点续写。默认封盘后抽检 180 个扇区。要核对整条图案轨，请勾选「刻录后读回校验图案（较慢）」。
 
-##### 中文
+- Keep the whole package together, including the manifest, composited artwork, WAV files in track order and any standard-mode attachments or color master. A color master may approach 850 MB. Move the directory as a unit and avoid replacing individual files.
+- Select a recorder and a supported speed. Check the blank disc and review the confirmation. Cancel if the mode, order or capacity is wrong. A pending standard test write cannot turn into a real burn when you switch modes.
+- **Color CD Extra requires a blank CD-R and a RAW 96 recorder. Disable autoplay. Never play or rip the artwork data track as audio because it can produce loud noise.** Color mode has no attached files, simulation or resume. By default the app samples 180 sectors after finalizing the disc. For a full check, select “Read the picture back and verify it after burning (slower)”.
 
-![刻录包准备好之后：右上角显示曲目数、音乐时长、CD-TEXT 专辑名、估计的绘图起始半径和刻录包路径；圆盘图是“音轨刻录范围”，内圈的环是音乐，外面是图案；底部日志列出每一步](images/manual/zh-cdextra-package.png)
-
-*刻录包准备好之后：右上角显示曲目数、音乐时长、CD-TEXT 专辑名、估计的绘图起始半径和刻录包路径；圆盘图是“音轨刻录范围”，内圈的环是音乐，外面是图案；底部日志列出每一步*
-
-1. **准备刻录包。** 点“准备刻录包…”，选一个保存目录（程序会在其中新建子目录）。程序生成当前工程的图案，并把音乐、停顿和 CD-TEXT 一起保存；CD-TEXT 写入 `package.cdextra.json`。完成后窗口显示曲目数、音乐时长和估计的绘图起始半径，“音轨刻录范围”显示每首落在盘面的位置。
-   - 准备好之后如果又改了音乐列表、曲间停顿或 CD-TEXT，需要重新准备刻录包。
-   - “打开刻录包…”可以打开以前准备的刻录包（选其中的 `package.cdextra.json`）。
-2. **选刻录机。** 在“刻录机和介质”里选“刻录机”和“请求倍速”；放入盘片后点“刷新”。没有检测到刻录机时仍然可以准备刻录包。
-3. **（可选）检查盘片。** “检查空白盘（不刻录）”确认盘片是空白 CD 且容量足够。
-4. **选项。**
-   - “刻录后读回校验图案（较慢）”：封盘后把整条图案轨再读一遍，和源数据逐字节比较。不勾选可以省下这段时间，也少磨损光驱。默认不勾选。
-   - “刻录完成后弹出光盘”：刻完自动弹出。
-5. **刻录。** 点“刻录此包…”，在确认卡片上点“开始刻录”。程序先写入音乐并关闭音乐区段，再写入外圈的图案，最后封盘。
-6. **看结果。** “任务进度”和“任务日志”显示进展。结束时会说明：写入完成、已封盘，以及图案是“读回校验通过”还是“未读回校验”；写了 CD-TEXT 时还会显示 CD-TEXT 读回是否一致（这项检查很快，不受上面的校验选项影响）。
-
-开始后取消或断电可能使盘片报废。如果音乐区段已经关闭，音乐仍然可以在 CD 机上播放。任务没结束时不能关闭窗口：先点“取消任务”，等设备操作返回。
-
-“历史日志…”可以打开以前任务的日志。
-
-![“刻录机和介质”卡片（图中没有接刻录机，所以按钮是灰的）：刻录机、请求倍速、两个选项、“图案断点续写 / 校验…”和“检查空白盘（不刻录）”](images/manual/zh-cdextra-package-text.png)
-
-*“刻录机和介质”卡片（图中没有接刻录机，所以按钮是灰的）：刻录机、请求倍速、两个选项、“图案断点续写 / 校验…”和“检查空白盘（不刻录）”*
-
-圆盘图下面的一行说明这张盘将用哪种写入方式：带 CD-TEXT 或停顿不是 2 秒时是 SAO，否则是普通的逐轨写入。点圆盘图上的环会选中列表里对应的曲目，反过来也一样。
-
-##### English
-
-![After the package is prepared: the Package card shows the number of tracks, the length of the music, the CD-TEXT album title, the estimated radius where the picture starts and the package path; the disc drawing is the burn range of the tracks, with the music as the inner ring and the picture outside it; the log at the bottom lists every step](images/manual/en-cdextra-package.png)
-
-*After the package is prepared: the Package card shows the number of tracks, the length of the music, the CD-TEXT album title, the estimated radius where the picture starts and the package path; the disc drawing is the burn range of the tracks, with the music as the inner ring and the picture outside it; the log at the bottom lists every step*
-
-1. **Prepare the package.** Click "Prepare package…" and choose where to save it (a subfolder is created there). The app renders the current project's picture and saves it with the music, the gaps and the CD-TEXT; the CD-TEXT goes into `package.cdextra.json`. Afterwards the window shows the number of tracks, the length of the music and the estimated radius where the picture starts, and "Burn range of the tracks" shows where each track lands on the disc.
-   - If you change the music list, the gaps or the CD-TEXT afterwards, prepare the package again.
-   - "Open package…" opens a package prepared earlier (select its `package.cdextra.json`).
-2. **Choose the recorder.** Under "Recorder and medium" choose the "Recorder" and the "Requested speed"; click "Refresh" after inserting a disc. You can still prepare a package when no recorder is found.
-3. **(Optional) check the disc.** "Check the blank disc (no burning)" confirms that the disc is a blank CD with enough room.
-4. **Options.**
-   - "Read back and verify the picture after burning (slower)": after the disc is closed, the whole picture track is read again and compared with the source byte for byte. Leave it unticked to save that time and the wear on the drive. Off by default.
-   - "Eject disc after burning": ejects when the burn is done.
-5. **Burn.** Click "Burn this package…" and then "Start burning" on the confirmation card. The app writes the music and closes the music session, then writes the picture on the outer rings, then closes the disc.
-6. **Check the result.** "Task progress" and "Task log" show what is happening. At the end you are told that the disc is written and closed and whether the picture was verified by read-back or not read back; if CD-TEXT was written, you also see whether it read back the same (that check is quick and is not affected by the verify option above).
-
-Cancelling or losing power after the start may ruin the disc. Once the music session is closed, the music still plays in CD players. The window cannot be closed while a task is running: click "Cancel task" and wait for the device operation to return.
-
-"History logs…" opens the logs of earlier tasks.
-
-![The "Recorder and medium" card (no recorder was connected for this picture, so the buttons are greyed out): recorder, requested speed, the two options, "Resume / verify the picture…" and "Check the blank disc (no burning)"](images/manual/en-cdextra-package-text.png)
-
-*The "Recorder and medium" card (no recorder was connected for this picture, so the buttons are greyed out): recorder, requested speed, the two options, "Resume / verify the picture…" and "Check the blank disc (no burning)"*
-
-The line under the disc drawing names the write method this disc will use: SAO when there is CD-TEXT or a gap other than 2 seconds, plain track-by-track writing otherwise. Clicking a ring in the drawing selects that track in the list, and the other way round.
-
-#### 8.2.6 断点续写与校验 / Resume and verify
+#### 8.2.6 标准模式的断点续写与校验 / Resume and verify in standard mode
 
 ##### 中文
 
-如果图案部分刻到一半中断（超时、光驱断开等），程序会留下一个刻录断点。把**同一张盘**留在或放回刻录机，点“图案断点续写 / 校验…”，选择对应的断点，确认后开始：
+仅标准 CD Extra 支持此操作。如果图案部分刻到一半中断（超时、光驱断开等），程序会留下一个刻录断点。把**同一张盘**留在或放回刻录机，点“图案断点续写 / 校验…”，选择对应的断点，确认后开始：
 
 - 程序先核对原盘和已经写入的部分，确认一致后只续写缺失的部分，然后读回校验整条图案轨。
 - 盘已经封盘时，只做只读校验，不再写入。
@@ -754,7 +611,7 @@ The line under the disc drawing names the write method this disc will use: SAO w
 
 ##### English
 
-If the picture part stops halfway (a timeout, the drive disconnecting and so on), the app keeps a checkpoint of the interrupted burn. Leave or put **the same disc** in the recorder, click "Resume / verify the picture…", choose the matching checkpoint and confirm:
+Only standard CD Extra supports this operation. If the picture part stops halfway (a timeout, the drive disconnecting and so on), the app keeps a checkpoint of the interrupted burn. Leave or put **the same disc** in the recorder, click "Resume / verify the picture…", choose the matching checkpoint and confirm:
 
 - The app first checks the disc and the part already written; when they match it writes only the missing part and then reads the whole picture track back to verify it.
 - If the disc is already closed, it is only verified; nothing more is written.
@@ -850,7 +707,7 @@ The full guide and a walkthrough with real photos are in the repository: `docs/C
 | --- | --- |
 | 预览缓存 | 缩略图、合成图和预览图片。需要时会重新生成。 |
 | 音乐转换缓存 | MP3、FLAC 等音乐转换出的 CD 音频。需要时会重新转换。 |
-| CD Extra 日志 | CD Extra 窗口每次任务的历史日志。 |
+| CD Extra 日志 | 主窗口记录的 CD Extra 导出、检查和刻录日志。 |
 | 刻录断点 | 刻到一半中断时留下的图案数据。删除后这些盘无法再接着刻。默认不勾选。 |
 | CD Extra 刻录包 | 11.1.4 起准备或打开过的刻录包。更早的可以用“查找刻录包…”添加。默认不勾选；删除后无法再用它们刻录。 |
 
@@ -879,7 +736,7 @@ The **Clean up page** lists how much space each of the following takes. Tick ite
 | --- | --- |
 | Preview cache | Thumbnails, composites and preview images. They are made again when needed. |
 | Music conversion cache | CD audio converted from MP3, FLAC and other music. It is converted again when needed. |
-| CD Extra logs | History logs of each task in the CD Extra window. |
+| CD Extra logs | Saved CD Extra export, media check and burn logs from the main window. |
 | Interrupted burns | Picture data kept when a burn stopped halfway. Without it those discs cannot be resumed. Unticked by default. |
 | CD Extra burn packages | Packages prepared or opened since 11.1.4. Add older ones with "Find packages…". Unticked by default; deleted packages can no longer be burned. |
 
@@ -912,7 +769,7 @@ Only files the app wrote are removed. Files you put into a package folder yourse
 
 - 程序内刻录是实验性功能。先用便宜的、可以报废的盘试刻。
 - 刻录速度保持默认的自动（最低速率）。
-- CD-Extra 工程可以先用“模拟写入”确认光驱接受这种写法，再真刻。
+- 标准 CD Extra 可先用“模拟写入”确认光驱支持。彩色 RAW 96 没有模拟或断点续写。
 - 图案主体不要放在太靠内的位置；CD Extra 盘的音乐区和区段间隔里不会出现图案。
 
 **常见问题**
@@ -926,14 +783,15 @@ Only files the app wrote are removed. Files you put into a package folder yourse
 | “开始流式刻录”按钮点不了 | 按钮上会写明原因：有任务在运行、正在准备、没选刻录机，或没勾选确认。 |
 | 提示只允许空白盘 | CD-R、DVD±R、BD-R 必须是空白盘。可擦写盘要按提示确认擦除或覆写。 |
 | CD 机显示的专辑名、曲名是乱码 | CD-TEXT 里有中文或日文。改用英文或拼音后重新刻一张（见 8.2.3 节）。 |
-| 提示光驱无法写入 CD-TEXT，或无法按所选停顿写入 | 光驱不支持所需的 SAO 写入。可以选择不带 CD-TEXT 继续，或改用 2 秒停顿继续；也可以取消，这时盘片还是空白的。 |
-| 提示音乐太长 | 音乐区之后没有足够空间放图片区段。减少音乐，或改用“整盘图片”。 |
-| 音乐标红 | 文件不存在、没有读取权限，或 Windows 无法解码（可能缺少解码器，或文件已损坏）。删除或替换它。 |
-| CD Extra 的图案刻到一半断了 | 不要换盘，用“图案断点续写 / 校验…”接着刻（见 8.2.6 节）。 |
+| 无法写入 CD-TEXT 或指定停顿 | 检查光驱的 SAO 支持。若程序提供继续选项，确认是否愿意放弃 CD-TEXT 或改为 2 秒停顿。要保留原设置，请取消并更换支持相应功能的刻录机。 |
+| 音乐占用空间过多 | 缩短播放列表或移除随盘文件。只需要图案时，在「设计」页关闭 CD Extra。 |
+| 音乐标红 | 找不到文件时，双击该曲名或选中后按 Enter 选择文件。文件仍在时，检查读取权限、格式与 Windows 解码器。 |
+| 美区专辑匹配错误 | 对照版次、曲目数与曲序。可仅勾选匹配项，或回到设计页手动填写。 |
+| CD Extra 写入中断 | 标准模式可在同一张盘上检查续写条件（见 8.2.6 节）。彩色 RAW 96 不支持断点续写，切勿强行追加。 |
 | 用别的软件刻出的 CD 图案有重影 | 用 cdrecord 刻 WAV 或 RAW 音轨时不要加 `-swab`；用 ImgBurn 时打开 `.cue` 文件。不要把 RAW 改名当 WAV 用，需要重新生成。 |
 | 用别的软件刻 CD Extra，图案转了一个角度 | 第 2 区段的实际起点和生成时用的不一样。按第 7 节填写“实测第 2 区段起点 LBA”后重新生成。 |
 | 点了“检查更新”提示有新版本 | 那是上游项目的版本，不是本分支的（见第 10 节）。 |
-| 程序会联网吗 | 只有两种情况：你在“关于”页点“检查更新”；你在 CD Extra 窗口点在线查找并在确认卡片上同意。程序不上传文件，不收集使用数据。 |
+| 程序会联网吗 | 只有两种情况：你在“关于”页点“检查更新”；你在设计页点在线查找并在确认卡片上同意。程序不上传文件，不收集使用数据。 |
 | 最近工程打不开 | 工程文件被移动或删除了。用“打开工程”重新找到它，或把这一项从列表中移除。 |
 | WinUI 版无法启动 | 确认已经安装 Windows App Runtime 2.7（x64）。 |
 
@@ -943,7 +801,7 @@ Only files the app wrote are removed. Files you put into a package folder yourse
 
 - Burning inside the app is experimental. Try it first on cheap discs you can afford to lose.
 - Leave the write speed on the default automatic (lowest speed) setting.
-- For a CD-Extra project, run a "Test write" first to see that the recorder accepts this way of writing, then burn for real.
+- Standard CD Extra supports a test write on compatible recorders. RAW 96 color burning cannot be simulated or resumed.
 - Do not put the subject of the picture too far in; on a CD Extra disc nothing is drawn in the music area or the session gap.
 
 **Frequently asked questions**
@@ -957,14 +815,15 @@ Only files the app wrote are removed. Files you put into a package folder yourse
 | "Start streaming burn" cannot be clicked | The button says why: a job is running, the burn is being prepared, no recorder is selected, or the confirmation is not ticked. |
 | Only blank discs are allowed | CD-R, DVD±R and BD-R must be blank. For rewritable discs, confirm the erase or overwrite when asked. |
 | The CD player shows garbage for the album or titles | The CD-TEXT contains Chinese or Japanese. Change it to Latin letters and burn another disc (see section 8.2.3). |
-| The drive cannot write CD-TEXT, or cannot write the chosen gaps | The drive does not support the SAO writing this needs. Continue without CD-TEXT, or continue with 2-second gaps; or cancel, in which case the disc is still blank. |
-| The music is too long | No room is left for the picture session after the music. Use less music, or switch to "Picture only". |
-| A music file is marked in red | The file is missing, cannot be read, or Windows cannot decode it (a decoder may be missing, or the file is damaged). Remove or replace it. |
-| A CD Extra picture stopped halfway | Keep the same disc and continue with "Resume / verify the picture…" (see section 8.2.6). |
+| The drive cannot write CD-TEXT or the requested gaps | Check SAO support. If offered, decide whether to omit CD-TEXT or use two-second gaps. To keep the current settings, cancel and choose a compatible recorder. |
+| The music takes too much space | Shorten the playlist or remove attached files. For artwork alone, turn off CD Extra in Design. |
+| A track is marked in red | For a missing file, double-click the track name or select the row and press Enter to choose its file. If the file is still there, check permissions, format and Windows decoder support. |
+| The wrong US album is shown | Check the edition, track count and order. Choose only matching items or edit the fields in Design. |
+| A CD Extra burn was interrupted | In standard mode, keep the same disc and check whether it can resume (section 8.2.6). Color RAW 96 cannot resume. Do not append to the interrupted disc. |
 | A CD burned with other software shows a double image | With cdrecord, burn the WAV or RAW track without `-swab`; with ImgBurn, open the `.cue` file. Do not rename a RAW file to WAV; generate it again. |
 | A CD Extra burned with other software has a rotated picture | Session 2 really starts at a different address from the one used for generation. Fill in "Measured session 2 start LBA" as described in section 7 and generate again. |
 | "Check for updates" reports a new version | That is the upstream project's version, not this fork's (see section 10). |
-| Does the app go online? | Only in two cases: you click "Check for updates" on the About page; or you start an online lookup in the CD Extra window and agree on the confirmation card. The app uploads no files and collects no usage data. |
+| Does the app go online? | Only in two cases: you click "Check for updates" on the About page; or you start an online lookup in Design and agree on the confirmation card. The app uploads no files and collects no usage data. |
 | A recent project does not open | The project file was moved or deleted. Find it again with "Open project", or remove the entry from the list. |
 | The WinUI edition does not start | Make sure Windows App Runtime 2.7 (x64) is installed. |
 
@@ -979,7 +838,7 @@ Only files the app wrote are removed. Files you put into a package folder yourse
 | 工程文件（`.discproj`） | 你在新建工程时选的“保存位置”。 |
 | 导出的镜像、音轨和同名 `.json` | 你在导出页选的输出位置。 |
 | 标定记录（`.calibration.json`） | 与生成的标定文件放在一起。 |
-| CD Extra 刻录包 | 你在“准备刻录包…”时选的目录下的子目录。 |
+| CD Extra 数据包 | 「导出数据包…」时所选目录下的新子目录。 |
 | 设置、最近工程记录、自定义预设 | `%LOCALAPPDATA%\DiscImageStudio` |
 | 音乐转换缓存 | `%LOCALAPPDATA%\DiscImageStudio\MusicCache` |
 | CD Extra 历史日志 | `%LOCALAPPDATA%\DiscImageStudio\CDExtra\Logs` |
@@ -995,7 +854,7 @@ Only files the app wrote are removed. Files you put into a package folder yourse
 | Project files (`.discproj`) | The "Save location" you chose when creating the project. |
 | Exported images and tracks, with their `.json` | The output location you chose on the Export page. |
 | Calibration records (`.calibration.json`) | Next to the generated calibration file. |
-| CD Extra packages | A subfolder of the folder you chose in "Prepare package…". |
+| CD Extra packages | A new subdirectory of the folder chosen with “Export package…”. |
 | Settings, the recent-projects list, custom presets | `%LOCALAPPDATA%\DiscImageStudio` |
 | Music conversion cache | `%LOCALAPPDATA%\DiscImageStudio\MusicCache` |
 | CD Extra history logs | `%LOCALAPPDATA%\DiscImageStudio\CDExtra\Logs` |
