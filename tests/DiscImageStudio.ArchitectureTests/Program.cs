@@ -157,6 +157,8 @@ if (args is ["--test-cd-extra"])
 {
     CdExtraLayoutTests.Run();
     CdExtraBurnTests.Run();
+    CdExtraPackageTests.Run();
+    CdMusicSourceTests.Run();
     CdExtraUiTests.Run();
     return;
 }
@@ -299,6 +301,8 @@ CdAudioCompatibilityTests.Run();
 CdParallelAudioTests.Run();
 CdExtraLayoutTests.Run();
 CdExtraBurnTests.Run();
+CdExtraPackageTests.Run();
+CdMusicSourceTests.Run();
 CdExtraUiTests.Run();
 CdDataImageTests.Run();
 VolumeLabelTests.Run();
