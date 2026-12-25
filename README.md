@@ -1,305 +1,39 @@
-<div align="center">
+# Disc Image Studio
 
-**简体中文** | [繁體中文](README.zh-TW.md) | [English](README.en.md) | [日本語](README.ja.md) | [Türkçe](README.tr.md) | [Español](README.es.md) | [Čeština](README.cs.md) | [Português (Brasil)](README.pt-BR.md)
+**简体中文** · [English](README.en.md)　|　[中文用户手册](docs/USER-MANUAL.md) · [User manual](docs/USER-MANUAL.en.md) · [首次刻录](docs/USER-MANUAL.md#start) · [模式对照](docs/USER-MANUAL.md#modes) · [常见问题](docs/USER-MANUAL.md#faq)
 
-![Banner](docs/images/DiscImageStudio_Banner_2.png)
+在 CD、DVD 或单层蓝光盘的数据面刻出可见图案。想把音乐和彩色图案放在同一张 CD-R 上，可在「设计」中启用 CD Extra，添加音乐，再勾选「彩色刻录」。
 
-<h2>全能的光盘盘面可见图像生成与刻录工具</h2>
+这里是 [JiaFeiMiao-K-Cat/DiscImageStudio](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio) 的个人衍生分支，由 NCC-1701-A 维护。下列版本是本手册对应的 Windows x64 构建，不代表上游发布或官方认可。本次只更新文档和图片，未发布这些构建的安装包或对应开发源码。
 
-Disc Image Studio 是一个多平台的光盘盘面图像生成与刻录工具，可在兼容的 DVD、CD 和单层蓝光盘上刻出肉眼可见的图像。
-
-![.NET 版本](https://img.shields.io/badge/.NET-10.0-512bd4?style=flat-square)
-![运行平台](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-0078d6?style=flat-square)
-![开发语言](https://img.shields.io/badge/Language-C%23-68217A?style=flat-square)
-![GitHub Repo size](https://img.shields.io/github/repo-size/JiaFeiMiao-K-Cat/DiscImageStudio?style=flat-square&color=3cb371)
-![贡献欢迎](https://img.shields.io/badge/PRs-Welcome-brightgreen?style=flat-square)
-[![许可证：GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue?style=flat-square)](LICENSE)
-
-<a href="https://trendshift.io/repositories/332271?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-332271" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/332271" alt="JiaFeiMiao-K-Cat%2FDiscImageStudio | Trendshift" width="250" height="55"/></a>
-
-<a href="https://discord.gg/rHkD2g7ufH"><img alt="加入 Disc Image Studio 的 Discord 社区" src="https://img.shields.io/badge/Join%20us%20on%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" height="40"></a>
-
-</div>
-
----
-
-## 这个分支多了什么
-
-这里是 [JiaFeiMiao-K-Cat/DiscImageStudio](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio) 的分支（fork）。上游能在盘面上刻出图案；这个分支把同一张盘的**音乐部分**也补全了：CD 机能显示专辑名和曲名，曲间停顿可以自己定，专辑信息可以联网查。上游原有的功能都保留。
-
-**用户手册（中英对照）：** [docs/USER-MANUAL.md](docs/USER-MANUAL.md)
-
-### 下载
-
-| 版本 | 界面 | 说明 | 下载 |
-| --- | --- | --- | --- |
-| **11.1.4**（稳定） | WPF | 已在 Windows 11 和刻录机上实刻验证；基于上游 1.6.0 之后的代码，没有下面“读回校验可选”和上游 1.7.0 的内容 | [安装程序](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.4) |
-| **11.1.8**（新） | WPF | 在 11.1.4 之上并入上游 1.7.0，读回校验改为可选，CD Extra 入口挪到刻录页，音乐预览不再生成 WAV，CD Extra 与安装/卸载程序补齐七种语言；自动测试通过，还没重新实刻 | [安装程序](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.8) |
-| **10.1.19**（测试版） | WinUI 3 | 只重写了界面，功能与 11.1.8 相同；还没在真机上刻过盘。需要先装 [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)（x64） | [安装程序](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v10.1.19) |
-
-WPF 版和 WinUI 版都只支持 Windows x64，可以同时安装，共用设置、工程和缓存（`%LOCALAPPDATA%\DiscImageStudio`）。
-
-### 新增功能
-
-| 功能 | 做了什么 |
+| 版本 | 选择依据 |
 | --- | --- |
-| **CD-TEXT** | 把专辑名、艺术家和每首曲名写进盘里，CD Extra 和带图案的音频 CD 都支持。写完会读回核对；光驱不支持时先问你，同意后不带 CD-TEXT 照常刻。 |
-| **CD Extra 窗口** | 准备和刻录 CD Extra 都在一个单独的窗口里完成。曲目信息默认取自音乐文件的标签，也可以改用设计页的信息或手动填写。 |
-| **联网查专辑** | 先查 MusicBrainz，查不到再查 Apple 音乐（香港、日本、美国区）。只有你点了查找并确认后才联网，逐项对照后只填入你勾选的内容。 |
-| **曲间停顿** | 第 2 首起，每首前面的停顿可以单独设 0–60 秒，0 秒就是无缝衔接。 |
-| **更多音乐格式** | 设计页可以直接加 MP3、FLAC、M4A、WMA，程序在后台转成 CD 音频并缓存。 |
-| **断点续写** | 图案区段刻到一半中断，可以接着刻，刻完整条读回校验。 |
-| **读回校验可选** | CD Extra 刻完后是否把图案再读一遍核对，由你决定，默认不读：省时间，也少磨损光驱。 |
-| **设置 → 清理** | 查看并删除缓存、日志、刻录断点和刻录包占用的空间。 |
-| **安装程序** | 可以选安装位置；卸载时可以选择是否保留数据。 |
+| WPF 11.2.6 | 分栏设计与步骤导航，自带 .NET |
+| WinUI 10.1.28 | WinUI 3 原生控件，另需 Windows App Runtime 2.7 x64 |
+| Classic 1.0.4 | 经典 WPF 布局，独立预览入口，自带 .NET |
 
-**CD-TEXT 的文字建议用英文或拼音。** 只要有一项含中文或日文，整张盘的文字都会改用日文编码（MS-JIS），不少播放器会显示成乱码。程序会把这些项标出来。
+三版共享图案和刻录算法。参阅[安装与运行要求](docs/USER-MANUAL.md#editions)。
 
-### 实测
+![彩色 CD Extra 设计界面，中央为原图，右侧为处理后缩略图](docs/images/manual/zh-cdextra-design.png)
 
-在 Windows 11 和一台刻录机上实际刻了一张 CD Extra：Windows 媒体播放器读出了专辑名、艺术家和曲名，盘面图案清晰可见。
+## 选择工作流
 
-| CD-TEXT 读回 | 盘面实拍 |
-| --- | --- |
-| ![Windows 媒体播放器显示刻录光盘的专辑、艺术家和曲名](docs/images/fork/cdtext-wmp.png) | ![刻录完成后的盘面实拍](docs/images/fork/cdextra-disc.jpg) |
+- [标定](docs/USER-MANUAL.md#cal)与[设计](docs/USER-MANUAL.md#design)　用盘片照片修正几何，保存预设。明暗遮罩显示可绘制区域，预览显示分区。
+- [普通图案和随盘文件](docs/USER-MANUAL.md#regular)　普通彩色 CD 使用 CD-DA 图案轨。数据 CD 只配黑白图案。部分 DVD 和蓝光模式可同时放文件和彩色图案。
+- [CD Extra](docs/USER-MANUAL.md#82-cd-extra)　编辑曲序、停顿和 CD-TEXT，可读本地标签或查询美区 Apple Music。标准模式用 Mode 1 图案会话，可带附件。
+- [直接刻录](docs/USER-MANUAL.md#burn)或[离线导出](docs/USER-MANUAL.md#export)　无需先导出。已有成品可直接从主页进入「刻录 → 导入刻录文件…」，[选择 WAV、历史 RAW、受支持的单轨 CUE/BIN、ISO 或完整包清单](docs/USER-MANUAL.md#import)，随时切回当前工程。
 
-### 界面
+> [!WARNING]
+> 实刻具有实验性。彩色 CD Extra 先写音乐和可选文字，再用 RAW 96 写 RGBK 图案，需要兼容刻录机与空白 CD-R。不支持附件、模拟或续写。默认抽检 180 个扇区，可选整轨校验。仍有偏色和播放器兼容风险，参阅[打光与观察](docs/USER-MANUAL.md#light)。
 
-两个版本打开同一个示例 CD Extra 工程。截图在 GitHub Actions 的 Windows 虚拟机上自动拍摄，虚拟机屏幕只有 1024×768，所以是窄窗口布局。
+> [!CAUTION]
+> 图案音轨可能产生强噪声。关闭自动播放，禁止试听、提取播放或再加工。只播放音乐轨。
 
-| 页面 | 11.1.8（WPF） | 10.1.19（WinUI） |
-| --- | --- | --- |
-| 设计 | ![设计 · WPF](docs/images/fork/wpf-design.png) | ![设计 · WinUI](docs/images/fork/winui-design.png) |
-| 刻录 | ![刻录 · WPF](docs/images/fork/wpf-burn.png) | ![刻录 · WinUI](docs/images/fork/winui-burn.png) |
+## 验证与反馈
 
-<details>
-<summary>更多页面：主页、预览、导出、设置、CD Extra 窗口</summary>
+三版均核对了离线写入流、模拟设备和程序包。未据此确认实盘颜色或特定设备兼容性。请用可报废的测试盘，按[反馈清单](docs/USER-MANUAL.md#faq)在[本分支 Issues](https://github.com/NCC-1701-A/DiscImageStudio/issues)提供脱敏日志、复现步骤和环境。安全问题按[安全政策](SECURITY.md)私下报告。
 
-| 页面 | 11.1.8（WPF） | 10.1.19（WinUI） |
-| --- | --- | --- |
-| 主页 | ![主页 · WPF](docs/images/fork/wpf-home.png) | ![主页 · WinUI](docs/images/fork/winui-home.png) |
-| 预览 | ![预览 · WPF](docs/images/fork/wpf-preview.png) | ![预览 · WinUI](docs/images/fork/winui-preview.png) |
-| 导出 | ![导出 · WPF](docs/images/fork/wpf-export.png) | ![导出 · WinUI](docs/images/fork/winui-export.png) |
-| 设置 | ![设置 · WPF](docs/images/fork/wpf-settings.png) | ![设置 · WinUI](docs/images/fork/winui-settings.png) |
-
-CD Extra 窗口（WinUI 版）：
-
-![CD Extra 窗口](docs/images/fork/winui-cdextra.png)
-
-</details>
-
-### 和上游的关系
-
-- **基于哪一版：** 上游 1.7.0，加上上游 [PR #287](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/287) 的 CD Extra 双区段刻录。1.7.0 的 CD-RW 快速擦除、刻完自动弹出、无备用区 BD-RE 和新盘片预设这里都有。
-- **回馈上游：** 除安装程序以外的改动已经提交给上游，见 [PR #407](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/407)。
-- **检查更新：** 程序里的「检查更新」读的是上游的发布，不会提示这个分支的新版本，点了更新会换成上游的版本。新版本请看本仓库的 [Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases)。
-- **反馈问题：** 上面这些新增功能的问题请提到[本仓库的 Issues](https://github.com/NCC-1701-A/DiscImageStudio/issues)；其他问题请到上游。
-
-### 分支和构建
-
-| 分支 | 内容 | 构建（需要 Windows 和 .NET 10 SDK） |
-| --- | --- | --- |
-| [`main`](https://github.com/NCC-1701-A/DiscImageStudio/tree/main) | 11.1.x，WPF | `dotnet build DiscImageStudio.slnx -c Release` |
-| [`winui/10.1`](https://github.com/NCC-1701-A/DiscImageStudio/tree/winui/10.1) | 10.1.x，WinUI 3 | `dotnet build src/DiscImageStudio.WinUI/DiscImageStudio.WinUI.csproj -c Release` |
-
-每一版改了什么见 [CHANGELOG.md](CHANGELOG.md)，参与开发见 [CONTRIBUTING.md](CONTRIBUTING.md)。下面是上游项目的原说明，对这个分支同样适用。
-
----
-
-## 效果预览
-
-<p align="center">
-  <img src="docs/images/case1.jpg" alt="盘面效果示例" height="300">
-  <a href="https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/issues/61"><img src="docs/images/case-community-61.jpg" alt="社区提供的盘面效果示例（Issue #61）" height="300"></a>
-  <img src="docs/images/case2.jpg" alt="盘面效果示例" height="300">
-</p>
-
----
-
-## 概述
-
-Disc Image Studio 可将图片转换为适合 CD、DVD 与单层蓝光绘图的数据。
-
-## 界面预览
-
-![主页：模板与最近工程](docs/images/ui-home.png)
-
-![设计页：图层画布与影调](docs/images/ui-design.png)
-
-![导出页：浅色主题与输出镜像](docs/images/ui-export.png)
-
----
-
-## 快速开始
-
-Windows x64 下载以 `win-x64.exe` 结尾的文件；Windows 11 ARM64 下载以 `win-arm64.exe` 结尾的原生版本，均可直接运行。Linux 或 macOS 请下载与 CPU 匹配的**实验性 CLI** 压缩包，解压后运行 `./disc-image-studio --help`。这些发布包均自带 .NET 运行时。 [上游 Releases](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/releases)（本分支的安装程序见 [Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases)）
-
-### 1. 新建工程
-
-在主页选择 CD、DVD 或蓝光，指定输出位置后创建工程。
-
-### 2. 设计盘面
-
-在设计页点击「导入图片」，或从资源管理器将单张／多张图片（支持 PNG、JPEG、BMP、TIFF、GIF 及 ≤32 MiB 的 `.svg` 矢量图）拖入设计页，用图层完成排版，并在右栏「影调」模块调整抖动、伽马、亮度与灰阶档位。`.svg` 图层在编辑阶段保持矢量缩放与 `viewBox` 比例，导出与预览时按需高分辨率渲染；基于 `SharpVectors` 解析，忽略外部资源与脚本，`<filter>`、遮罩（`mask`）或复杂 CSS 类选择器可能会被降级或忽略，建议先导出为静态路径 SVG。
-
-### 3. 预览与导出
-
-在预览页核对盘面投影，在导出页生成 ISO / RAW / WAV+CUE，或使用即时刻录功能直接写入空白盘片。
-
-即时刻录为实验性功能，请只使用可报废的测试介质。
-
-## 功能
-
-### 光盘数据生成
-
-- **CD 支持**：支持任何 CD 。您可导出带格式头的 WAV 音轨及配套 CUE，兼容 cdrecord, ImgBurn等刻录软件；也允许导出 RAW 音轨。详见 [CD 刻录兼容说明](docs/CD_AUDIO_COMPATIBILITY.md)。
-- **DVD 支持**：支持任何 DVD。您可导出 ISO 镜像。
-- **蓝光支持**：支持 25 GB 单层 BD-R 和可验证为无备用区的单层 BD-RE，提供纯绘图与 UDF 2.01 文件输出。详见 [ADDING_BLURAY.md](docs/ADDING_BLURAY.md)。
-- **随盘文件**：CD／DVD／蓝光可在设计页直接选择要保存的文件夹及内圈／外圈位置，也可在导出页调整；设置随工程保存。
-- **CD-Extra（音乐 + 图片）**：CD 工程可在设计页添加 WAV 音乐，音乐写在内圈的第 1 区段，图片作为第 2 区段的数据轨写在外圈，CD 机只播放音乐。设计页随编辑显示音乐区、区段间隔和图片区的半径与盘面占比。详见 [CD-Extra 说明](docs/CD_AUDIO_COMPATIBILITY.md#cd-extra音乐--图片)。
-- **文件区域预览**：混合盘的设计投影和成品读回用蓝色标出文件区（含文件系统）。
-- **介质灰度方案**：CD 与 DVD 均使用黑白二阶，CD 使用 `0D / AA`，DVD 扰码域使用 `A5 / 92`。详见 [PHYSICAL_MODEL_AUDIT.md](docs/PHYSICAL_MODEL_AUDIT.md)。
-- **灰度抖动工具**：独立程序也可将原图处理为 `0/255` 黑白二阶 PNG；支持打开或拖入原图、并排预览及无损 PNG 导出。详见[使用与构建说明](tools/FourLevelDither/README.md)。
-- **盘片预设**：内置数个品牌的光盘参数，覆盖 CD／DVD／BD。您也可将自己标定好的数据贡献给我们，详见[预设维护说明](docs/DISC_PRESETS.md)。
-
-### 辅助标定
-
-Disc Image Studio 提供粗标定、边界标定和精细标定流程，通过盘面照片估计内外半径与轨距分布。下面的历史实盘对比中，校准前采用恒定轨距，十字线的径向线条出现明显弯曲；使用辅助标定得到的三次轨距参数重新生成并刻录后，线条更接近径向直线。实测精度取决于照片矫正、取点和复刻验证，参数保存的小数位数不代表测量精度。
-
-| 校准前 · 恒定轨距 | 校准后 · 三次轨距 |
-| --- | --- |
-| ![校准前的 DVD 实拍：径向十字线明显弯曲](docs/images/verbatim-dvd-calibration-before.jpg) | ![校准后的 DVD 实拍：径向十字线更接近直线](docs/images/verbatim-dvd-calibration-after.jpg) |
-| `P20261004-133519.jpg` | `P20261004-135416.jpg` |
-
-
-第一次使用可跟随[DVD 标定实操教程：Verbatim AZO DVD-R](docs/CALIBRATION_TUTORIAL.md)，查看照片矫正、三个标定阶段的实际取点、参数变化与参考值，以及精标后的盘面效果。完整流程与参数说明见[辅助标定说明](docs/CALIBRATION.md)。
-
-### 刻录
-
-- **镜像文件输出**：您可以导出完整 ISO / RAW 文件并使用合适的刻录软件手动刻录。
-- **即时流式刻录（实验性）**：CD、DVD 和单层蓝光边生成边刻录，不保存完整镜像。
-- **CD-Extra 刻录（实验性）**：按 Track-at-Once 先写入并关闭音乐区段，再按光驱报告的地址生成并写入图片区段，最后封盘；可先模拟写入。已实刻一张盘并在三台 CD 机上播放正常。
-- 一次写入的盘片必须是空白盘。可覆写盘片在界面确认后才会清除或覆写数据。
-
-## 系统与设备要求
-
-- x64 桌面版需要 Windows 10 2004（2004/20H1，19041）及以上，或 Windows 11；ARM64 桌面版需要 Windows 11。ARM64 的原生 CI 覆盖软件自检与 GUI 截图，尚未验证实盘刻录。
-- 构建：.NET 10 SDK（`global.json` 锁定 10.0.x）；自行构建的非自包含 GUI 需要 .NET 10 Windows 桌面运行时。Release EXE 已包含运行时，无需另行安装 .NET。
-- “即时刻录”需要 Windows 可识别的刻录机和兼容盘片。BD-R 需要支持顺序写入的单层空白盘。BD-RE 需要可验证的无备用区布局，首次格式化依赖光驱的 RENoSA 支持。
-
-## 构建与运行
-
-```powershell
-dotnet build DiscImageStudio.slnx --configuration Release
-dotnet run --project src/DiscImageStudio.App --configuration Release
-```
-
-构建回归检查：
-
-```powershell
-dotnet run --project src/DvdImageSolver --configuration Release -- selftest
-dotnet run --project tests/DiscImageStudio.ArchitectureTests --configuration Release
-```
-
-版本规则、CI 生成 EXE、Release 草稿检查、MSIX 打包与签名流程见[发布指南](docs/RELEASING.md)。
-
-## 命令行
-
-Linux（glibc）可选 `linux-x64` 或 `linux-arm64`。Apple Silicon Mac 选 `osx-arm64`，Intel Mac 选 `osx-x64`。CLI 在本地生成镜像，实际写盘可交给支持相应镜像或音轨的刻录软件。
-
-使用 .NET 10 SDK 从源码运行 CLI
-
-```sh
-dotnet run --project src/DiscImageStudio.Cli -c Release -- --help
-```
-
-CLI 可读取 PNG、JPEG、BMP 和 GIF，使用动画图片的第一帧。下面的例子用两扇区音轨验证安装，同时生成配套 CUE。
-
-```sh
-./disc-image-studio cd-generate --input picture.png --output sample.wav --sectors 2
-```
-
-| 命令 | 说明 |
-| --- | --- |
-| `solve` | 使用固定快速纹理映射（CW 方向）生成 DVD 镜像，黑白纹理可选抖动混合 |
-| `encode` | 将单个 DVD ECC 块编码为 NRZI 通道电平 |
-| `calibrate` | 标定投影：按生成几何从 DVD 源图片取样，按实测几何投到盘面 |
-| `simulate` | 按实测半径对生成的 DVD ISO 做读回模拟 |
-| `selftest` | 运行 DVD 引擎的确定性回归自检 |
-| `cd-generate` | 无随盘文件时生成 WAV + CUE / RAW 音轨；指定 `--data-dir` 时生成 CD 数据盘 ISO；指定 `--music` 时生成 CD-Extra 第 2 区段（图片数据轨）ISO |
-| `cd-preview-warp` | 标定投影：按实测几何投影 CD 源图片 |
-| `cd-preview-track` | 按标定几何渲染已有的 WAV 或 RAW CD-DA 音轨（读回模拟） |
-| `bd-generate` | 生成完整 BD-R ISO，并写出 `<iso>.json` sidecar |
-| `bd-info` / `bd-probe` / `bd-encode` | 导出 BD 参数、原始负载探针或单个 ECC 簇诊断 |
-
-各命令的完整参数见对应文档。
-
-## 源码结构
-
-```text
-src/DiscImageStudio.Cli/     Linux 和 macOS 离线命令行入口
-src/DiscImageStudio.ImageIO/ WIC 和跨平台图像编解码
-src/DiscImageStudio.Core/    介质无关的模块契约、工程/预设模型、任务与命令目录
-src/DiscImageStudio.Imaging/ CD/DVD/BD 共用的图片预处理与抖动辅助
-src/DiscImageStudio.Burning/ Windows IMAPI2 设备枚举、流缓冲与安全刻录层
-src/DiscImageStudio.Cd/      CD-DA 生成核心与 CD 模块
-src/DiscImageStudio.Dvd/     DVD 引擎适配模块
-src/DiscImageStudio.BluRay/  BD-R 几何、17PP/ECC、3T/6T 映射、流式生成与 ISO
-src/DiscImageStudio.Iso/     UDF 2.01 / ISO9660 写入器
-src/DiscImageStudio.App/     WPF GUI、统一命令行与商店资源
-src/DvdImageSolver/          保持隔离的 DVD 编码/求解引擎
-tests/                       无第三方测试框架的架构回归测试
-packaging/                   MSIX 清单与打包脚本
-tools/                       独立辅助工具与资产生成脚本
-docs/                        架构、引擎、预设、发布等文档
-```
-
-## 文档
-
-| 文档 | 内容 |
-| --- | --- |
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | 模块抽象、层间边界与扩展规则 |
-| [LOCALIZATION.md](docs/LOCALIZATION.md) | 界面语言配置、系统语言回退与翻译资源维护 |
-| [DVD_ENGINE.md](docs/DVD_ENGINE.md) | DVD NRZI 图像约束求解器的约定、编码链与自检覆盖 |
-| [CD_AUDIO_COMPATIBILITY.md](docs/CD_AUDIO_COMPATIBILITY.md) | CD 音轨格式、字节序、重影排查与 CD-Extra |
-| [ADDING_BLURAY.md](docs/ADDING_BLURAY.md) | 蓝光模块的物理模型、生成/刻录链路与扩展点 |
-| [DISC_PRESETS.md](docs/DISC_PRESETS.md) | 可编辑盘片预设的分层 JSON 格式与合并规则 |
-| [CALIBRATION.md](docs/CALIBRATION.md) | 照片矫正、三阶段取点示例、三次轨距拟合与再次精标 |
-| [CALIBRATION_TUTORIAL.md](docs/CALIBRATION_TUTORIAL.md) | Verbatim AZO DVD-R 实操教程：三个阶段的真实记录、取点图与精标后效果 |
-| [PHYSICAL_MODEL_AUDIT.md](docs/PHYSICAL_MODEL_AUDIT.md) | CD / DVD 生成物理模型复核 |
-| [VALIDATION.md](docs/VALIDATION.md) | 各轮构建、回归与实盘测试的本地验证记录 |
-| [RELEASING.md](docs/RELEASING.md) | GitHub Release、MSIX 打包、签名测试与商店提交流程 |
-| [CHANGELOG.md](CHANGELOG.md) | 版本变更记录 |
-
-## 参考标准
-
-Disc Image Studio 的实现与物理模型主要参考以下规范：
-
-| 介质 | 标准与版本 | 本项目采用的范围 |
-| --- | --- | --- |
-| CD-R | [ECMA-394，第 1 版，2010 年 12 月](https://ecma-international.org/publications-and-standards/standards/ecma-394/) — *Recordable Compact Disc Systems CD-R Multi-Speed*（[官方 PDF](https://ecma-international.org/wp-content/uploads/ECMA-394_1st_edition_december_2010.pdf)） | CD-R 介质、多速录制及 CD-DA 兼容关系；本项目生成 CD-DA 音轨。 |
-| DVD 公共格式 / DVD-ROM | [ECMA-267，第 3 版，2001 年 4 月](https://ecma-international.org/publications-and-standards/standards/ecma-267/) — *120 mm DVD – Read-only disk*（[官方 PDF](https://ecma-international.org/wp-content/uploads/ECMA-267_3rd_edition_april_2001.pdf)） | DVD 数据帧、ECC、EFMPlus 编码及附录 G 转换表；可记录盘的介质规则另参考 ECMA-359。 |
-| DVD-R | [ECMA-359，第 1 版，2004 年 12 月](https://ecma-international.org/publications-and-standards/standards/ecma-359/) — *80 mm (1,46 Gbytes per side) and 120 mm (4,70 Gbytes per side) DVD Recordable Disk (DVD-R)*（[官方 PDF](https://ecma-international.org/wp-content/uploads/ECMA-359_1st_edition_december_2004.pdf)） | 单层 DVD-R 的几何、扇区、纠错和编码；标准包含单面及双面介质，双面不等于双层。 |
-| BD-R | [ISO/IEC 30190:2021，第 3 版，2021 年 1 月](https://www.iso.org/standard/80770.html) — 120 mm 单层（25.0 GB）及双层（50.0 GB）可记录 BD 的信息交换与存储规范 | 实验模式采用单层 25 GB 的轨道、扇区布局、纠错和编码；目前不支持双层盘。 |
-
-CD 公共编码部分还参考了 [ECMA-130，第 2 版（CD-ROM，1996）](https://ecma-international.org/publications-and-standards/standards/ecma-130/)。
-
-## 刻录与介质安全须知
-
-- Disc Image Studio 不安装驱动或服务；“即时刻录”功能使用了 Windows 自带的 IMAPI2，拒绝非空白介质。
-- “即时刻录”功能已有部分实盘反馈，对不同设备、介质与刻录入口的验证覆盖仍有限，属于实验性功能，请只使用可报废的测试介质。刻录中断、断电或生成速度不足仍可能使盘片报废！
-- 实际可见效果取决于盘片、刻录机、固件与写入策略。
-- 混合文件夹会在开始刻录前扫描目录并固定布局；期间源文件大小改变会安全终止任务，已开始写入的盘片仍可能报废。
-- BD-R 顺序写入不提供备用区重映射；中断后同一盘片通常不能继续写入。
-
-## 隐私与安全
-
-- Disc Image Studio 除您在关于页手动检查更新时访问 GitHub Releases 外，不联网、不上传文件、不收集遥测，详见[隐私政策](PRIVACY.md)。
-- 发现安全问题请不要在公开 Issue 中披露，按[安全政策](SECURITY.md)使用 GitHub 私密报告。
-
-## 贡献
-
-欢迎报告问题与提交代码。开发环境搭建、模块边界规则、测试要求与 Pull Request 流程见[贡献指南](CONTRIBUTING.md)。
+[隐私说明](PRIVACY.md) · [授权说明](LICENSE-NOTICE.md) · [第三方声明](THIRD-PARTY-NOTICES.txt)
 
 ## 许可证
 
@@ -308,15 +42,3 @@ CD 公共编码部分还参考了 [ECMA-130，第 2 版（CD-ROM，1996）](http
 ## 致谢
 
 感谢 [arduinocelentano 的 CDImage 项目](https://github.com/arduinocelentano/cdimage)，它展示了通过生成 CD 音轨在盘面形成可见图像的方法。本项目的 CD 交织实现由其相关代码移植并继续修改，CD 盘面绘图思路也受其启发。CDImage 原作者及贡献者的工作为本项目提供了重要基础。
-
----
-
-## Star History
-
-<a href="https://www.star-history.com/?repos=jiafeimiao-k-cat%2Fdiscimagestudio&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=jiafeimiao-k-cat/discimagestudio&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=jiafeimiao-k-cat/discimagestudio&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=jiafeimiao-k-cat/discimagestudio&type=date&legend=top-left" />
- </picture>
-</a>

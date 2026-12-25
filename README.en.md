@@ -1,305 +1,39 @@
-<div align="center">
+# Disc Image Studio
 
-[简体中文](README.md) | [繁體中文](README.zh-TW.md) | **English** | [日本語](README.ja.md) | [Türkçe](README.tr.md) | [Español](README.es.md) | [Čeština](README.cs.md) | [Português (Brasil)](README.pt-BR.md)
+[简体中文](README.md) · **English**　|　[User manual](docs/USER-MANUAL.en.md) · [中文用户手册](docs/USER-MANUAL.md) · [First burn](docs/USER-MANUAL.en.md#start) · [Mode table](docs/USER-MANUAL.en.md#modes) · [FAQ](docs/USER-MANUAL.en.md#faq)
 
-![Banner](docs/images/DiscImageStudio_Banner_2.png)
+Write visible artwork on the data side of a CD, DVD or single-layer Blu-ray disc. For music and color artwork on one CD-R, enable CD Extra in Design, add your music and select Color Burning.
 
-<h2>An all-in-one tool for generating and burning visible images onto optical discs</h2>
+NCC-1701-A maintains this independent fork of [JiaFeiMiao-K-Cat/DiscImageStudio](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio). The Windows x64 builds below are documented here without implying upstream release or endorsement. This documentation update includes no installers or development source for these builds.
 
-Disc Image Studio is a multi-platform disc-surface image generation and burning tool that helps you etch images visible to the naked eye onto any DVD / CD / single-layer Blu-ray disc with any recorder.
-
-![.NET version](https://img.shields.io/badge/.NET-10.0-512bd4?style=flat-square)
-![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-0078d6?style=flat-square)
-![Language](https://img.shields.io/badge/Language-C%23-68217A?style=flat-square)
-![GitHub Repo size](https://img.shields.io/github/repo-size/JiaFeiMiao-K-Cat/DiscImageStudio?style=flat-square&color=3cb371)
-![Contributions welcome](https://img.shields.io/badge/PRs-Welcome-brightgreen?style=flat-square)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue?style=flat-square)](LICENSE)
-
-<a href="https://trendshift.io/repositories/332271?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-332271" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/332271" alt="JiaFeiMiao-K-Cat%2FDiscImageStudio | Trendshift" width="250" height="55"/></a>
-
-<a href="https://discord.gg/rHkD2g7ufH"><img alt="Join the Disc Image Studio Discord community" src="https://img.shields.io/badge/Join%20us%20on%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" height="40"></a>
-
-</div>
-
----
-
-## What this fork adds
-
-This is a fork of [JiaFeiMiao-K-Cat/DiscImageStudio](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio). Upstream draws a visible picture on the disc; this fork completes the **music side** of the same disc: players show the album and track titles, you choose the gaps between tracks, and album info can be looked up online. Everything upstream does is still here.
-
-**User manual (Chinese / English):** [docs/USER-MANUAL.md](docs/USER-MANUAL.md)
-
-### Download
-
-| Edition | UI | Notes | Download |
-| --- | --- | --- | --- |
-| **11.1.4** (stable) | WPF | Burn-tested on Windows 11 with a real recorder; based on upstream after 1.6.0, without the optional readback below and without upstream 1.7.0 | [Installer](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.4) |
-| **11.1.8** (new) | WPF | 11.1.4 plus upstream 1.7.0, the optional readback, the CD Extra tool on the burn page and music previews without WAV copies; passes the automated tests, not burn-tested again yet | [Installer](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v11.1.8) |
-| **10.1.19** (preview) | WinUI 3 | Only the UI is rewritten; features match 11.1.8. Not yet used to burn a real disc. Install [Windows App Runtime 2.7](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads) (x64) first | [Installer](https://github.com/NCC-1701-A/DiscImageStudio/releases/tag/v10.1.19) |
-
-The WPF and WinUI editions are Windows x64 only, install side by side, and share settings, projects and caches (`%LOCALAPPDATA%\DiscImageStudio`).
-
-### Added features
-
-| Feature | What it does |
+| Edition | Interface and runtime |
 | --- | --- |
-| **CD-TEXT** | Writes the album, artist and every track title to the disc, for CD Extra and for audio CDs with a picture. The text is read back and checked after the burn; if the recorder cannot write it, you are asked first and the burn continues without CD-TEXT. |
-| **CD Extra window** | Preparing and burning a CD Extra happens in one separate window. Track info comes from the music files' tags by default, or from the design page, or typed by hand. |
-| **Online album lookup** | MusicBrainz first, then Apple Music (Hong Kong, Japan, US). Nothing is sent until you click the lookup and confirm; you compare field by field and only the ones you tick are filled in. |
-| **Track gaps** | From track 2 on, each track's gap can be set from 0 to 60 seconds; 0 plays straight on from the previous track. |
-| **More music formats** | The design page takes MP3, FLAC, M4A and WMA directly, converted to CD audio in the background and cached. |
-| **Resume** | A picture session interrupted halfway can be continued, then the whole track is read back and checked. |
-| **Optional readback** | Whether a CD Extra burn reads the picture back afterwards is your choice, off by default: it saves time and drive wear. |
-| **Settings → Clean up** | See and delete the space used by caches, logs, interrupted burns and burn packages. |
-| **Installer** | Choose the install folder; the uninstaller lets you keep or delete your data. |
+| WPF 11.2.6 | Editing panels and step navigation with bundled .NET |
+| WinUI 10.1.28 | Native WinUI 3 controls, also requires Windows App Runtime 2.7 x64 |
+| Classic 1.0.4 | Traditional WPF layout with separate Preview navigation and bundled .NET |
 
-**Keep CD-TEXT in Latin letters where you can.** A single Chinese or Japanese field switches the whole disc's text to a Japanese encoding (MS-JIS), which many players show as garbage. The app flags those fields.
+All three share the same artwork and recording algorithms. See [installation and requirements](docs/USER-MANUAL.en.md#editions).
 
-### Real-disc test
+![Color CD Extra with the original in the center and processed thumbnail on the right](docs/images/manual/en-cdextra-design.png)
 
-A CD Extra burned on Windows 11 with a real recorder: Windows Media Player reads the album, artist and track titles, and the picture is clearly visible on the disc.
+## Choose a workflow
 
-| CD-TEXT read back | The burned disc |
-| --- | --- |
-| ![Windows Media Player showing the album, artist and track titles of the burned disc](docs/images/fork/cdtext-wmp.png) | ![The burned disc surface](docs/images/fork/cdextra-disc.jpg) |
+- [Calibrate](docs/USER-MANUAL.en.md#cal) and [design](docs/USER-MANUAL.en.md#design). Fit geometry from a disc photograph and save a preset. The mask shows the drawable area. Preview shows the final layout.
+- [Standard artwork and files](docs/USER-MANUAL.en.md#regular). Ordinary color CDs use a CD-DA artwork track. Data CDs use monochrome artwork. Selected DVD and Blu-ray modes can combine files with color artwork.
+- [CD Extra](docs/USER-MANUAL.en.md#82-cd-extra). Edit order, pauses and CD-TEXT. Read local tags or search the US Apple Music catalog. Standard mode supports attachments in the Mode 1 picture session.
+- [Write directly](docs/USER-MANUAL.en.md#burn) or [export for later](docs/USER-MANUAL.en.md#export). No prior export is necessary. From Home, choose **Burn → Import burn files…** for [WAV, legacy RAW, supported single-track CUE/BIN, ISO or a complete package manifest](docs/USER-MANUAL.en.md#import). Switch back to the project when ready.
 
-### Screenshots
+> [!WARNING]
+> Recording is experimental. Color CD Extra writes music and optional text first, then RGBK artwork using RAW 96. It requires a compatible recorder and blank CD-R. Attachments, test writes and resume are unavailable. The default check samples 180 sectors, with full verification available. Color shifts and player incompatibilities remain possible. See [lighting and viewing](docs/USER-MANUAL.en.md#light).
 
-Both editions open the same sample CD Extra project. The screenshots are taken automatically on a GitHub Actions Windows machine whose screen is only 1024×768, so the pages use their narrow-window layout. The UI is shown in Chinese.
+> [!CAUTION]
+> Artwork tracks can produce loud noise. Turn off AutoPlay. Never audition, extract for listening or reprocess them. Play only the music tracks.
 
-| Page | 11.1.8 (WPF) | 10.1.19 (WinUI) |
-| --- | --- | --- |
-| Design | ![Design · WPF](docs/images/fork/wpf-design.png) | ![Design · WinUI](docs/images/fork/winui-design.png) |
-| Burn | ![Burn · WPF](docs/images/fork/wpf-burn.png) | ![Burn · WinUI](docs/images/fork/winui-burn.png) |
+## Validation and feedback
 
-<details>
-<summary>More pages: Home, Preview, Export, Settings, the CD Extra window</summary>
+Offline streams, simulated devices and packages were checked for all three editions. Physical color and compatibility with specific equipment remain unverified. Use expendable media and the [feedback checklist](docs/USER-MANUAL.en.md#faq). Send redacted logs, reproduction steps and environment details to [this fork’s Issues](https://github.com/NCC-1701-A/DiscImageStudio/issues). Report security concerns privately under the [security policy](SECURITY.md).
 
-| Page | 11.1.8 (WPF) | 10.1.19 (WinUI) |
-| --- | --- | --- |
-| Home | ![Home · WPF](docs/images/fork/wpf-home.png) | ![Home · WinUI](docs/images/fork/winui-home.png) |
-| Preview | ![Preview · WPF](docs/images/fork/wpf-preview.png) | ![Preview · WinUI](docs/images/fork/winui-preview.png) |
-| Export | ![Export · WPF](docs/images/fork/wpf-export.png) | ![Export · WinUI](docs/images/fork/winui-export.png) |
-| Settings | ![Settings · WPF](docs/images/fork/wpf-settings.png) | ![Settings · WinUI](docs/images/fork/winui-settings.png) |
-
-The CD Extra window (WinUI edition):
-
-![The CD Extra window](docs/images/fork/winui-cdextra.png)
-
-</details>
-
-### Relation to upstream
-
-- **Based on:** upstream 1.7.0, plus the two-session CD Extra burning from upstream [PR #287](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/287). Quick erase for CD-RW, eject after burning, no-spare BD-RE and the new disc presets from 1.7.0 are all here.
-- **Sent upstream:** most of the changes other than the installer are offered to upstream in [PR #407](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/pull/407).
-- **Update check:** the in-app "Check for updates" reads upstream's releases. It never offers this fork's versions, and accepting an update replaces the app with upstream's. Watch this repository's [Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases) instead.
-- **Reporting problems:** for the features above, use [this repository's Issues](https://github.com/NCC-1701-A/DiscImageStudio/issues); for anything else, go upstream.
-
-### Branches and building
-
-| Branch | Contents | Build (needs Windows and the .NET 10 SDK) |
-| --- | --- | --- |
-| [`main`](https://github.com/NCC-1701-A/DiscImageStudio/tree/main) | 11.1.x, WPF | `dotnet build DiscImageStudio.slnx -c Release` |
-| [`winui/10.1`](https://github.com/NCC-1701-A/DiscImageStudio/tree/winui/10.1) | 10.1.x, WinUI 3 | `dotnet build src/DiscImageStudio.WinUI/DiscImageStudio.WinUI.csproj -c Release` |
-
-Changes per version are in [CHANGELOG.md](CHANGELOG.md); to contribute, see [CONTRIBUTING.md](CONTRIBUTING.md). Below is the upstream project's own README, which applies to this fork as well.
-
----
-
-## Results
-
-<p align="center">
-  <img src="docs/images/case1.jpg" alt="Disc artwork example" height="300">
-  <a href="https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/issues/61"><img src="docs/images/case-community-61.jpg" alt="Community artwork example (Issue #61)" height="300"></a>
-  <img src="docs/images/case2.jpg" alt="Disc artwork example" height="300">
-</p>
-
----
-
-## Overview
-
-Disc Image Studio converts an image into data that meets the physical-layer constraints of CD, DVD, and single-layer BD-R discs. After burning, the disc surface displays a pattern visible to the naked eye.
-
-## Interface Preview
-
-![Home: templates and recent projects](docs/images/ui-home.png)
-
-![Design: layer canvas and tone controls](docs/images/ui-design.png)
-
-![Export: light theme and output image](docs/images/ui-export.png)
-
----
-
-## Quick Start
-
-On Windows x64, download and run the file ending in `win-x64.exe`; on Windows 11 ARM64, choose the native `win-arm64.exe` build. On Linux or macOS, download the **experimental CLI** archive for your CPU, extract it and run `./disc-image-studio --help`. Each release package includes the .NET runtime. [Upstream releases](https://github.com/JiaFeiMiao-K-Cat/DiscImageStudio/releases) (this fork's installers are on its [Releases](https://github.com/NCC-1701-A/DiscImageStudio/releases) page)
-
-### 1. Create a Project
-
-Choose CD, DVD, or Blu-ray on the home page, specify an output location, and create the project.
-
-### 2. Design the Disc Surface
-
-Click **Import images** on the Design page, or drag one or multiple images (PNG, JPEG, BMP, TIFF, GIF, and `.svg` vector artwork up to 32 MiB) from Explorer onto the page. Arrange them using layers, and adjust dithering, gamma, brightness, and grayscale levels in the **Tone** panel on the right. Vector `.svg` layers retain sharp vector rendering and `viewBox` proportions while editing and rasterize on demand for preview and export; SVG parsing uses `SharpVectors` with external resources and scripts ignored, and complex `<filter>` effects, masks, or advanced CSS class selectors may degrade or be ignored (flattened static-path SVGs are recommended).
-
-### 3. Preview and Export
-
-Check the disc projection on the Preview page, then generate an ISO / RAW / WAV+CUE on the Export page, or use live burning to write directly to a blank disc.
-
-Live burning is experimental. Use only expendable test media.
-
-## Features
-
-### Disc Data Generation
-
-- **CD support**: Supports any CD. Export WAV audio tracks with format headers and accompanying CUE files, compatible with burning software such as cdrecord and ImgBurn; RAW audio track export is also available. See [CD burning compatibility](docs/CD_AUDIO_COMPATIBILITY.md).
-- **DVD support**: Supports any DVD. Export ISO images.
-- **Blu-ray support**: Supports any single-layer 25 GB BD-R, with drawing-only mode and UDF 2.01 files. See [ADDING_BLURAY.md](docs/ADDING_BLURAY.md).
-- **Files on disc**: For CD, DVD, and Blu-ray, select a folder and place its files on the inner or outer ring directly from the Design page, or adjust these options on the Export page. The settings are saved with the project.
-- **CD-Extra (music + picture)**: CD projects can add WAV music on the Design page. The music goes into session 1 on the inner rings and the picture becomes the data track of session 2 on the outer rings, so CD players play only the music. The Design page shows the radius and disc-area share of the music, the session gap and the picture as you edit. See [CD-Extra](docs/CD_AUDIO_COMPATIBILITY.md#cd-extra音乐--图片).
-- **File region preview**: Hybrid-disc design projections and artifact readback highlight the file region, including the file system, in blue.
-- **Media grayscale schemes**: CD and DVD both use two black-and-white levels: `0D / AA` for CD and `A5 / 92` in the DVD scrambled domain. See [PHYSICAL_MODEL_AUDIT.md](docs/PHYSICAL_MODEL_AUDIT.md).
-- **Grayscale dithering tool**: A standalone program can also process a source image into a two-level `0/255` black-and-white PNG. It supports opening or dragging in source images, side-by-side previews, and lossless PNG export. See the [usage and build instructions](tools/FourLevelDither/README.md).
-- **Disc presets**: Built-in disc parameters cover several brands of CD, DVD, and BD. You can also contribute your own calibrated data; see [preset maintenance](docs/DISC_PRESETS.md).
-
-### Assisted Calibration
-
-Disc Image Studio provides an intelligent, precise assisted calibration workflow. Compared with manual visual calibration, the assisted calibration algorithm improves the precision of determinable disc-surface physical parameters from 10<sup>-6</sup> to 10<sup>-14</sup>. Before calibration, constant track pitch produces noticeably curved radial crosshair lines. After regenerating and burning with the cubic track-pitch parameters obtained through assisted calibration, the lines are closer to straight radial lines.
-
-| Before calibration · Constant track pitch | After calibration · Cubic track pitch |
-| --- | --- |
-| ![DVD photo before calibration: noticeably curved radial crosshair lines](docs/images/verbatim-dvd-calibration-before.jpg) | ![DVD photo after calibration: radial crosshair lines are closer to straight](docs/images/verbatim-dvd-calibration-after.jpg) |
-| `P20261004-133519.jpg` | `P20261004-135416.jpg` |
-
-
-For a first use, follow the [DVD calibration walkthrough for Verbatim AZO DVD-R](docs/CALIBRATION_TUTORIAL.en.md) to see the photos, measurement points, and results from all three stages. See the [assisted calibration guide](docs/CALIBRATION.en.md) for the complete workflow and parameters.
-
-### Burning
-
-- **Disc image output**: Export complete ISO / RAW files and burn them manually with suitable burning software.
-- **Live streaming burn (experimental)**: Generate and burn CD, DVD, and BD-R data simultaneously without saving a complete disc image. BD-R uses MMC sequential writing.
-- **CD-Extra burning (experimental)**: Writes and closes the music session with Track-at-Once, then generates and writes the picture session for the address the recorder reports and closes the disc; a test write can run first. One disc has been burned and plays on three CD players.
-- **Do not use non-blank media!**
-
-## System and Hardware Requirements
-
-- The x64 desktop app requires Windows 10 2004 (2004/20H1, 19041) or later, or Windows 11. The ARM64 app requires Windows 11. Native ARM64 CI covers software self-tests and GUI snapshots; physical disc burning on ARM64 remains unverified.
-- Building: .NET 10 SDK (`global.json` pins 10.0.x). A non-self-contained GUI built from source requires the .NET 10 Windows Desktop Runtime. The Release EXE includes the runtime, so a separate .NET installation is unnecessary.
-- Live burning requires a CD / DVD / BD recorder recognized by Windows and blank media. BD-R requires a blank single-layer disc that supports sequential writing.
-
-## Build and Run
-
-```powershell
-dotnet build DiscImageStudio.slnx --configuration Release
-dotnet run --project src/DiscImageStudio.App --configuration Release
-```
-
-Build regression checks:
-
-```powershell
-dotnet run --project src/DvdImageSolver --configuration Release -- selftest
-dotnet run --project tests/DiscImageStudio.ArchitectureTests --configuration Release
-```
-
-See the [release guide](docs/RELEASING.md) for versioning rules, CI-generated EXEs, release draft checks, MSIX packaging, and signing procedures.
-
-## Command Line
-
-For Linux with glibc, select `linux-x64` or `linux-arm64`. For macOS, select `osx-arm64` for Apple Silicon or `osx-x64` for Intel. The CLI writes image files and audio tracks that you can burn with a compatible tool.
-
-Run the CLI from source with the .NET 10 SDK
-
-```sh
-dotnet run --project src/DiscImageStudio.Cli -c Release -- --help
-```
-
-The CLI reads PNG, JPEG, BMP and GIF, using the first frame of animated images. To check your installation, generate a two-sector audio track and its matching CUE sheet.
-
-```sh
-./disc-image-studio cd-generate --input picture.png --output sample.wav --sectors 2
-```
-
-| Command | Description |
-| --- | --- |
-| `solve` | Generate a DVD image using fixed fast texture mapping (CW direction), with optional dithering to mix black and white textures |
-| `encode` | Encode a single DVD ECC block into NRZI channel levels |
-| `calibrate` | Calibration projection: sample the DVD source image using the generation geometry and project it onto the disc using the measured geometry |
-| `simulate` | Simulate readback of a generated DVD ISO using measured radii |
-| `selftest` | Run deterministic regression self-tests for the DVD engine |
-| `cd-generate` | Generate WAV + CUE / RAW audio tracks when no files are included on the disc; generate a CD data disc ISO when `--data-dir` is specified; generate the CD-Extra session 2 (picture data track) ISO when `--music` is specified |
-| `cd-preview-warp` | Calibration projection: project the CD source image using measured geometry |
-| `cd-preview-track` | Render an existing WAV or RAW CD-DA audio track using calibrated geometry (readback simulation) |
-| `bd-generate` | Generate a complete BD-R ISO and write an `<iso>.json` sidecar |
-| `bd-info` / `bd-probe` / `bd-encode` | Export BD parameters, raw payload probes, or diagnostics for a single ECC cluster |
-
-See the corresponding documentation for each command’s complete parameters.
-
-## Source Layout
-
-```text
-src/DiscImageStudio.Cli/     Offline Linux and macOS command-line host
-src/DiscImageStudio.ImageIO/ WIC and cross-platform image codecs
-src/DiscImageStudio.Core/    Media-independent module contracts, project/preset models, job and command catalog
-src/DiscImageStudio.Imaging/ Image preprocessing and dithering helpers shared by CD/DVD/BD
-src/DiscImageStudio.Burning/ Windows IMAPI2 device enumeration, stream buffering, and safe burning layer
-src/DiscImageStudio.Cd/      CD-DA generation core and CD module
-src/DiscImageStudio.Dvd/     DVD engine adapter module
-src/DiscImageStudio.BluRay/  BD-R geometry, 17PP/ECC, 3T/6T mapping, streaming generation, and ISO
-src/DiscImageStudio.Iso/     UDF 2.01 / ISO9660 writers
-src/DiscImageStudio.App/     WPF GUI, unified command line, and Store assets
-src/DvdImageSolver/          Isolated DVD encoding/solving engine
-tests/                       Architecture regression tests without a third-party test framework
-packaging/                   MSIX manifest and packaging scripts
-tools/                       Standalone utilities and asset generation scripts
-docs/                        Architecture, engine, preset, release, and other documentation
-```
-
-## Documentation
-
-| Document | Contents |
-| --- | --- |
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Module abstractions, boundaries between layers, and extension rules |
-| [LOCALIZATION.md](docs/LOCALIZATION.md) | Language settings and translation resource maintenance |
-| [DVD_ENGINE.md](docs/DVD_ENGINE.md) | DVD NRZI image constraint solver conventions, encoding chain, and self-test coverage |
-| [CD_AUDIO_COMPATIBILITY.md](docs/CD_AUDIO_COMPATIBILITY.md) | CD audio track formats, byte order, ghosting troubleshooting, and CD-Extra |
-| [ADDING_BLURAY.md](docs/ADDING_BLURAY.md) | Blu-ray module physical model, generation/burning pipeline, and extension points |
-| [DISC_PRESETS.md](docs/DISC_PRESETS.md) | Layered JSON format and merging rules for editable disc presets |
-| [CALIBRATION.en.md](docs/CALIBRATION.en.md) | Photo rectification (marking the disc’s outermost physical edge and center-hole edge), curve calibration, and DVD cubic track-pitch fitting |
-| [CALIBRATION_TUTORIAL.en.md](docs/CALIBRATION_TUTORIAL.en.md) | Verbatim AZO DVD-R walkthrough with actual records, measurement points, and results after fine calibration |
-| [PHYSICAL_MODEL_AUDIT.md](docs/PHYSICAL_MODEL_AUDIT.md) | Review of the CD / DVD generation physical models |
-| [VALIDATION.md](docs/VALIDATION.md) | Local validation records for builds, regressions, and physical disc tests |
-| [RELEASING.md](docs/RELEASING.md) | GitHub Releases, MSIX packaging, signing tests, and Store submission procedures |
-| [CHANGELOG.md](CHANGELOG.md) | Version change history |
-
-## Reference Standards
-
-Disc Image Studio’s implementation and physical models primarily reference the following specifications:
-
-| Media | Standard and edition | Scope used by this project |
-| --- | --- | --- |
-| CD-R | [ECMA-394, 1st edition, December 2010](https://ecma-international.org/publications-and-standards/standards/ecma-394/) — *Recordable Compact Disc Systems CD-R Multi-Speed* ([official PDF](https://ecma-international.org/wp-content/uploads/ECMA-394_1st_edition_december_2010.pdf)) | CD-R media, multi-speed recording, and CD-DA compatibility; this project generates CD-DA audio tracks. |
-| DVD common format / DVD-ROM | [ECMA-267, 3rd edition, April 2001](https://ecma-international.org/publications-and-standards/standards/ecma-267/) — *120 mm DVD – Read-only disk* ([official PDF](https://ecma-international.org/wp-content/uploads/ECMA-267_3rd_edition_april_2001.pdf)) | DVD data frames, ECC, EFMPlus encoding, and the Annex G conversion tables; ECMA-359 is also referenced for recordable-media rules. |
-| DVD-R | [ECMA-359, 1st edition, December 2004](https://ecma-international.org/publications-and-standards/standards/ecma-359/) — *80 mm (1,46 Gbytes per side) and 120 mm (4,70 Gbytes per side) DVD Recordable Disk (DVD-R)* ([official PDF](https://ecma-international.org/wp-content/uploads/ECMA-359_1st_edition_december_2004.pdf)) | Single-layer DVD-R geometry, sectors, error correction, and encoding; the standard covers single-sided and double-sided media. Double-sided does not mean dual-layer. |
-| BD-R | [ISO/IEC 30190:2021, 3rd edition, January 2021](https://www.iso.org/standard/80770.html) — Specification for information interchange and storage on 120 mm single-layer (25.0 GB) and dual-layer (50.0 GB) recordable BD | The experimental mode uses the track and sector layout, error correction, and encoding for single-layer 25 GB discs. Dual-layer discs are not currently supported. |
-
-The common CD encoding components also reference [ECMA-130, 2nd edition (CD-ROM, 1996)](https://ecma-international.org/publications-and-standards/standards/ecma-130/).
-
-## Burning and Media Safety
-
-- Disc Image Studio does not install drivers or services. Live burning uses Windows’ built-in IMAPI2 and rejects non-blank media.
-- Live burning has received some feedback from physical disc tests, but validation coverage across different devices, media, and burning paths remains limited. It is experimental; use only expendable test media. Interrupted burning, power loss, or insufficient generation speed may still render a disc unusable!
-- The actual visible result depends on the disc, recorder, firmware, and write strategy.
-- For hybrid discs, the source folder is scanned and its layout is fixed before burning starts. If a source file’s size changes during the operation, the job is safely terminated; a disc that has already started writing may still become unusable.
-- BD-R sequential writing does not provide spare-area remapping. After an interruption, writing to the same disc generally cannot continue.
-
-## Privacy and Security
-
-- Except when the user manually checks for updates on the About page, Disc Image Studio does not access the network, upload files, or collect telemetry. See the [privacy policy](PRIVACY.md).
-- Do not disclose security issues in public issues. Follow the [security policy](SECURITY.md) and use GitHub’s private reporting feature.
-
-## Contributing
-
-Issue reports and code contributions are welcome. See the [contributing guide](CONTRIBUTING.md) for development environment setup, module boundary rules, testing requirements, and the pull request process.
+[Privacy](PRIVACY.md) · [License notice](LICENSE-NOTICE.md) · [Third-party notices](THIRD-PARTY-NOTICES.txt)
 
 ## License
 
@@ -308,15 +42,3 @@ This project is licensed under [GNU GPL v3.0 or later](LICENSE) (`GPL-3.0-or-lat
 ## Acknowledgments
 
 Thanks to [arduinocelentano’s CDImage project](https://github.com/arduinocelentano/cdimage), which demonstrated how to create visible images on a disc surface by generating CD audio tracks. This project’s CD interleaving implementation was ported from its related code and further modified, and the approach to drawing on CD surfaces was also inspired by it. The work of CDImage’s original author and contributors provides an important foundation for this project.
-
----
-
-## Star History
-
-<a href="https://www.star-history.com/?repos=jiafeimiao-k-cat%2Fdiscimagestudio&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=jiafeimiao-k-cat/discimagestudio&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=jiafeimiao-k-cat/discimagestudio&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=jiafeimiao-k-cat/discimagestudio&type=date&legend=top-left" />
- </picture>
-</a>
